@@ -95,7 +95,11 @@ Each package has `src/`, `test/`, a `README.md`, its own `package.json` (ESM onl
   - tests and coverage;
   - licence scan and `@tiptap-pro` deny-list;
   - SPDX check;
-  - dependency-graph check.
+  - dependency-graph check;
+  - network-API check (`core`, `blocks`, `vue`);
+  - DCO and workflow checks.
+
+  One command runs them all in pinned containers: `scripts/ci-local.sh all`.
 - **Public API.** Changes to exported types update the package README in the same change. Breaking changes are allowed during `0.x` and recorded in the changelog.
 - **Commits.** Small and focused, with imperative English messages and a `Signed-off-by:` line (DCO, `git commit -s`).
 

@@ -19,7 +19,7 @@
   $B bun test
   ```
 
-- **One command for every gate** (from M0): `scripts/ci-local.sh [install|check|test-bun|test-node|all]`. Every stage after `install` runs with `--network=none`.
+- **One command for every gate** (from M0): `scripts/ci-local.sh [dco|install|check|test-bun|test-node|all]`. Every stage except `install` runs with `--network=none`; `dco` reads the history with the host's git.
 - **Version pins.** Images pinned by tag and digest, dependencies pinned to exact versions through a committed lockfile. Pins were re-verified on 2026-11-29 at 22:39 ([facts](facts.md#1b-toolchain-pins-re-verified-for-m0-task-t2-2026-11-29-2239-cet)).
 - **Browsers and devices.** End-to-end and device checks (M0 spike, M4) need real iOS and Android devices; which ones is an open question for the maintainer.
 - **Python is not used by belisama.**

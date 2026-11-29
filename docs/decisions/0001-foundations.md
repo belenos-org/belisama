@@ -123,7 +123,9 @@ Biome formats and lints the repository, as in lugos:
 
 - `scripts/ci-local.sh` is the single definition of the gates, in stages: `install` (with network), then `check` (format, lint, type-check, licences, SPDX, dependency graph), `test-bun` and `test-node`, all without network.
 - A DCO check runs on the host on every commit range. A static test checks any workflow file: images pinned by digest, actions by commit SHA, and **no publish command**.
-- A hosted CI workflow exists only once a remote is approved; it calls the same stages.
+- A hosted CI workflow runs only once a remote is approved; it calls the same stages.
+
+> **Clarification of 2026-11-29, 22:51 CET (task T6, as plan task T6 requires).** The workflow definition `.github/workflows/ci.yml` is committed now, as in lugos, so that the static workflow check runs on it from M0; with no remote, it runs nowhere. It pins images by digest and `actions/checkout` by commit SHA (`3d3c42e5aac5ba805825da76410c181273ba90b1`, tag `v7.0.1`, re-checked with the GitHub API on 2026-11-29), and contains no publish command or publish token.
 
 ### 10. Releases
 

@@ -85,7 +85,7 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 | T3 | Licence scan (whole tree, `OR`/`AND` expressions, `@tiptap-pro/*` and Tiptap registry deny-list, `.npmrc` check, the named `argparse` `PSF-2.0` exception with tests showing that another `PSF-2.0` package and `argparse` under another licence fail) and SPDX check, with tests — **done** (also refuses packages resolved from another registry in `bun.lock`, and registries or scopes in `bunfig.toml`) | T2 |
 | T4 | `dependency-graph.json` and its check (no `@lugos/*` and no AI SDK in `core`, `blocks` or `vue`, no edge outside the graph), with tests — **done** (`core` lists no `prosemirror-*` module until ADR 0002; `vue` is a peer of the adapter; no `ai` entry) | T3 |
 | T5 | Network-API lint rule for library code, with tests — **done** (Biome `noRestrictedGlobals` for the bare globals, plus `scripts/check-network.ts` on tokens for member and computed access, `sendBeacon` and remote or computed dynamic imports, in `core`, `blocks` and `vue` sources) | T2 |
-| T6 | DCO check and workflow definition (no publish step), with tests | T3 |
+| T6 | DCO check and workflow definition (no publish step), with tests — **done** (also `CODEOWNERS` and Changesets without publish; the workflow refuses publish tokens and the Tiptap registry) | T3 |
 | T7 | Spike (above) and ADR 0002 | T2 |
 
 The scripts may be adapted from lugos's (same author, same licence) by copying them into this repository; copying is not a dependency. Only the later, optional AI package may depend on `@lugos/*`.

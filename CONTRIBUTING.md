@@ -2,12 +2,12 @@
 
 Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering contract for every contributor, human or AI agent. This page covers the practical steps.
 
-> belisama is at the design stage. The workspace, the checks and `scripts/ci-local.sh` arrive with milestone M0 ([plan](docs/context/plan.md)). Until then, contributions are limited to design documents and ADRs.
+> belisama is pre-alpha. The workspace, the checks and `scripts/ci-local.sh` are in place since milestone M0 ([plan](docs/context/plan.md)); the editor itself arrives with M1, after the M0 spike.
 
 ## Licence and sign-off (DCO)
 
 - belisama is released under CeCILL-C v1.0. By contributing, you agree that your contribution is released under the same licence.
-- Every commit must carry a `Signed-off-by:` line certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/). Add it with `git commit -s`. From M0 on, a check refuses commits without it.
+- Every commit must carry a `Signed-off-by:` line certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/). Add it with `git commit -s`. The `dco` stage of `scripts/ci-local.sh` refuses commits without it.
 - Every source file (`.ts`, `.js`, `.mjs`, `.vue`) starts with `// SPDX-License-Identifier: CECILL-C` (or `<!-- SPDX-License-Identifier: CECILL-C -->` in a Vue single-file component), and every `package.json` declares `"license": "CECILL-C"`.
 
 ## Workflow
@@ -17,13 +17,13 @@ Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering 
    - Write the smallest change that makes it pass, then refactor.
 2. **Keep tests deterministic.** Tests never use the network, wall-clock time or randomness.
 3. **Test editing behaviour where it happens.** Commands and plugins are tested on documents and transactions. IME composition, paste and mobile behaviour need end-to-end tests, and manual checks on real devices are recorded as evidence.
-4. **Run every gate before you commit** (from M0 on). You will need podman (or `CONTAINER=docker`):
+4. **Run every gate before you commit.** You will need podman (or `CONTAINER=docker`):
 
    ```sh
    scripts/ci-local.sh all
    ```
 
-   It is planned to run, in pinned containers and offline after install: format and lint (Biome), type-checking, licence, SPDX and dependency-graph checks, `bun test`, and Vitest with coverage.
+   It runs, in pinned containers and offline after install: the DCO check, format and lint (Biome), type-checking, the licence (with the `@tiptap-pro` and registry rules), SPDX, dependency-graph, network-API and workflow checks, `bun test`, and Vitest on Node with coverage. Each stage can be run alone: `dco`, `install`, `check`, `test-bun`, `test-node`.
 5. **Write commits that are small and focused.** Use an imperative English subject, and add the `Signed-off-by` line.
 
 ## The Vue adapter
