@@ -1,0 +1,63 @@
+# Environment
+
+## Machine and paths
+
+- Repository: `/home/jmercier/Codes/me/belisama`, branch `main`, **local only (no remote)**.
+- OS: Linux (GNOME on Wayland). The shell is bash.
+- Containers: **podman** 5.8.9, rootless. Mount with `:Z` (SELinux).
+- Sibling repositories, **read-only from a belisama session**:
+  - `/home/jmercier/Codes/me/lugos` — the model for this repository's structure and tooling;
+  - `/home/jmercier/Codes/me/familly` — the first consumer's infrastructure and design notes.
+
+## Toolchain (planned, as in lugos)
+
+- **Use pinned containers** for every check. The host Bun is 1.3.12 (seen on 2026-11-29), older than lugos's target 1.4.5; lugos recorded false failures with it.
+
+  ```bash
+  B="podman run --rm -v $PWD:/app:Z -w /app docker.io/oven/bun:1.4.5-slim"
+  $B bun install   # only once ADR 0001 is accepted and M0 starts
+  $B bun test
+  ```
+
+- **One command for every gate** (from M0): `scripts/ci-local.sh [install|check|test-bun|test-node|all]`. Every stage after `install` runs with `--network=none`.
+- **Version pins.** Images pinned by tag and digest, dependencies pinned to exact versions through a committed lockfile. Pins are re-verified when M0 starts.
+- **Browsers and devices.** End-to-end and device checks (M0 spike, M4) need real iOS and Android devices; which ones is an open question for the maintainer.
+- **Python is not used by belisama.**
+
+## Identities
+
+- **Git author:** `PhD Jonathan MERCIER <jonathan@mercier.paris>`, the personal identity, loaded from `~/.gitconfig-personal` through `includeIf "gitdir:~/Codes/me/"`. Checked on 2026-11-29 with `git config user.email`. Commits carry `Signed-off-by` (`git commit -s`).
+- **GitHub CLI:** use only the **personal** account (`bioinfornatics`, as for lugos). Check `gh auth status` before any remote operation. Never use a professional account for this project.
+- **npm:** check `npm whoami` and the registry (`https://registry.npmjs.org/`) before anything related to publishing. Never publish to a company registry. No `.npmrc` may point to a private editor registry.
+
+## Actions that need explicit approval
+
+Ask the maintainer and wait for an explicit "yes" in the current conversation before:
+
+- creating a remote repository, changing its visibility, or pushing to it;
+- reserving an npm scope or name, `npm publish`, `npm dist-tag`, `npm deprecate`;
+- spending money: paid services, paid APIs, devices or device clouds;
+- adding a dependency outside the allow-list (including `PSF-2.0` for `argparse`), or any dependency with telemetry;
+- writing code in `packages/vue` (the maintainer writes it);
+- deleting history, force-pushing or rewriting tags.
+
+Local commits on `main` are fine. Installing dependencies starts with M0, after ADR 0001 is accepted.
+
+## Secrets
+
+belisama needs no secret: it makes no network call. Tests, fixtures and examples never contain tokens or personal data. Images in fixtures are generated or under a free licence.
+
+## Research tips (this machine)
+
+- Generic web search (`ddgs`) is blocked here (CAPTCHAs).
+- What works:
+  - the npm registry (`https://registry.npmjs.org/<pkg>/latest`, `https://registry.npmjs.org/-/v1/search?text=...`);
+  - the GitHub API (`gh api ...`);
+  - `curl -sL -A Mozilla/5.0 <url> | uvx html2text --ignore-links`;
+  - raw files from `raw.githubusercontent.com` and `unpkg.com`.
+- ProseMirror's source is no longer on GitHub; read published packages on `unpkg.com` or the registry.
+
+## Relationship with the first consumer
+
+- The first consumer's design lives in another repository, managed in a different session. Its tracker references this work as `familly-fuw.13`.
+- **Do not modify that repository, or lugos, from a belisama session.** Report milestone progress to the maintainer, who updates the consumer side.

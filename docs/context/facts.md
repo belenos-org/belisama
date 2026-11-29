@@ -1,0 +1,83 @@
+# External facts
+
+Two kinds of facts live here, kept apart:
+
+1. **Checked in this session**, on 2026-11-29 between 19:58 and 19:59 CET, with `curl -s https://registry.npmjs.org/<package>/latest` (version, `license` field, dependencies) and the package documents of the registry (publication times).
+2. **Taken from report E** (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`), whose sources were all consulted on 2026-11-29. They were **not re-checked here** unless repeated in part 1. Source numbers refer to that report's list.
+
+Re-check versions before pinning: they move weekly. The registry's `license` field is a declaration by the publisher, not a legal review of the files.
+
+## 1. Checked in this session (npm registry, 2026-11-29, 19:58–19:59 CET)
+
+### ProseMirror modules
+
+| Package | `latest` | Licence | Runtime dependencies |
+|---|---|---|---|
+| `prosemirror-model` | 1.25.13 | MIT | `orderedmap` |
+| `prosemirror-state` | 1.4.4 | MIT | `prosemirror-model`, `prosemirror-transform`, `prosemirror-view` |
+| `prosemirror-view` | 1.44.0 (published 2026-11-24) | MIT | `prosemirror-model`, `prosemirror-state`, `prosemirror-transform` |
+| `prosemirror-transform` | 1.12.7 | MIT | `prosemirror-model` |
+| `prosemirror-commands` | 1.7.2 | MIT | model, state, transform |
+| `prosemirror-history` | 1.5.2 | MIT | `rope-sequence`, view, state, transform |
+| `prosemirror-keymap` | 1.2.3 | MIT | `w3c-keyname`, state |
+| `prosemirror-inputrules` | 1.7.0 | MIT | state, transform |
+| `prosemirror-schema-basic` | 1.2.5 | MIT | model |
+| `prosemirror-schema-list` | 1.6.1 | MIT | model, state, transform |
+| `prosemirror-dropcursor` | 1.8.4 | MIT | view, state, transform |
+| `prosemirror-gapcursor` | 1.4.1 | MIT | view, model, state, keymap |
+| `prosemirror-changeset` | 2.4.6 (published 2026-11-02) | MIT | `prosemirror-transform` |
+| `prosemirror-markdown` | 1.14.0 | MIT | `markdown-it` (`>=14 <=15`), model |
+| `orderedmap` 2.1.1, `rope-sequence` 1.3.4, `w3c-keyname` 2.2.8 | — | MIT | none |
+
+### Licence finding: `markdown-it` and `argparse`
+
+- `markdown-it` 15.0.3 (`latest`, MIT) depends on `argparse` `^3.0.3`, `entities` `^8.1.0`, `linkify-it`, `mdurl`, `punycode.js` and `uc.micro`.
+- `argparse` 3.0.1 to 3.0.4 declare **`PSF-2.0`**; 2.0.x and 3.0.0 declare `Python-2.0`. **Neither is in the allow-list.** `markdown-it` 14.x depended on `argparse` `^2.0.1`.
+- The other dependencies are allowed: `entities` 8.1.0 (BSD-2-Clause), `linkify-it` 6.1.0, `mdurl` 2.1.0, `punycode.js` 2.3.1 and `uc.micro` 3.0.0 (MIT).
+- Consequence: `prosemirror-markdown` cannot pass the whole-tree licence check as the policy stands. This is open question 2 in [decisions.md](decisions.md#open-questions-for-the-maintainer). The version actually resolved by an install was **not** checked (nothing was installed).
+
+### Tiptap (MIT core, fallback candidate)
+
+| Package | `latest` | Licence | Notes |
+|---|---|---|---|
+| `@tiptap/core` | 3.35.1 (published 2026-11-27) | MIT | No runtime dependency; peer `@tiptap/pm` |
+| `@tiptap/pm` | 3.35.1 | MIT | Re-exports ProseMirror modules, including `prosemirror-changeset` `^2.4.4` and `prosemirror-tables`, but **not** `prosemirror-markdown` |
+| `@tiptap/vue-3` | 3.35.1 | MIT | Peers: `vue`, `@tiptap/core`, `@tiptap/pm`, `@floating-ui/dom` |
+| `@tiptap/markdown` | 3.35.1 | MIT | Depends on `marked` `^17.0.1` (`marked` 18.3.0 is MIT, no dependency) |
+| `prosemirror-tables` | 1.8.5 | MIT | Pulled by `@tiptap/pm` |
+
+### Other candidates
+
+| Package | `latest` | Licence | Notes |
+|---|---|---|---|
+| `@handlewithcare/prosemirror-suggest-changes` | 0.1.8 | MIT | No runtime dependency; ProseMirror modules as peers |
+| `@prosemirror-adapter/vue` | 0.5.5 | MIT | Depends on `@prosemirror-adapter/core` 0.5.5 (MIT, depends on `@ocavue/utils`, MIT 1.13.0); peer `vue` |
+| `vue` | 3.5.46 | MIT | Peer of the adapter |
+
+### Name availability (`belisama`)
+
+- On 2026-11-29 at 19:58 CET, the npm registry returned **404** for `belisama`, `@belisama/core`, `@belisama/blocks` and `@belisama/vue`. An npm search for `belisama` returned one unrelated package (`krolis`).
+- Whether an npm **user or organisation** named `belisama` exists was **not** verified (the npm website answered 403 to a script).
+- GitHub search returned 9 repositories whose names contain `belisama`, all unrelated (for example `belisama/Belisama`, "Art and Stories").
+
+## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
+
+- **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
+- **GrapesJS**: core under BSD-3-Clause; the Studio SDK is proprietary, with a licence key and a watermark [5][6][7]. It builds HTML/CSS pages, not structured articles.
+- **ProseMirror's GitHub repositories were archived on 2026-04-01**; the README points to `code.haverbeke.berlin` [8]. npm releases continue.
+- **Wordgard**, a new editor by ProseMirror's author (MIT, 0.7.0), has **no ProseMirror-compatible interface** [19][20][21].
+- **No mature free "AI diff" library** was found; equivalent features are paid in Tiptap and BlockNote (`xl-*` under GPL-3.0 or commercial licence) [11][24][29].
+- **Speech recognition** (`SpeechRecognition`) has limited availability and may run on a server, per MDN [28].
+- **Effort** (a judgement, not measured), for one developer who knows TypeScript but not ProseMirror: about **6 to 9 weeks for an MVP** and **12 to 16 weeks for a robust version** (accessibility, mobile, IME, tests). Starting from Tiptap's MIT core would probably save 2 to 4 weeks on the MVP, but nothing on the AI diff.
+- **Risks** named by the report: accessibility of menus, popups and diff decorations; Android `beforeinput` behaviour and iOS selection in node views; IME compositions; dependency on one maintainer; code hosted outside GitHub.
+
+## Unverified (check before relying on it)
+
+- The licence of every transitive dependency in an installed tree. Only the packages listed above were read, and only through the registry's `latest` document.
+- Whether `PSF-2.0` is acceptable to the maintainer, and whether a recent `markdown-it` drops `argparse`.
+- The behaviour of `prosemirror-changeset` on real suggestion payloads, of composition events on Android and iOS, and of any DOM implementation used for tests.
+- Whether `@tiptap/core` alone, without `@tiptap-pro`, reaches the spike criteria with less code (that is the spike's question).
+- Bundle sizes: none measured here. Report E cites Bundlephobia for some packages [30].
+- The activity of `code.haverbeke.berlin` itself; only npm publication dates were checked.
+- The CeCILL-C texts: copied byte for byte from lugos (sha256 `6d042f4f…` for `LICENSE`, `e328dda9…` for `LICENSE.fr`). lugos's notes say `LICENSE` matches the SPDX reference text, while `LICENSE.fr` was downloaded over plain HTTP and must be re-verified before the first public release.
+- Toolchain versions (Bun, Node, TypeScript, Vitest, Vite, Biome, Changesets): the values in ADR 0001 are lugos's pins of 2026-11-29 and were **not** re-checked for belisama.
