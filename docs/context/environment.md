@@ -9,18 +9,18 @@
   - `/home/jmercier/Codes/me/lugos` — the model for this repository's structure and tooling, and later, probably, a dependency of the optional AI package (never of `core`, `blocks` or `vue`);
   - `/home/jmercier/Codes/me/familly` — the first consumer's infrastructure and design notes.
 
-## Toolchain (planned, as in lugos)
+## Toolchain (as in lugos; in place since M0 task T2)
 
 - **Use pinned containers** for every check. The host Bun is 1.3.12 (seen on 2026-11-29), older than lugos's target 1.4.5; lugos recorded false failures with it.
 
   ```bash
   B="podman run --rm -v $PWD:/app:Z -w /app docker.io/oven/bun:1.4.5-slim"
-  $B bun install   # only once ADR 0001 is accepted and M0 starts
+  $B bun install --frozen-lockfile   # or: scripts/ci-local.sh install
   $B bun test
   ```
 
 - **One command for every gate** (from M0): `scripts/ci-local.sh [install|check|test-bun|test-node|all]`. Every stage after `install` runs with `--network=none`.
-- **Version pins.** Images pinned by tag and digest, dependencies pinned to exact versions through a committed lockfile. Pins are re-verified when M0 starts.
+- **Version pins.** Images pinned by tag and digest, dependencies pinned to exact versions through a committed lockfile. Pins were re-verified on 2026-11-29 at 22:39 ([facts](facts.md#1b-toolchain-pins-re-verified-for-m0-task-t2-2026-11-29-2239-cet)).
 - **Browsers and devices.** End-to-end and device checks (M0 spike, M4) need real iOS and Android devices; which ones is an open question for the maintainer.
 - **Python is not used by belisama.**
 
@@ -41,7 +41,7 @@ Ask the maintainer and wait for an explicit "yes" in the current conversation be
 - writing code in `packages/vue` (the maintainer writes it);
 - deleting history, force-pushing or rewriting tags.
 
-Local commits on `main` are fine. Installing dependencies starts with M0, after ADR 0001 is accepted.
+Local commits on `main` are fine. ADR 0001 was accepted on 2026-11-29 at 22:37; dependencies are installed only from the committed lockfile (`--frozen-lockfile`), through `scripts/ci-local.sh install`.
 
 ## Secrets
 

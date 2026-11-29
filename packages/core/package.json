@@ -1,0 +1,12 @@
+{
+  "name": "@belisama/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Schema, commands, plugins, serialisers and the extension API of the belisama editor.",
+  "type": "module",
+  "license": "CECILL-C",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

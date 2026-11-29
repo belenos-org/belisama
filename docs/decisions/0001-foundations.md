@@ -69,7 +69,9 @@ The maintainer decided on 2026-11-29 that the library lives in its own repositor
 
 ### 4. Toolchain and pins
 
-The toolchain is **identical to lugos's**: Bun, Biome, TypeScript, Vitest and `scripts/ci-local.sh` running pinned containers. The pins below are **lugos's pins of 2026-11-29**, used as the starting point. They were not re-checked for belisama: M0 task T2 re-verifies each (version, licence, image digest) before pinning, and records any difference here before acceptance or in an amendment.
+The toolchain is **identical to lugos's**: Bun, Biome, TypeScript, Vitest and `scripts/ci-local.sh` running pinned containers. The pins below are **lugos's pins of 2026-11-29**, used as the starting point. M0 task T2 re-verifies each (version, licence, image digest) before pinning, and records any difference here in an amendment.
+
+> **Amendment of 2026-11-29, 22:39 CET (task T2).** Every pin below was re-verified: versions and declared licences on the npm registry, image index digests with `skopeo`. **No difference** from lugos's pins; the evidence is in [facts.md](../context/facts.md#1b-toolchain-pins-re-verified-for-m0-task-t2-2026-11-29-2239-cet).
 
 | Tool | Starting pin (from lugos) | Licence | Role |
 |---|---|---|---|
@@ -162,6 +164,6 @@ Biome formats and lints the repository, as in lugos:
 **Follow-ups.**
 
 - ~~The maintainer accepts, amends or rejects this ADR.~~ Accepted on 2026-11-29 at 22:37. The other open questions of the [decisions log](../context/decisions.md#open-questions-for-the-maintainer) remain.
-- M0 task T2 re-verifies every pin of section 4.
+- ~~M0 task T2 re-verifies every pin of section 4.~~ Done on 2026-11-29 at 22:39: no difference (section 4).
 - ADR 0002 records the spike's decision.
 - The ADR of the AI package opens the AI milestone (M5).

@@ -60,6 +60,28 @@ Re-check versions before pinning: they move weekly. The registry's `license` fie
 - Whether an npm **user or organisation** named `belisama` exists was **not** verified (the npm website answered 403 to a script).
 - GitHub search returned 9 repositories whose names contain `belisama`, all unrelated (for example `belisama/Belisama`, "Art and Stories").
 
+## 1b. Toolchain pins re-verified for M0 task T2 (2026-11-29, 22:39 CET)
+
+Re-checked before pinning, as required by ADR 0001, section 4. **No difference from lugos's pins.**
+
+- **npm packages**, with `curl -s https://registry.npmjs.org/<package>/<version>` (`version` and `license` fields of the version document):
+
+  | Package | Version | Declared licence | Note |
+  |---|---|---|---|
+  | `@biomejs/biome` | 2.6.9 | MIT OR Apache-2.0 | also `latest` |
+  | `@changesets/cli` | 3.1.0 | MIT | |
+  | `@types/node` | 22.20.7 | MIT | |
+  | `@vitest/coverage-v8` | 5.1.2 | MIT | |
+  | `typescript` | 7.0.2 | Apache-2.0 | also `latest` |
+  | `vite` | 7.3.8 | MIT | `latest` is 8.4.0; held at 7.x (lugos: Vite 8 pulls `lightningcss`, MPL-2.0). Vitest 5.1.2 accepts `vite` `^6.4.0 \|\| ^7.0.0 \|\| ^8.0.0` as a peer |
+  | `vitest` | 5.1.2 | MIT | also `latest` |
+  | `bun` (npm package of the runtime) | 1.4.5 | MIT | |
+
+- **Container images**, with `skopeo inspect --raw docker://<image>` (sha256 of the raw OCI index) and `skopeo inspect` (`Digest` field), both equal to lugos's pins:
+  - `docker.io/oven/bun:1.4.5-slim` → index `sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643` (linux/amd64 and linux/arm64);
+  - `docker.io/library/node:22.23.5-bookworm-slim` → index `sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb` (linux/amd64, arm/v7, arm64/v8, ppc64le), image environment `NODE_VERSION=22.23.5`.
+- **Installed tree.** `bun.lock` was started from lugos's M0 lockfile (commit `e7454fd`, same seven development dependencies) with only the workspace names changed; `bun install --frozen-lockfile` in the pinned Bun image accepted it unchanged and installed 85 packages. The licence of every installed package is checked by `scripts/check-licences.ts` (task T3).
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
@@ -80,4 +102,3 @@ Re-check versions before pinning: they move weekly. The registry's `license` fie
 - Bundle sizes: none measured here. Report E cites Bundlephobia for some packages [30].
 - The activity of `code.haverbeke.berlin` itself; only npm publication dates were checked.
 - The CeCILL-C texts: copied byte for byte from lugos (sha256 `6d042f4f…` for `LICENSE`, `e328dda9…` for `LICENSE.fr`). lugos's notes say `LICENSE` matches the SPDX reference text, while `LICENSE.fr` was downloaded over plain HTTP and must be re-verified before the first public release.
-- Toolchain versions (Bun, Node, TypeScript, Vitest, Vite, Biome, Changesets): the values in ADR 0001 are lugos's pins of 2026-11-29 and were **not** re-checked for belisama.
