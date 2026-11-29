@@ -104,6 +104,19 @@ Read with `curl -sL` (and `html2text`) on 2026-11-30 between 00:37 and 00:38 CET
 
 Not verified: how a CSS pixel maps to a point or a dp on a given device (it depends on the device pixel ratio and the browser's viewport); the three units are close but not equal.
 
+## 1e. ARIA mapping of the slash menu, verified for D-5 (2026-11-30, 00:46 CET)
+
+Read with `curl -sL` (and `html2text`) on 2026-11-30 between 00:44 and 00:46 CET, for [ADR 0003](../decisions/0003-core-design.md), section 6:
+
+- **WAI-ARIA 1.2** ([W3C Recommendation](https://www.w3.org/TR/wai-aria-1.2/)):
+  - `combobox`: "A `combobox` input *MAY* be either a single-line text field that supports editing and typing or an element that only displays the current value of the `combobox`." Authors *MUST* set `aria-expanded` on it and `aria-controls` to its popup (`listbox`, `tree`, `grid` or `dialog`); its implicit `aria-haspopup` is `listbox`.
+  - `textbox`: supported states and properties `aria-activedescendant`, `aria-autocomplete`, `aria-errormessage`, `aria-haspopup`, `aria-invalid`, `aria-multiline`, `aria-placeholder`, `aria-readonly`, `aria-required`; `aria-controls` is inherited (global). `aria-expanded` is **not** among them.
+  - `aria-expanded`, "Used in Roles": `application`, `button`, `checkbox`, `combobox`, `gridcell`, `link`, `listbox`, `menuitem`, `row`, `rowheader`, `tab`, `treeitem` (no `textbox`).
+  - `aria-activedescendant`: allowed when "the element with DOM focus is a `combobox`, `textbox` or `searchbox` with `aria-controls` referring to an element that supports `aria-activedescendant`, and the value of `aria-activedescendant` refers to an owned element of the controlled element".
+- **WAI-ARIA Authoring Practices, combobox pattern** ([APG](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/)), listbox popup: DOM focus stays on the combobox and `aria-activedescendant` moves the assistive-technology focus; Down Arrow on the last option "either returns focus to the combobox or does nothing" (Up Arrow likewise on the first); Home and End are optional (first or last option, or the text cursor); Escape closes the popup; Enter accepts the active option. The APG also advises relying on the browser's editing functions for `contenteditable` and not capturing their keys.
+- **HTML serialisation of happy-dom 21.0.4**, observed on 2026-11-30 at 00:55 CET in the pinned Bun image (`outerHTML` of a `p` with a `title` attribute and text, both holding `<`, `>`, `&`, `"` and U+00A0): `<p title="a<b>&amp;&quot;c ">x&nbsp;&lt;y&gt;&amp;"</p>`. Text escapes `&`, `<`, `>` and U+00A0; attribute values escape `&` and `"` only. Whether current browsers also escape `<` and `>` in attribute values was not checked.
+- Not verified: how screen readers (VoiceOver, NVDA, Orca) announce `aria-activedescendant` on a `textbox` rather than a `combobox`. The manual criterion MC-2 checks it.
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
