@@ -18,7 +18,8 @@
     "spdx": "bun scripts/check-spdx.ts",
     "deps": "bun scripts/check-deps.ts",
     "network": "bun scripts/check-network.ts",
-    "workflow": "bun scripts/check-workflow.ts"
+    "workflow": "bun scripts/check-workflow.ts",
+    "spikes": "bun scripts/spike-metrics.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
