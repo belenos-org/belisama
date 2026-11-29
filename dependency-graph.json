@@ -1,0 +1,18 @@
+{
+  "$comment": "Allowed dependency edges (ADR 0001, section 8), mirrored by the README diagram. 'belisama' lists allowed @belisama/* packages, 'external' allowed third-party packages (dependencies, peers and optional dependencies) and 'peer' third-party packages allowed only as peer dependencies. core may only list approved prosemirror-* modules; the list stays empty until the M0 spike (ADR 0002) decides. core, blocks and vue never depend on @lugos/* or an AI SDK. A package missing here fails the check: adding one, including the later AI package, needs an ADR.",
+  "packages": {
+    "@belisama/core": {
+      "belisama": [],
+      "external": []
+    },
+    "@belisama/blocks": {
+      "belisama": ["@belisama/core"],
+      "external": []
+    },
+    "@belisama/vue": {
+      "belisama": ["@belisama/core"],
+      "external": [],
+      "peer": ["vue"]
+    }
+  }
+}
