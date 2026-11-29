@@ -6,7 +6,7 @@
 - OS: Linux (GNOME on Wayland). The shell is bash.
 - Containers: **podman** 5.8.9, rootless. Mount with `:Z` (SELinux).
 - Sibling repositories, **read-only from a belisama session**:
-  - `/home/jmercier/Codes/me/lugos` — the model for this repository's structure and tooling;
+  - `/home/jmercier/Codes/me/lugos` — the model for this repository's structure and tooling, and later, probably, a dependency of the optional AI package (never of `core`, `blocks` or `vue`);
   - `/home/jmercier/Codes/me/familly` — the first consumer's infrastructure and design notes.
 
 ## Toolchain (planned, as in lugos)
@@ -37,7 +37,7 @@ Ask the maintainer and wait for an explicit "yes" in the current conversation be
 - creating a remote repository, changing its visibility, or pushing to it;
 - reserving an npm scope or name, `npm publish`, `npm dist-tag`, `npm deprecate`;
 - spending money: paid services, paid APIs, devices or device clouds;
-- adding a dependency outside the allow-list (including `PSF-2.0` for `argparse`), or any dependency with telemetry;
+- adding a dependency outside the allow-list, or any dependency with telemetry (the only standing exception is `argparse` declared `PSF-2.0`, decided on 2026-11-29 at 22:13; any other `PSF-2.0` package still needs approval);
 - writing code in `packages/vue` (the maintainer writes it);
 - deleting history, force-pushing or rewriting tags.
 

@@ -1,6 +1,6 @@
 # Plan
 
-**Status: proposed.** Nothing in this plan is approved yet. The milestones follow the familly ticket `familly-fuw.13` and report E (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`, section 3).
+**Status: proposed.** Nothing in this plan is approved yet, except the order of work decided by the maintainer on 2026-11-29 at 22:13: the non-AI rich-text editor first (M0 to M4), then a later, optional AI milestone (M5). The milestones follow the familly ticket `familly-fuw.13` and report E (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`, section 3).
 
 ## Effort
 
@@ -12,11 +12,13 @@ Report E's estimates are in **weeks for one developer who knows TypeScript but n
 | Blocks with node views, and adapters | 1.5–2.5 | M2 (blocks), M3 (Vue) |
 | Accessible slash menu | 1–1.5 | M1 |
 | Paste, Markdown import and export, public HTML | 1–1.5 | M1 |
-| AI suggestions in diff (changeset, decorations, apply/ignore) | 1.5–2.5 | M0 spike (part), M1 |
-| Dictation with fallback | 0.5–1 | M0 spike (part), M1 |
-| **MVP** | **about 6–9** | **M0 to M3** |
+| AI suggestions in diff (changeset, decorations, apply/ignore) | 1.5–2.5 | M5 (AI milestone) |
+| Dictation with fallback | 0.5–1 | M5 (AI milestone) |
+| **MVP** (report E's judgement, AI lots included) | **about 6–9** | **M0 to M3, plus the AI lots of M5** |
 | Hardening: accessibility, mobile iOS and Android, IME, end-to-end tests, documentation | about 4–7 more | M4 |
-| **Robust version** | **about 12–16** | **M0 to M4** |
+| **Robust version** (same) | **about 12–16** | **M0 to M5** |
+
+Since the re-prioritisation of 22:13, the AI lots (1.5–2.5 and 0.5–1 weeks) move to M5. The non-AI MVP (M0 to M3) should therefore need less than report E's 6–9 weeks, but report E gives no separate total and its lot figures are judgements, not additive measurements: the spike report re-estimates M1 to M5. The `@belisama/ai` package itself is not estimated.
 
 Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 
@@ -24,34 +26,55 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 
 | Milestone | Scope | Exit criteria (all must hold) |
 |---|---|---|
-| **M0 — Foundations and spike** | ADR 0001; workspace and checks on the model of lugos; one-week spike; ADR 0002 | ADR 0001 accepted by the maintainer. `scripts/ci-local.sh` runs format, lint, type-check, licence (with the `@tiptap-pro` deny-list), SPDX, dependency-graph, DCO and workflow checks, and each fails on a planted violation. Spike report with measurements. ADR 0002 (foundation) accepted. No remote unless approved |
-| **M1 — Core MVP** | `core`: base schema, commands, keymap, history, input rules, suggestions (apply/ignore, stale), dictation, headless slash menu, paste cleaning, JSON and Markdown, HTML output, extension API | Invariants 1 to 9 of [design.md](design.md#invariants-each-must-have-tests) tested. Apply is one transaction and one undo step in 100 % of tests. No transaction during a composition (automated composition tests). JSON and Markdown round trips for every built-in node. No network API in library code (lint and test). Coverage thresholds set by ADR 0001 met |
+| **M0 — Foundations and spike** | ADR 0001; workspace and checks on the model of lugos; one-week spike on the non-AI rich-text editor; ADR 0002 | ADR 0001 accepted by the maintainer. `scripts/ci-local.sh` runs format, lint, type-check, licence (with the `@tiptap-pro` deny-list), SPDX, dependency-graph, DCO and workflow checks, and each fails on a planted violation. Spike exit criteria met ([below](#m0--spike-one-week-proposed)), with its report and measurements. ADR 0002 (foundation) accepted. No remote unless approved |
+| **M1 — Core MVP (non-AI)** | `core`: base schema, commands, keymap, history, input rules, headless slash menu, paste cleaning, JSON and Markdown, HTML output, extension API | Invariants 3 to 9 of [design.md](design.md#invariants-each-must-have-tests) tested (1 and 2 concern suggestions, in M5). No transaction during a composition (automated composition tests). JSON and Markdown round trips for every built-in node. No network API in library code (lint and test). Coverage thresholds set by ADR 0001 met |
 | **M2 — Blocks** | `blocks`: figure, gallery, quote, embed, on the public extension API only | Each block: schema, parse and render rules, Markdown mapping, slash entry, attribute validation, keyboard use. No private hook used. An embed renders no remote content without an embed policy (test) |
-| **M3 — Vue adapter** (written by the maintainer) | `vue`: mount, reactive state, Vue node views, slash menu and suggestion controls as replaceable components | A demo page mounts the editor with the generic blocks and one host-defined block. Agents reviewed and tested it; the code is the maintainer's |
-| **M4 — Hardening** | Accessibility, mobile, IME, end-to-end tests, guides | Keyboard-only walkthrough of every feature. Screen-reader announcements checked with at least one screen reader. Manual checks on real iOS and Android devices and with at least one IME, recorded as evidence. End-to-end tests for paste, composition and suggestions. Package READMEs complete |
+| **M3 — Vue adapter** (written by the maintainer) | `vue`: mount, reactive state, Vue node views and slash menu as replaceable components (suggestion controls come with M5) | A demo page mounts the editor with the generic blocks and one host-defined block. Agents reviewed and tested it; the code is the maintainer's |
+| **M4 — Hardening** | Accessibility, mobile, IME, end-to-end tests, guides | Keyboard-only walkthrough of every feature. Screen-reader announcements checked with at least one screen reader. Manual checks on real iOS and Android devices and with at least one IME, recorded as evidence. End-to-end tests for paste and composition. Package READMEs complete |
+| **M5 — AI (later, optional)** | Starts with the ADR of the AI package (scope, possible `@lugos/*` dependency, calls through adapters the host controls, which SDK-free mechanisms live in `core`). Suggestions in diff applied or ignored (`prosemirror-changeset`, stale detection), dictation inserted at the cursor, the optional `@belisama/ai` package, and the suggestion controls of the Vue adapter (written by the maintainer) | That ADR accepted by the maintainer. Invariants 1 and 2 tested; apply is one transaction and one undo step in 100 % of tests; nothing inserted during a composition (dictation and apply wait for `compositionend`). `core`, `blocks` and `vue` still have no `@lugos/*`, AI SDK or network edge (dependency-graph and network checks); lugos has no edge to belisama. Keyboard and screen-reader checks of the suggestion controls; end-to-end tests for suggestions |
 
-**MVP = M0 to M3. Robust version = M0 to M4.** Publication in `0.x` happens only once stable, and only with the maintainer's approval.
+**MVP = M0 to M3, without AI. Robust version = M0 to M4.** The AI milestone (M5) comes afterwards and is optional: the editor is complete without it. Publication in `0.x` happens only once stable, and only with the maintainer's approval.
 
 ## M0 — spike (one week, proposed)
 
 **Question.** Should `core` build on ProseMirror directly, or on the MIT core of Tiptap (`@tiptap/core` and `@tiptap/pm` only)?
 
-**Same feature set on both variants**, framework-agnostic (plain DOM, no Vue), in `spikes/prosemirror-direct/` and `spikes/tiptap-core/`, never published:
+**Scope: the non-AI rich-text editor** (re-scoped by the maintainer on 2026-11-29 at 22:13). The same feature set is built on both variants, framework-agnostic (plain DOM, no Vue), in `spikes/prosemirror-direct/` and `spikes/tiptap-core/`, never published:
 
-1. a **figure block**: image URL, alternative text, caption and credit, with a node view and Markdown mapping;
-2. a **suggestion applied or ignored**: diff decorations from `prosemirror-changeset`; apply in one transaction and one undo step; ignore leaves the document unchanged; stale after an overlapping edit;
-3. **dictation at the cursor**: interim decoration, committed insertion, nothing inserted during a composition.
+1. **text structure**: headings, paragraphs, bullet and ordered lists, quotation (blockquote);
+2. **inline formatting**: strong, emphasis and links (with the link-protocol allow-list);
+3. a **figure block** with caption and alternative text, with a node view and a Markdown mapping;
+4. **cleaned paste** from a word processor and from a web page, through the schema;
+5. **undo and redo**;
+6. **serialisation**: canonical JSON (load with validation, save) and a Markdown round trip;
+7. **keyboard behaviour**: keymap, input rules, moving into and out of the figure;
+8. **IME and mobile**: ordinary typing during a composition (the editor dispatches nothing during a composition), and typing with iOS and Android virtual keyboards;
+9. **accessibility**: keyboard-only use, and the roles and names of the editable area, the figure and its fields for screen readers.
+
+**No longer in the spike:** the suggestion in diff and dictation. Report E notes that the AI diff has to be built on either foundation, so it does not separate them. Both move to the AI milestone (M5).
 
 **Measurements**, recorded in the spike report:
 
 - lines of non-test code and number of dependencies (with licences) per variant;
 - bundle size, minified and gzip-compressed, built locally;
-- automated composition tests (synthetic `compositionstart`/`compositionend`) and their limits;
+- automated composition tests on ordinary typing (synthetic `compositionstart`/`compositionend`) and their limits;
 - manual checks on real iOS and Android devices and with at least one IME (devices to be named by the maintainer, open question 5);
-- keyboard and screen-reader behaviour of the suggestion controls;
-- the Markdown dependency question (`markdown-it` and `argparse`, see [facts.md](facts.md#licence-finding-markdown-it-and-argparse)).
+- keyboard and screen-reader behaviour of the commands, the figure block and its caption and alternative-text fields;
+- JSON and Markdown round-trip results, with any documented loss;
+- the `argparse` version and declared licence resolved in each installed tree, checked against the named exception ([decisions.md](decisions.md), [facts.md](facts.md#licence-finding-markdown-it-and-argparse)).
 
-**Decision rule (proposal).** Prefer ProseMirror directly unless the Tiptap variant needs at least 30 % less code for the same three features **and** passes the same IME and mobile checks **and** brings no dependency outside the allow-list. The decision is written as ADR 0002 and needs the maintainer's acceptance.
+**Spike exit criteria** (all must hold):
+
+- both variants implement items 1 to 9, or the report states precisely what is missing and why;
+- loading then saving gives identical JSON for every fixture; Markdown export then import gives back the same document for every node of the set, or the loss is documented;
+- one undo step reverses each command of the set, and redo restores it;
+- hostile paste fixtures yield no raw HTML, script, event-handler attribute or disallowed link protocol;
+- automated composition tests pass on both variants, and the manual device and IME checks are recorded as evidence;
+- every feature of the set is usable with the keyboard alone;
+- both installed trees pass the whole-tree licence check with no exception other than the named `argparse` exception, and contain no `@tiptap-pro/*`;
+- the measurements above are recorded, and ADR 0002 is written and submitted to the maintainer.
+
+**Decision rule (proposal).** Prefer ProseMirror directly unless the Tiptap variant needs at least 30 % less code for the same feature set **and** passes the same IME, mobile and accessibility checks **and** brings no dependency outside the allow-list (the named `argparse` exception aside). The decision is written as ADR 0002 and needs the maintainer's acceptance.
 
 ## M0 — foundations (after ADR 0001 is accepted)
 
@@ -59,13 +82,13 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 |---|---|---|
 | T1 | ADR 0001 accepted (or amended) | Maintainer |
 | T2 | Bun workspace, split tsconfigs (core and blocks with `lib` DOM and `types: []`), Biome (no `node:*`, no framework import in core and blocks), Vitest, `scripts/ci-local.sh` with stages, telemetry off | T1 |
-| T3 | Licence scan (whole tree, `OR`/`AND` expressions, `@tiptap-pro/*` and Tiptap registry deny-list, `.npmrc` check) and SPDX check, with tests | T2 |
-| T4 | `dependency-graph.json` and its check (no `@lugos/*`, no edge outside the graph), with tests | T3 |
+| T3 | Licence scan (whole tree, `OR`/`AND` expressions, `@tiptap-pro/*` and Tiptap registry deny-list, `.npmrc` check, the named `argparse` `PSF-2.0` exception with tests showing that another `PSF-2.0` package and `argparse` under another licence fail) and SPDX check, with tests | T2 |
+| T4 | `dependency-graph.json` and its check (no `@lugos/*` and no AI SDK in `core`, `blocks` or `vue`, no edge outside the graph), with tests | T3 |
 | T5 | Network-API lint rule for library code, with tests | T2 |
 | T6 | DCO check and workflow definition (no publish step), with tests | T3 |
 | T7 | Spike (above) and ADR 0002 | T2 |
 
-The scripts may be adapted from lugos's (same author, same licence) by copying them into this repository; belisama never depends on lugos.
+The scripts may be adapted from lugos's (same author, same licence) by copying them into this repository; copying is not a dependency. Only the later, optional AI package may depend on `@lugos/*`.
 
 Rules: one `git commit -s` per task, directly on `main`; planted-violation fixtures are generated in a temporary directory at test time; the remote is created only with approval.
 
@@ -74,7 +97,7 @@ Rules: one `git commit -s` per task, directly on `main`; planted-violation fixtu
 Report to the maintainer and reconsider the approach if any of these holds:
 
 1. **The spike favours Tiptap's core** under the decision rule above: switch the foundation (ADR 0002), keep the same packages and promises.
-2. **The MVP (M0 to M3) exceeds 13.5 weeks**, that is the upper estimate of 9 weeks plus 50 %.
+2. **The MVP (M0 to M3) exceeds 13.5 weeks**, that is report E's upper estimate of 9 weeks plus 50 %. That estimate included the AI lots now in M5, so the bound is looser than before; revise it at the M0 exit with the spike's re-estimate.
 3. **IME or mobile**: a defect that loses or corrupts text on a target device cannot be fixed within two weeks.
 4. **A free editor appears** that meets every requirement — whole-tree free licences, no hosted or paid part, AI diff, Vue 3 support, IME and mobile safety — with demonstrated maturity.
 5. **Maintenance** takes more than 25 % of the first consumer's development time over two quarters.

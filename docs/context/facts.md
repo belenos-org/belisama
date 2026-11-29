@@ -34,7 +34,7 @@ Re-check versions before pinning: they move weekly. The registry's `license` fie
 - `markdown-it` 15.0.3 (`latest`, MIT) depends on `argparse` `^3.0.3`, `entities` `^8.1.0`, `linkify-it`, `mdurl`, `punycode.js` and `uc.micro`.
 - `argparse` 3.0.1 to 3.0.4 declare **`PSF-2.0`**; 2.0.x and 3.0.0 declare `Python-2.0`. **Neither is in the allow-list.** `markdown-it` 14.x depended on `argparse` `^2.0.1`.
 - The other dependencies are allowed: `entities` 8.1.0 (BSD-2-Clause), `linkify-it` 6.1.0, `mdurl` 2.1.0, `punycode.js` 2.3.1 and `uc.micro` 3.0.0 (MIT).
-- Consequence: `prosemirror-markdown` cannot pass the whole-tree licence check as the policy stands. This is open question 2 in [decisions.md](decisions.md#open-questions-for-the-maintainer). The version actually resolved by an install was **not** checked (nothing was installed).
+- Consequence: `prosemirror-markdown` could not pass the whole-tree licence check under the allow-list alone. This was open question 2 in [decisions.md](decisions.md#open-questions-for-the-maintainer), resolved on 2026-11-29 at 22:13 by a named exception for `argparse` declared `PSF-2.0` only (`argparse` declaring `Python-2.0` is not covered). The version actually resolved by an install was **not** checked (nothing was installed).
 
 ### Tiptap (MIT core, fallback candidate)
 
@@ -74,7 +74,7 @@ Re-check versions before pinning: they move weekly. The registry's `license` fie
 ## Unverified (check before relying on it)
 
 - The licence of every transitive dependency in an installed tree. Only the packages listed above were read, and only through the registry's `latest` document.
-- Whether `PSF-2.0` is acceptable to the maintainer, and whether a recent `markdown-it` drops `argparse`.
+- Whether a recent `markdown-it` drops `argparse`, and that `argparse` is used only by its command-line `bin` (stated in the decision of 22:13, not re-read in the package sources here).
 - The behaviour of `prosemirror-changeset` on real suggestion payloads, of composition events on Android and iOS, and of any DOM implementation used for tests.
 - Whether `@tiptap/core` alone, without `@tiptap-pro`, reaches the spike criteria with less code (that is the spike's question).
 - Bundle sizes: none measured here. Report E cites Bundlephobia for some packages [30].

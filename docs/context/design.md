@@ -1,15 +1,17 @@
 # Design
 
-The public feature description is in [../../README.md](../../README.md). This page adds what an implementer needs: layers, build-versus-reuse choices, invariants, the suggestion model, the extension API and open design questions. Everything here is a **design proposal** until the M0 spike and its ADR confirm it.
+The public feature description is in [../../README.md](../../README.md). This page adds what an implementer needs: layers, build-versus-reuse choices, invariants, the suggestion and dictation models (AI milestone), the extension API and open design questions. Everything here is a **design proposal** until the M0 spike and its ADR confirm it.
 
 ## Layers
 
 ```text
 host application (for example a Nuxt editing studio)
-  owns: AI client, speech recognition, storage, uploads, auth, product blocks, embed policy
-  │   typed data in: suggestions, dictated text, images, strings
-  │   events out:   document changes, selection, suggestion outcomes
+  owns: AI provider and its configuration, speech recognition, storage, uploads, auth, product blocks, embed policy
+  │   typed data in: images, strings; later (AI milestone): suggestions, dictated text
+  │   events out:   document changes, selection; later: suggestion outcomes
   ▼
+@belisama/ai       later, optional (provisional name, own ADR): AI integration, possibly on @lugos/*,
+                   calls only through adapters the host supplies and controls
 @belisama/vue      thin adapter: mounts the view, renders node views and menus as Vue components
 @belisama/blocks   generic blocks (figure, gallery, quote, embed), on the public extension API only
 @belisama/core     base schema, commands, plugins, serialisers, extension API, ports
@@ -19,7 +21,8 @@ prosemirror-* (MIT)  model, state, view, transform, commands, history, keymap, i
 
 Rules:
 
-- `core` depends only on ProseMirror modules. `blocks` depends on `core`. `vue` depends on `core`, with Vue 3 as a peer. No package depends on lugos or on any AI or service client.
+- `core` depends only on ProseMirror modules. `blocks` depends on `core`. `vue` depends on `core`, with Vue 3 as a peer. `core`, `blocks` and `vue` never depend on `@lugos/*` nor on any AI SDK, AI client or service client, and are complete without AI.
+- The later, optional `@belisama/ai` may depend on `core` and, if its ADR (at the start of the AI milestone) decides so, on `@lugos/*`. lugos never depends on belisama (no cycle).
 - Data crosses the boundary with the host application as plain, typed values. The host never reaches into ProseMirror internals to use the editor, although advanced hosts may.
 
 ## Build versus reuse
@@ -28,17 +31,20 @@ Rules:
 |---|---|---|
 | Editing engine (`contenteditable`, selection, DOM sync) | **Reuse ProseMirror.** Never reimplement `contenteditable` | MIT, maintained, strict schemas suit typed blocks (report E, section 2) |
 | Ergonomic layer over ProseMirror | **To be decided by the M0 spike**: ProseMirror directly, or the MIT core of Tiptap (`@tiptap/core`, `@tiptap/pm`) | Report E estimates that Tiptap's core saves 2 to 4 weeks on an MVP, but nothing on the AI diff; ProseMirror directly avoids a second abstraction and a commercial pull |
-| Diff of a suggestion | **Reuse `prosemirror-changeset`** to compute insertions and deletions; own decorations and commands | No mature free "AI diff" library exists (report E); the equivalent features of known editors are paid |
-| Persistent suggestion marks | **Not in the MVP.** `@handlewithcare/prosemirror-suggest-changes` (MIT, young) stays an option to evaluate | Decorations are enough for one editor; marks would change the document format |
-| Markdown | `prosemirror-markdown` **or** another parser, **decided during the spike** | Its `markdown-it` dependency pulls `argparse`, declared `PSF-2.0` (outside the allow-list): see [facts.md](facts.md#licence-finding-markdown-it-and-argparse) |
+| Diff of a suggestion (AI milestone) | **Reuse `prosemirror-changeset`** to compute insertions and deletions; own decorations and commands | No mature free "AI diff" library exists (report E); the equivalent features of known editors are paid |
+| Persistent suggestion marks | **Not in the MVP nor planned for the AI milestone yet.** `@handlewithcare/prosemirror-suggest-changes` (MIT, young) stays an option to evaluate | Decorations are enough for one editor; marks would change the document format |
+| Markdown | `prosemirror-markdown` **or** another parser, **decided during the spike** | Its `markdown-it` dependency pulls `argparse`, declared `PSF-2.0`, allowed since 2026-11-29 (22:13) by a named exception that does not widen the allow-list: see [facts.md](facts.md#licence-finding-markdown-it-and-argparse) |
 | Slash menu | **Own plugin**: trigger detection, query, filtering, active item; headless | Small; must follow the ARIA combobox and listbox pattern |
-| Dictation | **Own plugin**: interim decoration and committed insertion; no audio, no recognition | Speech recognition may run on a remote server (MDN), which would break the no-network promise; it belongs to the host |
+| Dictation (AI milestone) | **Own plugin**: interim decoration and committed insertion; no audio, no recognition | Speech recognition may run on a remote server (MDN), which would break the no-network promise; it belongs to the host |
 | Vue node views | Own adapter, written by the maintainer; `@prosemirror-adapter/vue` (MIT) may be studied | Learning goal of the maintainer; the adapter must stay thin |
+| AI integration | **Later, optional `@belisama/ai`** (provisional name), possibly built on lugos (`@lugos/*`); decided by its own ADR at the start of the AI milestone | Keeps `core`, `blocks` and `vue` free of AI SDKs and usable without AI; lugos is a free AI-agent SDK by the same maintainer |
 | Collaboration | None. `prosemirror-collab` or Yjs remain possible later, through an ADR | One editor |
 
 Every reuse goes through the licence check of the whole tree, and `@tiptap-pro/*` is refused by name.
 
-## Suggestion model (proposal)
+## Suggestion model (proposal, AI milestone)
+
+Suggestions and dictation come with the AI milestone (M5). Both mechanisms take typed data and need no AI SDK; whether they live in `core` or in `@belisama/ai` is decided by the ADR of the AI package.
 
 A suggestion is data, created by the host:
 
@@ -65,7 +71,7 @@ Behaviour:
 5. **Ignore.** Decorations are removed; the document is untouched.
 6. **Outcome event.** The host receives `applied`, `ignored` or `stale` with the suggestion id, for example to log the editor's choice.
 
-## Dictation model (proposal)
+## Dictation model (proposal, AI milestone)
 
 - `interim(text)` shows or replaces a decoration at the cursor. It never modifies the document.
 - `commit(text)` inserts the text at the current selection in one transaction and clears the interim decoration.
@@ -87,15 +93,15 @@ A block is a value created by `defineBlock` and registered at editor creation:
 
 ## Invariants (each must have tests)
 
-1. Showing, mapping or ignoring a suggestion never changes the document.
-2. Applying a suggestion is exactly one transaction and one undo step.
+1. Showing, mapping or ignoring a suggestion never changes the document (AI milestone).
+2. Applying a suggestion is exactly one transaction and one undo step (AI milestone).
 3. No transaction is dispatched by belisama while a composition is in progress.
 4. Loading JSON either produces a schema-valid document or fails with a typed error; it never keeps unknown nodes silently.
 5. Pasted or imported content never yields raw HTML, script, event-handler attributes or disallowed link protocols.
 6. Markdown export followed by import gives back the same document for every built-in block (round-trip tests), or the loss is documented.
 7. Importing any package has no side effects: no network, no timers, no global patching.
 8. `packages/core` and `packages/blocks` contain no `node:*` import and no framework import.
-9. No library code calls a network API (lint rule plus a test that fails on `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` and `sendBeacon`).
+9. No code in `core`, `blocks` or `vue` calls a network API (lint rule plus a test that fails on `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` and `sendBeacon`).
 
 ## Package boundaries
 
@@ -106,17 +112,21 @@ The machine-readable source of truth will be `dependency-graph.json` (M0), check
 | `core` | `prosemirror-*` modules approved by the spike ADR; nothing else at run time |
 | `blocks` | `core` |
 | `vue` | `core`; `vue` 3 as a peer dependency |
-| any | never `@lugos/*`, `@tiptap-pro/*`, an AI SDK or a service client |
+| `ai` *(later, optional; provisional name)* | `core`; `@lugos/*` only if its ADR decides so. The package does not exist before that ADR, so until then `@lugos/*` is refused everywhere |
+| `core`, `blocks`, `vue` | never `@lugos/*`, an AI SDK or AI client, or a service client |
+| any | never `@tiptap-pro/*` |
+| lugos (outside this repository) | never depends on belisama (no cycle) |
 
 Whether `vue` may depend on `blocks` (to ship Vue node views for generic blocks) is open.
 
 ## Open design questions (decide by ADR when reached)
 
 1. **Foundation**: ProseMirror directly or Tiptap's MIT core (M0 spike, ADR 0002).
-2. **Markdown parser** and the mapping of custom blocks (directives, fenced blocks or HTML comments).
+2. **Markdown parser** (`prosemirror-markdown` is no longer blocked by the licence policy, thanks to the named `argparse` exception) and the mapping of custom blocks (directives, fenced blocks or HTML comments).
 3. **HTML rendering on the server**: `DOMSerializer` with a server-side document implementation, or a pure JSON-to-HTML renderer.
-4. **Replacement shape**: text only for the MVP, or fragments from the start.
-5. **Undo granularity** of dictation: one step per committed phrase, or merged with typing.
+4. **Replacement shape** (AI milestone): text only at first, or fragments from the start.
+5. **Undo granularity** of dictation (AI milestone): one step per committed phrase, or merged with typing.
 6. **Test environment for DOM tests** (a DOM implementation in Node and Bun) and the end-to-end tool for IME and mobile: licences and behaviour to verify in M0.
 7. **Size targets** for each package, set after the spike.
 8. **Whether `vue` ships node views for the generic blocks** or leaves them to the application.
+9. **The AI package** (`@belisama/ai`, provisional name): its scope, whether it builds on `@lugos/*`, how its calls go through adapters the host controls, and which SDK-free mechanisms (suggestion diff, dictation insertion) live in `core` instead. ADR at the start of the AI milestone (M5).

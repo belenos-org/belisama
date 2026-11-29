@@ -8,18 +8,20 @@ A new session reads [docs/context/README.md](docs/context/README.md) first. It c
 
 ## Mission
 
-belisama is a small, fully free TypeScript editing library built on ProseMirror for structured articles, with AI-assisted suggestions you accept or reject, dictation and a slash menu (see [README.md](README.md)). Every change must keep these promises:
+belisama is a small, fully free TypeScript editing library built on ProseMirror for structured articles, with a slash menu, and AI-assisted suggestions and dictation planned for a later, optional milestone (see [README.md](README.md)). Every change must keep these promises:
 
 1. free software (CeCILL-C), with free dependencies only;
 2. no telemetry;
-3. no network calls at all in the library;
+3. no network calls in `core`, `blocks` and `vue`;
 4. a framework-agnostic core;
 5. JSON as the canonical format, with Markdown import and export;
 6. accessible, mobile and IME-safe editing.
 
 ## Status
 
-The project is at the design stage (pre-alpha). The README describes the intended features. There is no code. The next milestone is M0 ([plan](docs/context/plan.md)): foundations plus a one-week spike. [ADR 0001](docs/decisions/0001-foundations.md) is **proposed** and must be accepted by the maintainer before any code is written.
+The project is at the design stage (pre-alpha). The README describes the intended features. There is no code. The next milestone is M0 ([plan](docs/context/plan.md)): foundations plus a one-week spike on the non-AI rich-text editor. [ADR 0001](docs/decisions/0001-foundations.md) is **proposed** and must be accepted by the maintainer before any code is written.
+
+**Order of work** (maintainer's decision of 2026-11-29, 22:13): the non-AI editor first — M0 foundations and spike, M1 `core`, M2 `blocks`, M3 `vue`, M4 hardening — then a later, optional AI milestone (M5): suggestions in diff, dictation and the AI package. Do not start AI work before M5 and its ADR.
 
 ## Non-negotiable principles
 
@@ -28,14 +30,15 @@ The project is at the design stage (pre-alpha). The README describes the intende
    - Each `package.json` declares `"license": "CECILL-C"`.
    - CeCILL-C is free according to the FSF but **not OSI-approved**. Never describe belisama as OSI-approved.
 2. **Dependencies.** Allowed licences, for the whole tree including development tools: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CeCILL-C and CeCILL-B.
-   - Anything else is refused by the licence check: GPL, AGPL, MPL, source-available, Elastic, SSPL, BUSL, "enterprise" directories, `UNLICENSED`, `SEE LICENSE IN`, or a licence key.
+   - Anything else is refused by the licence check, except the single named exception below: GPL, AGPL, MPL, source-available, Elastic, SSPL, BUSL, "enterprise" directories, `UNLICENSED`, `SEE LICENSE IN`, or a licence key.
    - **`@tiptap-pro/*` is forbidden anywhere in the tree**, whatever its licence, and so is any package from a private Tiptap registry. **No hosted Tiptap service** may be used or configured: no cloud documents, no collaboration or AI service, no `TIPTAP_PRO_TOKEN`, no extra registry in `.npmrc`.
    - Never add a dependency that calls home, bundles a hosted service or needs a licence key.
    - Adding a licence to the allow-list is the maintainer's decision.
+   - **One named exception** (maintainer's decision of 2026-11-29, 22:13): the package `argparse`, declared `PSF-2.0`, pulled transitively by `prosemirror-markdown` → `markdown-it` 15 → `argparse` `^3` and used only by the command-line `bin` of `markdown-it`. The exception is by package name **and** licence: `PSF-2.0` is not added to the allow-list, any other `PSF-2.0` package is refused, and the exception is reviewed if `argparse`'s licence or its use changes.
 3. **No telemetry.** No analytics, no beacons, no update checks, no crash reports, in the library and in the repository tooling.
-4. **No network I/O in the library.**
-   - Library code never calls `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`, a remote `import()`, or any API that sends data.
-   - Audio capture, transcription, AI calls, uploads and storage belong to the host application. They reach the editor as typed data.
+4. **No network I/O in `core`, `blocks` and `vue`.**
+   - Their code never calls `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`, a remote `import()`, or any API that sends data.
+   - Audio capture, transcription, AI calls, uploads and storage belong to the host application. They reach the editor as typed data. In the later, optional AI package, calls go only through adapters (for example lugos's) that the host supplies and controls; that package's ADR sets its rules.
    - The library never creates an element that loads a remote resource on its own initiative. URLs come from the document or from the application, and embeds render as a link or placeholder unless the application supplies an embed policy.
 5. **Framework-agnostic core.**
    - `packages/core` and `packages/blocks` use only the DOM, ProseMirror and their own code. No Vue, no React, no `node:*` import and no runtime-specific global (`process`, `Buffer`, `Bun`).
@@ -44,7 +47,7 @@ The project is at the design stage (pre-alpha). The README describes the intende
    - Everything the library needs from outside (an image picker, an embed policy, localised strings, a clock or id generator) is an interface owned by the core and supplied by the application.
    - Packages never import each other's internals; only exported entry points.
    - The allowed dependency edges will live in `dependency-graph.json` (mirrored by the README diagram) and be enforced by a check from M0 on.
-7. **No coupling with lugos.** belisama never depends on `@lugos/*`, and lugos never depends on belisama. Neither repository imports, vendors or references the other's packages. A host application connects them.
+7. **No AI in the core packages; lugos only in the optional AI package.** `core`, `blocks` and `vue` never depend on `@lugos/*` nor on any AI SDK or client, and stay usable without AI. AI integration comes later in a separate, optional package (provisional name `@belisama/ai`), which may depend on `@lugos/*`; that is decided by its own ADR at the start of the AI milestone. lugos never depends on belisama (no cycle).
 8. **Generic blocks only.** Blocks that belong to one product's content model — for the first consumer: artwork, event, venue, review — **do not belong in this repository**. They live in the host application and use the public extension API. `packages/blocks` uses that same public API, with no private hooks.
 9. **IME safety.** Never modify the document during an input-method composition. Suggestions, dictation and any programmatic change wait for `compositionend`. Each such path has a test.
 10. **Accessibility.**
@@ -70,6 +73,7 @@ packages/
   core/     schema base, commands, plugins, serialisers, extension API
   blocks/   figure, gallery, quote, embed
   vue/      Vue 3 adapter (written by the maintainer)
+  ai/       later, optional AI package (provisional name; only after its ADR, in M5)
 spikes/     M0 spike code, never published
 scripts/    repository tooling (licences, SPDX, dependency graph, DCO, ci-local.sh)
 docs/context/    session context

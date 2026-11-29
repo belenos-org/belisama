@@ -16,7 +16,7 @@ Each term has one meaning. Code, tests, events and documentation use these words
 | **Step** | One elementary document change inside a transaction. | A transaction |
 | **Decoration** | Something drawn over the document without changing it: diff highlights, interim dictation, menu trigger. | A mark |
 | **Node view** | Custom rendering and behaviour for one node type. Adapters may render it with a framework. | A component of the host |
-| **Suggestion** | Typed data from the host: a range, a replacement and an optional label. Shown as a diff; applied or ignored. | An AI call (belisama never makes one) |
+| **Suggestion** | Typed data from the host: a range, a replacement and an optional label. Shown as a diff; applied or ignored. | An AI call (`core`, `blocks` and `vue` never make one) |
 | **Apply** | Replace a suggestion's range in one transaction, which is one undo step. | Accept a change in a collaboration system |
 | **Ignore** | Discard a suggestion. The document is unchanged. | Reject in a review workflow of the host |
 | **Stale suggestion** | A pending suggestion whose range was touched by a later change. It cannot be applied. | An ignored suggestion |
@@ -30,4 +30,7 @@ Each term has one meaning. Code, tests, events and documentation use these words
 | **Port** | An interface owned by the core and implemented by the host: image picker, embed policy, strings. | An adapter |
 | **Adapter** | A package that binds belisama to a UI framework (`@belisama/vue`). | A port |
 | **Serialiser** | Code that converts a document to or from JSON, Markdown or HTML. | — |
-| **Spike** | The time-boxed M0 experiment comparing two foundations. Its code is never published. | A prototype for users |
+| **Spike** | The time-boxed M0 experiment comparing two foundations on the non-AI rich-text editor. Its code is never published. | A prototype for users |
+| **AI milestone** | The later, optional milestone (M5) that adds suggestions in diff, dictation and the AI package. | The non-AI MVP (M0 to M3) |
+| **AI package** | The later, optional package for AI integration (provisional name `@belisama/ai`), the only belisama package that may depend on `@lugos/*`; it needs its own ADR. | `core`, which never depends on an AI SDK |
+| **Named licence exception** | Permission for one named package under one declared licence outside the allow-list (only `argparse` under `PSF-2.0`). It does not widen the allow-list. | Adding a licence to the allow-list |

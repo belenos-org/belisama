@@ -1,10 +1,10 @@
 # belisama
 
-**A small, fully free TypeScript editing library built on ProseMirror for structured articles, with AI-assisted suggestions you accept or reject, dictation and a slash menu.**
+**A small, fully free TypeScript editing library built on ProseMirror for structured articles, with a slash menu — and, in a later optional milestone, AI-assisted suggestions you accept or reject and dictation.**
 
-`belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Suggestions, whether they come from a person or from a model, are shown as a readable diff and applied or ignored in one step.
+`belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Later, in an optional AI milestone, suggestions — whether they come from a person or from a model — will be shown as a readable diff and applied or ignored in one step.
 
-> **Status: design stage (pre-alpha).** This README describes the intended feature set and API shape. There is no code yet, no package is published, and names and signatures may change before `1.0`.
+> **Status: design stage (pre-alpha).** This README describes the intended feature set and API shape. There is no code yet, no package is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
 
 ---
 
@@ -12,10 +12,10 @@
 
 - **Free software, all the way down.** Every package is released under the [CeCILL-C](#license) licence. There is no paid edition, no "pro" extension, no private registry and no licence key. Every dependency is under a permissive free licence.
 - **No telemetry.** No analytics, no beacons, no update checks, no crash reports.
-- **No network calls at all in the library.** belisama never opens a connection. It does not call an AI model, a transcription service, an upload endpoint or a collaboration server. The application does, and hands the results to the editor as typed data.
+- **No network calls in `core`, `blocks` and `vue`.** These packages never open a connection. They do not call an AI model, a transcription service, an upload endpoint or a collaboration server. The application does, and hands the results to the editor as typed data. The AI integration planned for later lives in a separate, optional package and is never required: any call it makes goes through adapters that the application supplies and controls.
 - **Framework-agnostic core.** `@belisama/core` uses only the DOM and ProseMirror. Framework adapters are thin and optional.
 - **JSON is the canonical format.** A document is stored as validated JSON that does not depend on any framework. Markdown import and export are provided for interchange.
-- **Accessible, mobile and IME-safe.** Every menu and popup works with the keyboard and is announced to screen readers. The document is never modified during an input-method composition, so dictation and suggestions do not break typing in any language or on mobile virtual keyboards.
+- **Accessible, mobile and IME-safe.** Every menu and popup works with the keyboard and is announced to screen readers. The document is never modified during an input-method composition, so programmatic changes — and, later, dictation and suggestions — do not break typing in any language or on mobile virtual keyboards.
 - **Mechanisms, not policies.** belisama knows nothing about your content model, your users or your AI provider. It provides the extension points; your application decides.
 
 ---
@@ -24,19 +24,24 @@
 
 | Package | Purpose |
 |---|---|
-| [`@belisama/core`](#belisamacore) | Base schema, commands, plugins (suggestions, dictation, slash menu), JSON and Markdown serialisation, extension API for custom blocks |
+| [`@belisama/core`](#belisamacore) | Base schema, commands, plugins (history, input rules, paste cleaning, slash menu), JSON and Markdown serialisation, extension API for custom blocks |
 | [`@belisama/blocks`](#belisamablocks) | Generic blocks built with the public extension API: figure, gallery, quote, embed |
 | [`@belisama/vue`](#belisamavue) | Vue 3 adapter: mounts the editor and renders node views and menus as Vue components |
+| `@belisama/ai` *(later, optional; provisional name)* | AI integration for the [AI milestone](#later-ai-features-optional-milestone). It may build on lugos (`@lugos/*`), decided by its own ADR at the start of that milestone |
 
 ```text
 prosemirror-* (MIT)  <- core
 core                 <- blocks
 core                 <- vue        (vue 3 as a peer dependency)
 
-your application     -> core, blocks, vue, and its own blocks through the extension API
+later, optional (its own ADR):
+core                 <- ai
+@lugos/*             <- ai         (possible, if the ADR of the ai package decides so)
+
+your application     -> core, blocks, vue, its own blocks through the extension API, and optionally ai
 ```
 
-There are no other edges. In particular, belisama depends on no AI SDK, no agent framework and no service client.
+There are no other edges. In particular, `core`, `blocks` and `vue` depend on no AI SDK, no agent framework (including `@lugos/*`) and no service client, and are complete without the AI package. Only the optional `@belisama/ai` may depend on `@lugos/*`; lugos never depends on belisama.
 
 ---
 
@@ -56,6 +61,7 @@ const editor = createEditor({
   onChange: (doc) => saveDraft(doc.toJSON()),
 })
 
+// Later, optional AI milestone (M5): shape indicative, settled by that milestone's ADR.
 // Your application asks its own AI service, then hands the result over as data.
 editor.suggestions.add({
   id: 's-42',
@@ -81,16 +87,6 @@ The editing engine, with no framework.
 
 - **Base schema.** Paragraphs, headings, ordered and bullet lists, links, emphasis, strong, inline code, hard breaks and horizontal rules. The schema is strict: content that does not fit it is normalised or dropped on parse, never kept as raw HTML.
 - **Commands and keyboard.** Formatting, lists, history (undo and redo), Markdown-style input rules (`# ` for a heading, `- ` for a list) and a documented keymap.
-- **Suggestions in diff, applied or ignored.**
-  - A suggestion is **typed data**: an id, a range, a replacement and an optional label. The application creates it; belisama never calls a model.
-  - The difference between the current range and the replacement is computed with `prosemirror-changeset` and shown as decorations (insertions and deletions). Showing a suggestion **does not modify the document**.
-  - **Apply** replaces the range in **one transaction**, which is also one undo step. **Ignore** removes the decorations and leaves the document untouched.
-  - When the document changes under a pending suggestion, its range is mapped through the change. If the edited text overlaps the suggestion, the suggestion becomes **stale** and can no longer be applied blindly.
-  - Every suggestion is announced to screen readers and reachable from the keyboard.
-- **Dictation.**
-  - The application captures audio and transcribes it, locally or on its server. belisama only receives text.
-  - Interim text is shown as a decoration at the cursor. Final text is inserted at the cursor in one transaction.
-  - **Nothing is inserted during an input-method composition.** Text that arrives during a composition waits for `compositionend`.
 - **Slash menu.** Typing `/` opens a filterable menu of the registered blocks and commands. Its state is headless (query, items, active item); rendering is left to an adapter or to the application. It follows the ARIA combobox and listbox pattern.
 - **Serialisation.**
   - **JSON** is the canonical format. Loading JSON validates it against the schema.
@@ -114,8 +110,24 @@ Generic blocks, useful in most structured articles, built on the public extensio
 A thin Vue 3 adapter.
 
 - Mounts the editor in a component and exposes its state reactively.
-- Renders node views, the slash menu and the suggestion controls as Vue components that the application can replace.
+- Renders node views and the slash menu (and, with the AI milestone, the suggestion controls) as Vue components that the application can replace.
 - Contains no editing logic: everything it does is available from `@belisama/core`.
+
+### Later: AI features (optional milestone)
+
+Planned after the non-AI editor (M0 to M4), as milestone M5. `core`, `blocks` and `vue` are complete and usable without them, and keep their promise of no network call.
+
+- **Suggestions in diff, applied or ignored.**
+  - A suggestion is **typed data**: an id, a range, a replacement and an optional label. The application creates it (directly, or through the optional AI package); `core` never calls a model.
+  - The difference between the current range and the replacement is computed with `prosemirror-changeset` and shown as decorations (insertions and deletions). Showing a suggestion **does not modify the document**.
+  - **Apply** replaces the range in **one transaction**, which is also one undo step. **Ignore** removes the decorations and leaves the document untouched.
+  - When the document changes under a pending suggestion, its range is mapped through the change. If the edited text overlaps the suggestion, the suggestion becomes **stale** and can no longer be applied blindly.
+  - Every suggestion is announced to screen readers and reachable from the keyboard.
+- **Dictation.**
+  - The application captures audio and transcribes it, locally or on its server. belisama only receives text.
+  - Interim text is shown as a decoration at the cursor. Final text is inserted at the cursor in one transaction.
+  - **Nothing is inserted during an input-method composition.** Text that arrives during a composition waits for `compositionend`.
+- **An optional AI package** (provisional name `@belisama/ai`). It may build on lugos, a free AI-agent SDK by the same maintainer (`@lugos/*`), whose adapters the application supplies and controls. Its scope, and whether the SDK-free mechanisms above live in `core` or in this package, are decided by its own ADR at the start of the milestone.
 
 ---
 
@@ -124,7 +136,7 @@ A thin Vue 3 adapter.
 - **Real-time collaboration**, at least at first. The first consumer has a single editor. The JSON model leaves the door open for later.
 - **A page builder.** belisama edits structured articles, not free-form page or e-mail layouts.
 - **Any hosted service**: no cloud documents, no sync server, no paid add-on.
-- **Any AI client.** belisama never talks to a model. Suggestions arrive as typed data from the host application, which owns prompts, providers, costs and policies.
+- **Any AI client in `core`, `blocks` or `vue`.** These packages never talk to a model and never depend on an AI SDK. AI integration comes later, in the separate and optional `@belisama/ai` package; the host application keeps prompts, providers, costs and policies.
 - **Storage, uploads and authentication.** They belong to the application.
 - **Business blocks.** Blocks that belong to one product's content model (an artwork, an event, a venue, a review…) live in that product and use the extension API.
 
@@ -138,11 +150,12 @@ A thin Vue 3 adapter.
 
 | Milestone | Scope |
 |---|---|
-| M0 | Decisions, repository, local CI, licence checks, and a one-week spike comparing two foundations |
-| M1 | `core`: schema, commands, suggestions, dictation, slash menu, JSON and Markdown, extension API |
+| M0 | Decisions, repository, local CI, licence checks, and a one-week spike on the non-AI rich-text editor comparing two foundations |
+| M1 | `core`, without AI: schema, commands, history, paste cleaning, slash menu, JSON and Markdown, HTML output, extension API |
 | M2 | `blocks`: figure, gallery, quote, embed |
 | M3 | `vue`: the Vue 3 adapter |
 | M4 | Hardening: accessibility, mobile, IME, end-to-end tests, guides |
+| M5 (later, optional) | AI: suggestions in diff applied or ignored, dictation at the cursor, and the optional `@belisama/ai` package, possibly built on lugos (its own ADR at the start of the milestone) |
 
 ## Contributing
 
