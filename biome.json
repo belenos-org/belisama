@@ -29,7 +29,12 @@
   },
   "overrides": [
     {
-      "includes": ["packages/core/**", "packages/blocks/**"],
+      "includes": [
+        "packages/core/**",
+        "packages/blocks/**",
+        "spikes/prosemirror-direct/**",
+        "spikes/tiptap-core/**"
+      ],
       "linter": {
         "rules": {
           "correctness": {
@@ -57,7 +62,7 @@
       }
     },
     {
-      "includes": ["packages/*/src/**"],
+      "includes": ["packages/*/src/**", "spikes/*/src/**"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -67,7 +72,13 @@
       }
     },
     {
-      "includes": ["packages/core/src/**", "packages/blocks/src/**", "packages/vue/src/**"],
+      "includes": [
+        "packages/core/src/**",
+        "packages/blocks/src/**",
+        "packages/vue/src/**",
+        "spikes/*/src/**",
+        "spikes/*/demo/**"
+      ],
       "linter": {
         "rules": {
           "style": {

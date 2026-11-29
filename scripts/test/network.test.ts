@@ -82,7 +82,7 @@ describe('scanNetwork', () => {
   let root = ''
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('checks the sources of core, blocks and vue only', async () => {
+  it('checks the sources of core, blocks, vue and the spike variants only', async () => {
     root = mkdtempSync(join(tmpdir(), 'belisama-network-'))
     const put = (path: string, content: string) => {
       mkdirSync(join(root, path, '..'), { recursive: true })
@@ -95,6 +95,9 @@ describe('scanNetwork', () => {
     put('packages/core/test/a.test.ts', "fetch('/allowed-in-tests-by-this-check')\n")
     put('packages/other/src/a.ts', "fetch('/not-a-network-free-package')\n")
     put('scripts/a.ts', "fetch('/tooling')\n")
+    put('spikes/variant/src/a.ts', "export const get = () => fetch('/x')\n")
+    put('spikes/variant/demo/main.ts', "new EventSource('/events')\n")
+    put('spikes/variant/test/a.test.ts', "fetch('/allowed-in-spike-tests')\n")
 
     const violations = await scanNetwork(root)
 
@@ -102,6 +105,8 @@ describe('scanNetwork', () => {
       'packages/core/src/planted.ts:1',
       'packages/blocks/src/planted.ts:1',
       'packages/vue/src/Planted.vue:2',
+      'spikes/variant/src/a.ts:1',
+      'spikes/variant/demo/main.ts:1',
     ])
   })
 })
