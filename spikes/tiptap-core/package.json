@@ -1,0 +1,27 @@
+{
+  "name": "belisama-spike-tiptap-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "M0 spike: the non-AI rich-text editor on the MIT core of Tiptap. Never published.",
+  "type": "module",
+  "license": "CECILL-C",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.1",
+    "@tiptap/extension-blockquote": "3.35.1",
+    "@tiptap/extension-bold": "3.35.1",
+    "@tiptap/extension-document": "3.35.1",
+    "@tiptap/extension-heading": "3.35.1",
+    "@tiptap/extension-italic": "3.35.1",
+    "@tiptap/extension-link": "3.35.1",
+    "@tiptap/extension-list": "3.35.1",
+    "@tiptap/extension-paragraph": "3.35.1",
+    "@tiptap/extension-text": "3.35.1",
+    "@tiptap/extensions": "3.35.1",
+    "@tiptap/markdown": "3.35.1",
+    "@tiptap/pm": "3.35.1"
+  }
+}

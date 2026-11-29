@@ -4,11 +4,13 @@
   "type": "module",
   "license": "CECILL-C",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "spikes/prosemirror-direct",
+    "spikes/tiptap-core"
   ],
   "scripts": {
     "check": "biome ci . && bun run typecheck && bun run licences && bun run spdx && bun run deps && bun run network && bun run workflow",
-    "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/core/tsconfig.test.json && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
+    "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/core/tsconfig.test.json && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json && tsc -p spikes/tsconfig.json",
     "test": "bun test",
     "test:node": "vitest run --coverage",
     "ci": "scripts/ci-local.sh",
@@ -23,6 +25,7 @@
     "@changesets/cli": "3.1.0",
     "@types/node": "22.20.7",
     "@vitest/coverage-v8": "5.1.2",
+    "happy-dom": "21.0.4",
     "typescript": "7.0.2",
     "vite": "7.3.8",
     "vitest": "5.1.2"

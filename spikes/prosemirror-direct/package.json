@@ -1,0 +1,26 @@
+{
+  "name": "belisama-spike-prosemirror-direct",
+  "version": "0.0.0",
+  "private": true,
+  "description": "M0 spike: the non-AI rich-text editor on ProseMirror directly. Never published.",
+  "type": "module",
+  "license": "CECILL-C",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "prosemirror-commands": "1.7.2",
+    "prosemirror-gapcursor": "1.4.1",
+    "prosemirror-history": "1.5.2",
+    "prosemirror-inputrules": "1.7.0",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-markdown": "1.14.0",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-schema-basic": "1.2.5",
+    "prosemirror-schema-list": "1.6.1",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-transform": "1.12.7",
+    "prosemirror-view": "1.44.0"
+  }
+}

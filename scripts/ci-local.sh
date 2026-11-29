@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: CECILL-C
 #
 # Single definition of the belisama quality gates (ADR 0001, section 9).
-# Every stage runs in a pinned container. Only `install` has network access.
+# Every stage runs in a pinned container. Only `install` and `lock` have network access.
 # `dco` reads the history with the host's git (the slim images have no git).
 #
-# Usage: scripts/ci-local.sh [dco|install|check|test-bun|test-node|all]   (default: all)
+# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|all]   (default: all)
+# `lock` re-resolves bun.lock after a manifest change, in the same pinned image; it is not part
+# of `all`, which always installs from the committed lockfile.
 # Set CONTAINER=docker to use docker instead of podman.
 
 set -eu
@@ -34,6 +36,11 @@ dco() {
     run '-i --network=none' "$BUN_IMAGE" bun scripts/check-dco.ts
 }
 
+lock() {
+  stage lock
+  run '' "$BUN_IMAGE" bun install
+}
+
 install() {
   stage install
   run '' "$BUN_IMAGE" bun install --frozen-lockfile
@@ -56,13 +63,14 @@ test_node() {
 
 case "${1:-all}" in
   dco) dco ;;
+  lock) lock ;;
   install) install ;;
   check) check ;;
   test-bun) test_bun ;;
   test-node) test_node ;;
   all) dco && install && check && test_bun && test_node ;;
   *)
-    echo "unknown stage: $1 (expected dco, install, check, test-bun, test-node or all)" >&2
+    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node or all)" >&2
     exit 2
     ;;
 esac
