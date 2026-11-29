@@ -82,6 +82,17 @@ Re-checked before pinning, as required by ADR 0001, section 4. **No difference f
   - `docker.io/library/node:22.23.5-bookworm-slim` → index `sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb` (linux/amd64, arm/v7, arm64/v8, ppc64le), image environment `NODE_VERSION=22.23.5`.
 - **Installed tree.** `bun.lock` was started from lugos's M0 lockfile (commit `e7454fd`, same seven development dependencies) with only the workspace names changed; `bun install --frozen-lockfile` in the pinned Bun image accepted it unchanged and installed 85 packages. The licence of every installed package is checked by `scripts/check-licences.ts` (task T3): on 2026-11-29, `bun pm licenses --json` reported 85 packages — 76 MIT, 3 ISC, 3 Apache-2.0, 2 `MIT OR Apache-2.0`, 1 BSD-3-Clause — with no violation, no `argparse` (no Markdown dependency yet) and no package resolved from a registry other than `registry.npmjs.org`.
 
+## 1c. Spike dependencies verified for M0 task T7 (2026-11-29, 23:01 CET)
+
+Every version resolved in `bun.lock` for the two spike variants and the test DOM was read with `curl -s https://registry.npmjs.org/<package>/<version>`. The full table is in the [spike report](../spikes/m0-spike-report.md#versions-and-licences-verified). In short:
+
+- ProseMirror modules as in section 1, unchanged since 19:58 (`prosemirror-view` 1.44.0, `prosemirror-model` 1.25.13 and so on), all MIT; `prosemirror-markdown` 1.14.0 and `markdown-it` 15.0.3 (MIT).
+- **`markdown-it` 15.0.3 still depends on `argparse` `^3.0.3`**; the install resolved `argparse` **3.0.4, declared `PSF-2.0`**, covered by the named exception. In the installed package, only `bin/markdown-it.mjs` references `argparse` (checked in the sources), and the spike bundle does not contain it.
+- `markdown-it` requires `entities` `^8.1.0` (8.1.0, BSD-2-Clause) although `entities` 9.0.0 is the `latest`; `happy-dom` requires `^7.0.1` (7.0.1, BSD-2-Clause). Both versions are installed.
+- Tiptap 3.35.1: `@tiptap/core`, `@tiptap/pm` and the extensions used are MIT; `@tiptap/pm` also pulls `prosemirror-tables` 1.8.5, `prosemirror-changeset` 2.4.6 and `prosemirror-dropcursor` 1.8.4 (MIT); `@tiptap/extension-link` pulls `linkifyjs` 4.4.0 (MIT); `@tiptap/markdown` requires `marked` `^17.0.1`, resolved to 17.0.6 (MIT; `latest` is 18.3.0).
+- `happy-dom` 21.0.4 (MIT) depends on `ws` 8.23.1, `entities` 7.0.1, `whatwg-mimetype` 3.0.0, `buffer-image-size` 0.6.4, `@types/ws` 8.18.2, `@types/whatwg-mimetype` 3.0.2 and `@types/node` (`>=20.0.0`, deduplicated to 22.20.7): all allowed. jsdom 31.0.1 (MIT, 18 dependencies) and linkedom 0.18.15 (ISC) were read on the registry only.
+- After install, `scripts/check-licences.ts` reported 131 installed packages and no violation. **Finding**: `bun pm licenses --json` lists one entry per package name, so the second installed version of `entities` is not read by the check; both versions were verified by hand.
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
@@ -95,10 +106,10 @@ Re-checked before pinning, as required by ADR 0001, section 4. **No difference f
 
 ## Unverified (check before relying on it)
 
-- The licence of every transitive dependency in an installed tree. Only the packages listed above were read, and only through the registry's `latest` document.
-- Whether a recent `markdown-it` drops `argparse`, and that `argparse` is used only by its command-line `bin` (stated in the decision of 22:13, not re-read in the package sources here).
-- The behaviour of `prosemirror-changeset` on real suggestion payloads, of composition events on Android and iOS, and of any DOM implementation used for tests.
-- Whether `@tiptap/core` alone, without `@tiptap-pro`, reaches the spike criteria with less code (that is the spike's question).
-- Bundle sizes: none measured here. Report E cites Bundlephobia for some packages [30].
+- The licence of a second installed version of a package: the licence check reads one entry per name (section 1c). Every other installed package is checked by `scripts/check-licences.ts`.
+- ~~Whether a recent `markdown-it` drops `argparse`, and that `argparse` is used only by its command-line `bin`.~~ Checked on 2026-11-29 at 23:01 (section 1c): 15.0.3 still depends on it, only its `bin` uses it.
+- The behaviour of `prosemirror-changeset` on real suggestion payloads, and of composition events on Android and iOS. happy-dom ran the spike's suite but is not a browser (it lacked `CSSStyleSheet.rules`).
+- ~~Whether `@tiptap/core` alone reaches the spike criteria with less code.~~ Measured by the spike: 23.9 % less code than ProseMirror directly, below the 30 % of the decision rule ([spike report](../spikes/m0-spike-report.md)).
+- Bundle sizes of the final packages. The spike measured its own bundles (119.5 KB and 144.9 KB minified + gzip -9); report E cites Bundlephobia for some packages [30].
 - The activity of `code.haverbeke.berlin` itself; only npm publication dates were checked.
 - The CeCILL-C texts: copied byte for byte from lugos (sha256 `6d042f4f…` for `LICENSE`, `e328dda9…` for `LICENSE.fr`). lugos's notes say `LICENSE` matches the SPDX reference text, while `LICENSE.fr` was downloaded over plain HTTP and must be re-verified before the first public release.

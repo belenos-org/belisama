@@ -86,7 +86,7 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 | T4 | `dependency-graph.json` and its check (no `@lugos/*` and no AI SDK in `core`, `blocks` or `vue`, no edge outside the graph), with tests — **done** (`core` lists no `prosemirror-*` module until ADR 0002; `vue` is a peer of the adapter; no `ai` entry) | T3 |
 | T5 | Network-API lint rule for library code, with tests — **done** (Biome `noRestrictedGlobals` for the bare globals, plus `scripts/check-network.ts` on tokens for member and computed access, `sendBeacon` and remote or computed dynamic imports, in `core`, `blocks` and `vue` sources) | T2 |
 | T6 | DCO check and workflow definition (no publish step), with tests — **done** (also `CODEOWNERS` and Changesets without publish; the workflow refuses publish tokens and the Tiptap registry) | T3 |
-| T7 | Spike (above) and ADR 0002 | T2 |
+| T7 | Spike (above) and ADR 0002 — **automated part done** on 2026-11-29 at 23:24: both variants in `spikes/`, one shared suite of 95 tests green on both, measurements in the [spike report](../spikes/m0-spike-report.md), [ADR 0002](../decisions/0002-editing-foundation.md) **proposed** (ProseMirror directly: the Tiptap variant needed 23.9 % less code, below 30 %). **Pending**: the manual checks on devices, IMEs and screen readers (maintainer), and the acceptance of ADR 0002 | T2 |
 
 The scripts may be adapted from lugos's (same author, same licence) by copying them into this repository; copying is not a dependency. Only the later, optional AI package may depend on `@lugos/*`.
 

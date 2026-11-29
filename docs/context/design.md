@@ -30,10 +30,10 @@ Rules:
 | Concern | Choice | Reason |
 |---|---|---|
 | Editing engine (`contenteditable`, selection, DOM sync) | **Reuse ProseMirror.** Never reimplement `contenteditable` | MIT, maintained, strict schemas suit typed blocks (report E, section 2) |
-| Ergonomic layer over ProseMirror | **To be decided by the M0 spike**: ProseMirror directly, or the MIT core of Tiptap (`@tiptap/core`, `@tiptap/pm`) | Report E estimates that Tiptap's core saves 2 to 4 weeks on an MVP, but nothing on the AI diff; ProseMirror directly avoids a second abstraction and a commercial pull |
+| Ergonomic layer over ProseMirror | **None: ProseMirror directly**, as proposed by [ADR 0002](../decisions/0002-editing-foundation.md) (not yet accepted). The MIT core of Tiptap was measured by the M0 spike | The spike's Tiptap variant needed 23.9 % less code, below the 30 % of the decision rule, with a 21 % larger bundle ([spike report](../spikes/m0-spike-report.md)); ProseMirror directly avoids a second abstraction and a commercial pull |
 | Diff of a suggestion (AI milestone) | **Reuse `prosemirror-changeset`** to compute insertions and deletions; own decorations and commands | No mature free "AI diff" library exists (report E); the equivalent features of known editors are paid |
 | Persistent suggestion marks | **Not in the MVP nor planned for the AI milestone yet.** `@handlewithcare/prosemirror-suggest-changes` (MIT, young) stays an option to evaluate | Decorations are enough for one editor; marks would change the document format |
-| Markdown | `prosemirror-markdown` **or** another parser, **decided during the spike** | Its `markdown-it` dependency pulls `argparse`, declared `PSF-2.0`, allowed since 2026-11-29 (22:13) by a named exception that does not widen the allow-list: see [facts.md](facts.md#licence-finding-markdown-it-and-argparse) |
+| Markdown | `prosemirror-markdown` (CommonMark, raw HTML off) behind a separate entry point, as proposed by [ADR 0002](../decisions/0002-editing-foundation.md) | Its `markdown-it` dependency pulls `argparse`, declared `PSF-2.0`, allowed since 2026-11-29 (22:13) by a named exception that does not widen the allow-list: see [facts.md](facts.md#licence-finding-markdown-it-and-argparse) |
 | Slash menu | **Own plugin**: trigger detection, query, filtering, active item; headless | Small; must follow the ARIA combobox and listbox pattern |
 | Dictation (AI milestone) | **Own plugin**: interim decoration and committed insertion; no audio, no recognition | Speech recognition may run on a remote server (MDN), which would break the no-network promise; it belongs to the host |
 | Vue node views | Own adapter, written by the maintainer; `@prosemirror-adapter/vue` (MIT) may be studied | Learning goal of the maintainer; the adapter must stay thin |
@@ -121,12 +121,12 @@ Whether `vue` may depend on `blocks` (to ship Vue node views for generic blocks)
 
 ## Open design questions (decide by ADR when reached)
 
-1. **Foundation**: ProseMirror directly or Tiptap's MIT core (M0 spike, ADR 0002).
-2. **Markdown parser** (`prosemirror-markdown` is no longer blocked by the licence policy, thanks to the named `argparse` exception) and the mapping of custom blocks (directives, fenced blocks or HTML comments).
+1. **Foundation**: ProseMirror directly or Tiptap's MIT core. *Proposed in [ADR 0002](../decisions/0002-editing-foundation.md): ProseMirror directly.*
+2. **Markdown parser** and the mapping of custom blocks (directives, fenced blocks or HTML comments). *Parser proposed in ADR 0002: `prosemirror-markdown`. The spike mapped its figure to a paragraph holding one image, `![alt](src "caption")`; the mapping of other blocks stays open for M2.*
 3. **HTML rendering on the server**: `DOMSerializer` with a server-side document implementation, or a pure JSON-to-HTML renderer.
 4. **Replacement shape** (AI milestone): text only at first, or fragments from the start.
 5. **Undo granularity** of dictation (AI milestone): one step per committed phrase, or merged with typing.
-6. **Test environment for DOM tests** (a DOM implementation in Node and Bun) and the end-to-end tool for IME and mobile: licences and behaviour to verify in M0.
-7. **Size targets** for each package, set after the spike.
+6. **Test environment for DOM tests** (a DOM implementation in Node and Bun) and the end-to-end tool for IME and mobile. *DOM proposed in ADR 0002: happy-dom; the end-to-end tool stays for M4.*
+7. **Size targets** for each package. *Proposed in ADR 0002.*
 8. **Whether `vue` ships node views for the generic blocks** or leaves them to the application.
 9. **The AI package** (`@belisama/ai`, provisional name): its scope, whether it builds on `@lugos/*`, how its calls go through adapters the host controls, and which SDK-free mechanisms (suggestion diff, dictation insertion) live in `core` instead. ADR at the start of the AI milestone (M5).
