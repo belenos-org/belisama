@@ -29,7 +29,7 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 | Milestone | Scope | Exit criteria (all must hold) |
 |---|---|---|
 | **M0 — Foundations and spike** | ADR 0001; workspace and checks on the model of lugos; one-week spike on the non-AI rich-text editor; ADR 0002 | ADR 0001 accepted by the maintainer. `scripts/ci-local.sh` runs format, lint, type-check, licence (with the `@tiptap-pro` deny-list), SPDX, dependency-graph, DCO and workflow checks, and each fails on a planted violation. Spike exit criteria met ([below](#m0--spike-one-week)), with its report and measurements; since 2026-11-30 (00:03) the workstation checklist is carried over to the M1 exit. ADR 0002 (foundation) accepted — **done** on 2026-11-30 at 00:03. No remote unless approved |
-| **M1 — Core MVP (non-AI)** | `core`: base schema, commands, keymap, history, input rules, headless slash menu, paste cleaning, JSON and Markdown, HTML output, extension API | Invariants 3 to 9 of [design.md](design.md#invariants-each-must-have-tests) tested (1 and 2 concern suggestions, in M5). No transaction during a composition (automated composition tests). JSON and Markdown round trips for every built-in node. No network API in library code (lint and test). Coverage thresholds set by ADR 0001 and confirmed by ADR 0002 met. The spike's [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) recorded by the maintainer (decision of 2026-11-30, 00:03). Detailed criteria: the M1 specification, once approved |
+| **M1 — Core MVP (non-AI)** | `core`: base schema, commands, keymap, history, input rules, headless slash menu, paste cleaning, JSON and Markdown, HTML output, extension API | Invariants 3 to 9 of [design.md](design.md#invariants-each-must-have-tests) tested (1 and 2 concern suggestions, in M5). No transaction during a composition (automated composition tests). JSON and Markdown round trips for every built-in node. No network API in library code (lint and test). Coverage thresholds set by ADR 0001 and confirmed by ADR 0002 met. The spike's [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) recorded by the maintainer (decision of 2026-11-30, 00:03). Detailed criteria: the [M1 specification](#m1--specification-proposed) (proposed, awaiting approval) |
 | **M2 — Blocks** | `blocks`: figure, gallery, quote, embed, on the public extension API only | Each block: schema, parse and render rules, Markdown mapping, slash entry, attribute validation, keyboard use. No private hook used. An embed renders no remote content without an embed policy (test) |
 | **M3 — Vue adapter** (written by the maintainer) | `vue`: mount, reactive state, Vue node views and slash menu as replaceable components (suggestion controls come with M5) | A demo page mounts the editor with the generic blocks and one host-defined block. Agents reviewed and tested it; the code is the maintainer's |
 | **M4 — Hardening** | Accessibility, mobile, IME, end-to-end tests, guides | Keyboard-only walkthrough of every feature. Screen-reader announcements checked with at least one screen reader. Manual checks in Chrome DevTools device mode at the agreed viewport sizes and with at least one input method that composes (French dead keys, or a desktop IME), recorded as evidence (decision of 2026-11-30, 00:03). End-to-end tests for paste and composition. Package READMEs complete. *Optional:* checks on a real phone, if the editor really writes on one |
@@ -95,6 +95,157 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 The scripts may be adapted from lugos's (same author, same licence) by copying them into this repository; copying is not a dependency. Only the later, optional AI package may depend on `@lugos/*`.
 
 Rules: one `git commit -s` per task, directly on `main`; planted-violation fixtures are generated in a temporary directory at test time; the remote is created only with approval.
+
+## M1 — specification (proposed)
+
+**Status: Proposed** on 2026-11-30 at 00:15 CET, **awaiting the maintainer's approval**. Nothing below is decided, and no M1 code is written, until he approves it, amends it or rejects it. The points that need his decision are listed under [Decisions to take](#decisions-to-take-adr-0003-and-the-maintainer); the design ones go into ADR 0003 (task M1-T1).
+
+Sources: [ADR 0001](../decisions/0001-foundations.md) (sections 3, 5, 8 and 11: build tool, public API report, size report and the server-side HTML strategy are M1 work), [ADR 0002](../decisions/0002-editing-foundation.md) (accepted: modules, separate Markdown entry, happy-dom, size targets, coverage, consequences for M1), [requirements](requirements.md) E1, E3, E4, E7, E8, E9, E10 and E11, [design](design.md), the [spike report](../spikes/m0-spike-report.md) and its shared suite (`spikes/shared/suite.ts`), and lugos's M1 specification as a model for the format.
+
+### Goal
+
+`@belisama/core` becomes the **non-AI editing core of the MVP**, on ProseMirror directly, framework-agnostic and without network:
+
+- **G1.** A host mounts the editor on a plain DOM element and writes a structured article (E1) with commands, a documented keymap, input rules and undo and redo. It receives change events and saves canonical JSON (E4).
+- **G2.** Untrusted content never yields raw HTML or a disallowed link: paste (E9), Markdown import (E10) and JSON load all go through the schema and its validators.
+- **G3.** A host defines its own block through the **public extension API** and registers it like a built-in node (E3): schema, parse and render rules, Markdown mapping, attribute validation, a framework-agnostic node view and slash-menu entries.
+- **G4.** A **headless slash menu** (E7) with keyboard navigation and the semantics of the ARIA combobox and listbox pattern; the host or an adapter renders it.
+- **G5.** **HTML output** from the same schema, usable on the server for previews and public pages (E11).
+- **G6.** **Minimal, responsive styles**, mobile-first (E8), for what belisama renders.
+- **G7.** The promises hold mechanically: no transaction during a composition, no network API, no side effect on import, only the `prosemirror-*` edges of ADR 0002, and the size and coverage targets of ADR 0002.
+
+Effort (the spike's judgement, not a measurement): 2.5 to 3.5 weeks for one developer.
+
+### Scope
+
+1. **Base schema.** `doc`, `paragraph`, `heading` (levels: decision D-2), `blockquote` (decision D-3), `bullet_list`, `ordered_list`, `list_item`, `horizontal_rule`, `hard_break`, `text`; marks `strong`, `em`, `code` and `link`. This is the README's base schema; inline code, hard breaks and horizontal rules were losses of the spike and become built-in. A gap cursor (`prosemirror-gapcursor`) lets the caret stand next to atomic blocks.
+2. **Commands.** Toggle each mark, set paragraph and heading levels, wrap in and lift from lists and quotes, sink and lift list items, insert a horizontal rule and a hard break, set and remove a validated link, undo and redo. Every programmatic command reports `done`, `queued` (a composition is in progress) or `refused` (it does not apply, or its input is invalid), as in the spike.
+3. **Keymap.** The spike's shortcuts (strong, emphasis, paragraph, headings, lists, quote, undo, redo; Enter, Tab and Shift-Tab in lists), plus inline code and a hard break, documented as a table in the package README.
+4. **Input rules.** The spike's rules (`# ` to `### `, `- `, `* `, `+ `, `1. `, `> `), plus `---` for a horizontal rule; Backspace right after a rule undoes it.
+5. **History.** `prosemirror-history`; loading a document (JSON or Markdown) replaces the state and is not an undoable step.
+6. **Cleaned paste.** HTML from word processors and web pages parsed through the schema only; Word and Google Docs quirks handled as in the spike; images dropped while `core` has no image node (the figure comes with `blocks`, M2).
+7. **Validated links.** One link-protocol allow-list (http, https, mailto and relative URLs in the spike; extension: decision D-4) applied by `setLink`, paste, Markdown import, JSON load and HTML output.
+8. **Canonical JSON.** `getJSON()` returns a deep copy (ADR 0002); `setJSON()` validates against the schema and the block validators and fails with a typed error, leaving the editor unchanged.
+9. **Markdown, behind a separate entry point** (`@belisama/core/markdown`, ADR 0002): CommonMark through `prosemirror-markdown`, raw HTML off, a documented mapping for every built-in node and mark and for registered blocks.
+10. **Composition guard.** belisama dispatches nothing during a composition; programmatic changes (commands, `setJSON`, `setMarkdown`, `setLink`, slash-menu selection, block insertion) are queued and run after `compositionend`, in order.
+11. **Extension API** (shape: ADR 0003): `defineBlock` (and a mark counterpart if the built-ins need one) with a name, a node specification, parse and render rules, a mandatory Markdown mapping, an attribute validator, an optional framework-agnostic node view, optional commands and slash-menu entries; registration at editor creation; the built-in nodes use the same public API.
+12. **Headless slash menu.** Trigger detection, query, accent- and case-insensitive filtering of the registered entries, active item, keyboard navigation, selection as one transaction, and the ARIA attributes the renderer must apply (combobox and listbox pattern, polite announcements).
+13. **HTML output** for server-side rendering, from the same schema (strategy: decision D-7, ADR 0003).
+14. **Minimal responsive styles** (`@belisama/core/style.css` or equivalent, decision D-8): ProseMirror's required rules, wrapping of long words and URLs, no fixed width, no breakpoint of its own.
+15. **Ports.** Localised strings (every user-facing string: the editable area's name, the menu's name, the announcements) supplied by the host, with defaults (decision D-9).
+16. **Tooling** owed to M1 by ADRs 0001 and 0002: `dependency-graph.json` edges of `core`, package `exports` and build, public API report, size and line report, a licence check that reads every installed `name@version`, and a demo page built offline for the manual checks.
+
+### Non-goals
+
+- **Blocks**: figure, gallery, quote with attribution, embed, the image-picker port and the embed policy — M2 (`blocks`), on the extension API delivered here.
+- **The Vue adapter** — M3, written by the maintainer. M1 only makes sure that `core` exposes what the adapter needs (state, node-view factory, slash-menu state).
+- **AI**: suggestions in diff, `prosemirror-changeset`, dictation, `@belisama/ai` — M5.
+- A rendered toolbar or a rendered slash menu inside `core` (headless only, unless decision D-6 adds a minimal plain-DOM renderer).
+- Code blocks, tables, strikethrough, task lists, images inside text: outside the base schema. Imported Markdown keeps their text (paragraph or literal text), as in the spike.
+- End-to-end browser tests (tool chosen in M4), real-phone checks (accepted residual risk), screen-reader certification.
+- Document migrations or schema versioning, real-time collaboration, publication.
+
+### Criteria
+
+Automated criteria run on happy-dom (ADR 0002) under Bun and under Node, offline. Each has at least one test whose name starts with its ID. Fixtures are the spike's (`spikes/shared/fixtures.ts`), moved into `packages/core/test` and extended. "The test block" is a block defined only in the tests through the public API (generic name, two validated attributes, a node view and a slash entry); no product block is used.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| FR-S1 | An editor created with default options | Its schema is read | It has exactly the nodes and marks of scope item 1. A JSON fixture for each loads, and saving it gives identical JSON |
+| FR-C1 | Each command of scope item 2, on a fixture where it applies, then on one where it does not | It runs | Where it applies: the document matches the fixture's expected result, the command returns `done`, one undo step restores the document and redo reapplies it. Where it does not: it returns `refused` and no transaction is dispatched |
+| FR-C2 | The keymap table of the package README | Each documented key is pressed (synthetic key events) | The mapped command runs; Enter, Tab and Shift-Tab split, sink and lift list items; the hard-break key inserts a `hard_break` |
+| FR-C3 | An empty paragraph | Each documented input-rule trigger is typed, then Backspace | The rule produces its node; Backspace right after it restores the typed text |
+| FR-C4 | An edited document | `setJSON` or `setMarkdown` loads another document, then undo runs | The loaded document stays: loading is not undoable |
+| FR-P1 | The spike's five hostile paste fixtures, plus fixtures with inline code, a hard break and a horizontal rule | Each is pasted | Neither the DOM nor the JSON contains a `script`, `style`, `iframe`, `object` or `embed` element, an `on*` attribute or a disallowed URL. Word headings, strong and emphasis are kept; the Google Docs wrapper does not make everything strong; images are dropped and their surrounding text is kept |
+| FR-P2 | The spike's 10 hostile URLs (`javascript:` in any case and with leading spaces, tab, newline or NUL; `vbscript:`; `data:text/html`; `file:`; empty) and the allowed forms | They reach `setLink`, paste, Markdown import and JSON load | Allowed forms become links. Hostile ones: `setLink` returns `refused`; paste and Markdown keep the text without the link; JSON load fails with the typed error |
+| FR-J1 | Every JSON fixture (each built-in node and mark, and the test block) | It is loaded then saved | The saved JSON equals the fixture |
+| FR-J2 | The value returned by `getJSON()` | It is mutated (attributes included) | The editor's document and the next `getJSON()` are unchanged |
+| FR-J3 | The spike's six invalid documents and five non-documents, plus a test block whose attributes fail its validator | `setJSON` runs | It throws the typed document error; the document and the history are unchanged; no transaction is dispatched |
+| FR-J4 | A change listener supplied by the host | One transaction changes the document; another changes only the selection | The listener is called once for the first and not for the second |
+| FR-M1 | The Markdown entry and a document using every built-in node and mark, and the test block | It is exported then imported | The same document comes back. The only documented loss: heading levels above the configured maximum |
+| FR-M2 | Markdown containing a code block, a table, raw HTML, strikethrough and an image inside text | It is imported | No text is lost (paragraph or literal text) and no raw HTML enters the document |
+| FR-M3 | The library built with the size script | The main entry's bundle is inspected | It contains no module of `prosemirror-markdown` or `markdown-it`; the Markdown entry loads them |
+| FR-M4 | A block defined without a Markdown mapping | The editor is created with it | Creation fails with the typed configuration error |
+| FR-I1 | A synthetic composition in progress (`compositionstart` without `compositionend`) | Each programmatic path runs: every command, `setJSON`, `setMarkdown`, `setLink`, a test-block command and a slash-menu selection | Each returns `queued`; `view.dispatch` is called 0 times by belisama and the JSON is unchanged. After `compositionend` the queued changes run in order. An invalid document is still refused at once |
+| FR-I2 | A composition in progress | A key event flagged `isComposing` (a shortcut, Enter, an arrow key in an open menu) arrives, and text that would match an input rule is composed | The keymap and the slash menu ignore the key; the input rule declines; the document is unchanged by belisama |
+| FR-X1 | The test block registered at creation | It is inserted by its command and by its slash entry, saved, loaded, exported to Markdown and back, rendered to HTML and pasted as HTML | Each operation preserves its attributes and content; its node view is created on insertion and destroyed on removal |
+| FR-X2 | Two blocks with the same name, a block named like a built-in node, or an invalid node specification | The editor is created | Creation fails with the typed configuration error naming the block; no DOM is touched |
+| FR-X3 | The built-in nodes and marks | The default schema is rebuilt from the exported public definitions only | It equals the editor's default schema (built-ins use no private hook) |
+| FR-L1 | The caret at the start of an empty textblock or after a space, then inside a word (`and/or`) and inside inline code | `/` is typed | Only the first case opens the menu, with an empty query and every registered entry in registration order |
+| FR-L2 | An open menu with entries whose labels or keywords carry accents and capitals | A query is typed (for example `legende` for "Légende") | Matching ignores case and accents; with no match the list is empty and the "no result" announcement is emitted |
+| FR-L3 | An open menu | ArrowDown, ArrowUp, Home, End, Enter and Escape are pressed | The active item moves and wraps; Enter selects it; Escape closes the menu and leaves `/query` in the text; focus stays in the editable area throughout; no key reaches the document while the menu handles it |
+| FR-L4 | An open menu with a query | An entry is selected by Enter or by a pointer click on its option | The `/query` text is removed and the entry's command runs in one transaction; one undo step restores the document with `/query` |
+| FR-L5 | The ARIA attributes exposed by the headless menu, applied by the test renderer | The menu opens, the active item changes, the query changes and the menu closes | While open: the editable area references the listbox (`aria-controls`) and the active option (`aria-activedescendant`), with the expanded state and `aria-autocomplete="list"` as decided in D-5; the listbox has `role="listbox"` and an accessible name; each option has `role="option"`, a unique id and `aria-selected` true only when active. After each query change, the number of results is announced through a polite live region. When closed, the references are removed and the state is collapsed |
+| FR-H1 | Every JSON fixture | It is rendered with the HTML output, without any DOM global | The HTML equals the serialisation of ProseMirror's `DOMSerializer` output on happy-dom for the same document (editing-only parts excluded) |
+| FR-H2 | Text and attributes containing `<`, `>`, `&`, quotes and `<script>`, and a hostile document | They are rendered | Text and attribute values are escaped; no `on*` attribute or disallowed URL is produced; a hostile document is refused with the typed document error before rendering |
+| FR-H3 | Bun and Node, with no `document` or `window` global | The HTML entry is imported and used | It works; importing it defines no global |
+| FR-Y1 | The stylesheet | A static test reads it | It includes ProseMirror's required rules, wraps long words, sets no width or minimum width above 320 CSS pixels and no width breakpoint, and is listed in the package's `sideEffects`. If belisama renders controls (D-6), their minimum size is the one confirmed in D-8 |
+| FR-G1 | Each entry point of `core` | It is imported | No `globalThis` key is added, no timer starts, no listener is registered and the DOM is unchanged |
+| FR-G2 | Strings supplied by the host for every user-facing text | The editor and the menu are used, and the announcements fire | No default string appears in the DOM or in the announcements |
+| FR-G3 | The editable area | The editor is created with the host's label | It has `role="textbox"`, `aria-multiline="true"` and the label as its accessible name |
+| FR-G4 | `dependency-graph.json` and the installed tree | `check` runs | `core`'s external edges are exactly the modules of ADR 0002 that `core` imports, at exact versions; a planted second installed version of a package with a refused licence fails the licence check |
+| FR-G5 | The sources of `core` and its bundles | `check` and the size script run | The network check and the lint pass, and no bundle contains `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon` |
+
+**Manual criteria** (run by the maintainer on a workstation, required before M1 exits, recorded as evidence with date, OS, browser and version, viewport, input method or screen reader, result and notes):
+
+- **MC-1.** The spike's [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) (decision of 2026-11-30, 00:03).
+- **MC-2** (proposed, decision D-12). On the M1 demo page, in Chrome DevTools device mode at 360 × 800, 768 × 1024 and 1280 × 800: no horizontal scrolling with a long URL; the slash menu opened, filtered and used with the keyboard only and by tapping an option; French dead keys in a heading, a list item and the menu query; a screen reader, if available, announces the menu, its active option and the number of results.
+
+### Non-functional requirements
+
+Quantified only from targets already accepted (ADR 0001, ADR 0002):
+
+- **NFR-1. Coverage** of `core`: at least 90 % of lines and 85 % of branches (Vitest with v8 on Node 22).
+- **NFR-2. Size**, measured as in the spike (Bun bundler, minified, gzip -9): `core` main entry with its ProseMirror modules at most **90 KB**; with the Markdown entry at most **140 KB**. The size check fails above a target.
+- **NFR-3. Code lines** of `core` (no tests, blank or comment lines, counted as in the spike): at most **3,000** at the M1 exit.
+- **NFR-4. Offline and deterministic**: every stage after `install` runs with `--network=none`; no wall-clock time or randomness in tests; both runners pass the same files.
+- **NFR-5. Accessibility**: WCAG 2.2 AA for what `core` renders or specifies, including reflow at 320 CSS pixels (1.4.10), a target size of at least 24 × 24 CSS pixels for its controls (2.5.8, a higher size is decision D-8) and no drag-only action (2.5.7). Checked by FR-L5, FR-G3, FR-Y1 and the manual criteria.
+
+### Tasks
+
+Each task is test-first: the tests of its criteria are written and observed failing for the right reason before the code, then refactored green. One `git commit -s` per task, directly on `main`; `scripts/ci-local.sh all` green before each commit; a short self-review per task, then the M1 report to the maintainer.
+
+| # | Deliverable (criteria) | Owner | Blocked by |
+|---|---|---|---|
+| M1-T1 | This specification approved; ADR 0003 written and accepted (extension API, HTML rendering on the server, CSS strategy, slash-menu ARIA mapping and rendering, build tool and API report: decisions D-1 to D-11) | Agent writes; maintainer decides | Maintainer |
+| M1-T2 | Tooling: `core` edges in `dependency-graph.json` and dependencies from the committed lockfile (`lock` stage, allow-listed versions already verified); `exports` for `.`, `./markdown`, the HTML entry and the stylesheet; build and API report (D-10); licence check of every installed `name@version` (FR-G4); size and line check adapted from `scripts/spike-metrics.ts` (NFR-2, NFR-3, FR-M3, FR-G5); an offline demo stage with a Content-Security-Policy that blocks remote requests | Agent | M1-T1 |
+| M1-T3 | **Tracer bullet**: `createEditor` on a DOM element with paragraphs and text; `getJSON` copy, `setJSON` with the typed error, change listener, `destroy`; strings port; accessibility attributes; no side effect on import (FR-J2, FR-J3 in part, FR-J4, FR-G1 to FR-G3) | Agent | M1-T2 |
+| M1-T4 | Composition guard and command runner with `done`, `queued` and `refused` (FR-I1 and FR-I2 for the paths that exist; each later task adds its own paths to these tests) | Agent | M1-T3 |
+| M1-T5 | Extension API: `defineBlock` and its companions, registry, typed configuration errors, attribute validators, framework-agnostic node view; the test block (FR-X1 in part, FR-X2, FR-J3) | Agent | M1-T4 |
+| M1-T6 | Base schema on the extension API; commands, keymap, input rules, history and gap cursor (FR-S1, FR-C1 to FR-C4, FR-X3, FR-J1) | Agent | M1-T5 |
+| M1-T7 | Link allow-list and cleaned paste (FR-P1, FR-P2) | Agent | M1-T6 |
+| M1-T8 | Markdown entry: built-in mapping, block mappings, losses documented (FR-M1 to FR-M4) | Agent | M1-T6 |
+| M1-T9 | HTML output for the server (FR-H1 to FR-H3), on the strategy of D-7 | Agent | M1-T6 |
+| M1-T10 | Headless slash menu and its ARIA attributes (FR-L1 to FR-L5), with the test renderer | Agent | M1-T5 |
+| M1-T11 | Minimal responsive styles (FR-Y1) and the demo page (plain DOM: toolbar, slash menu renderer, the test block) for the manual criteria | Agent | M1-T7, M1-T10 |
+| M1-T12 | Package README (purpose, install line, minimal example, API surface, keymap table, Markdown mapping, non-goals), repository README and context truthful, coverage and size gates at their final values (NFR-1 to NFR-3), `spikes/` handled per D-11, M1 report to the maintainer with evidence for every criterion | Agent | M1-T8, M1-T9, M1-T11 |
+| M1-T13 | Manual criteria MC-1 (and MC-2 if retained), recorded as evidence | Maintainer | MC-1: none (can run now); MC-2: M1-T11 |
+
+M1 exits when every FR criterion has a green test under both runners, NFR-1 to NFR-5 hold, the manual criteria are recorded, and the maintainer accepts the M1 report.
+
+### Controls
+
+- `scripts/ci-local.sh all` (DCO, format, lint, type-check, licences, SPDX, dependency graph, network, workflow, `bun test`, Vitest with coverage) before every commit; the size and line check joins `check` in M1-T2.
+- Criterion traceability: each FR ID has at least one test named `<ID>:`; the M1 report lists the test for each.
+- The spike's shared suite stays green until `core`'s own tests cover its behaviours (ADR 0002), then follows D-11.
+- No code in `packages/vue`; no `@lugos/*`, AI SDK or network edge in `core`.
+
+### Decisions to take (ADR 0003 and the maintainer)
+
+| # | Question | Proposal |
+|---|---|---|
+| D-1 | One ADR 0003 for M1's design questions, or one ADR per question | One ADR 0003, with one section per question |
+| D-2 | Heading levels | Configurable by the host, default 1 to 3 as in the spike |
+| D-3 | A plain `blockquote` in `core`, given that `blocks` adds a `quote` with author and source in M2 | Keep `blockquote` in `core` (Markdown `>`); the M2 `quote` adds attribution |
+| D-4 | Link protocols | The spike's allow-list by default; the host may add protocols, never `javascript:`, `vbscript:`, `data:` or `file:` |
+| D-5 | ARIA mapping of the slash menu on a `contenteditable`: keep `role="textbox"` with `aria-controls` and `aria-activedescendant`, or switch the editable area to `role="combobox"` while the menu is open | Decide in ADR 0003 from the ARIA 1.2 pattern, then confirm with a screen reader (MC-2) |
+| D-6 | Headless menu only, or also a minimal plain-DOM renderer in `core` for hosts without a framework | Headless only, with attribute helpers; the demo's renderer stays in the demo |
+| D-7 | HTML on the server: a pure JSON-to-HTML string renderer that interprets the array form of the render specifications (no DOM needed), or `DOMSerializer` with a DOM supplied by the host | The pure renderer, checked against `DOMSerializer` by FR-H1 |
+| D-8 | CSS strategy: a plain stylesheet entry, cascade layer or not, class prefix, custom properties for theming; and the touch-target size of belisama's own controls | A plain CSS entry in `@layer belisama`, custom properties, no breakpoint; **44 × 44 CSS pixels** to be confirmed |
+| D-9 | Default language of the strings | English defaults; the host supplies French |
+| D-10 | Build tool and public API report (deferred to M1 by ADR 0001) | `tsc` emits JavaScript and declarations to `dist`; an API snapshot of the declarations, as in lugos |
+| D-11 | `spikes/` at the M1 exit | Remove them from the workspaces and the tree once `core`'s tests cover the shared suite; Git history keeps them |
+| D-12 | The extra manual criterion MC-2 on the M1 demo | Keep it: the slash menu and the styles are new since the spike |
 
 ## Abandonment and change criteria
 
