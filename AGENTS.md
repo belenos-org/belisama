@@ -17,7 +17,7 @@ Its first building block is a small, fully free TypeScript editing library built
 3. no network calls in `core`, `blocks` and `vue`;
 4. a framework-agnostic core;
 5. JSON as the canonical format, with Markdown import and export;
-6. accessible, mobile and IME-safe editing.
+6. accessible, mobile-first (responsive) and IME-safe editing.
 
 ## Status
 
@@ -88,7 +88,7 @@ Each package has `src/`, `test/`, a `README.md`, its own `package.json` (ESM onl
 
 - **Test first.** Write a failing test, observe it fail for the right reason, write the minimal code to pass, then refactor. A change without a test that would have caught its absence is incomplete.
 - **Deterministic, offline tests.** Tests never depend on the network, wall-clock time or randomness. Every gate after install runs in a container without network.
-- **Editing behaviour is tested as behaviour.** Commands and plugins are tested on documents and transactions. IME composition, paste and mobile behaviour get end-to-end tests where a unit test cannot reproduce them, plus manual checks on real devices recorded as evidence.
+- **Editing behaviour is tested as behaviour.** Commands and plugins are tested on documents and transactions. IME composition, paste and narrow-screen behaviour get end-to-end tests where a unit test cannot reproduce them, plus manual checks recorded as evidence. Manual checks run on a workstation: narrow screens in the device mode of Chrome DevTools, composition with dead keys or a desktop IME, a screen reader when available. Real phones and their virtual keyboards are not required (maintainer's decision of 2026-11-30, 00:03; see [requirements E8](docs/context/requirements.md#e8-mobile-first-and-how-it-is-verified)).
 - **Checks before every commit** (in place from M0):
   - format and lint;
   - type-check (`strict`, no `any` in public APIs);

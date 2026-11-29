@@ -16,7 +16,7 @@ Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering 
    - Write a failing test and check that it fails for the right reason.
    - Write the smallest change that makes it pass, then refactor.
 2. **Keep tests deterministic.** Tests never use the network, wall-clock time or randomness.
-3. **Test editing behaviour where it happens.** Commands and plugins are tested on documents and transactions. IME composition, paste and mobile behaviour need end-to-end tests, and manual checks on real devices are recorded as evidence.
+3. **Test editing behaviour where it happens.** Commands and plugins are tested on documents and transactions. IME composition, paste and narrow-screen behaviour need end-to-end tests, and manual checks are recorded as evidence. Manual checks run on a workstation: narrow screens in the device mode of Chrome DevTools, composition with dead keys or a desktop IME, a screen reader when available. Real phones are not required.
 4. **Run every gate before you commit.** You will need podman (or `CONTAINER=docker`):
 
    ```sh

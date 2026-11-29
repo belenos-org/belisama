@@ -91,6 +91,8 @@ Dependencies are pinned to exact versions, the lockfile is committed, installs u
 - **Coverage target** (accepted on 2026-11-29 at 22:37): at least 90 % of lines and 85 % of branches on `core`, as in lugos. To be confirmed after the spike, because DOM-heavy code is harder to cover.
 - **DOM environment.** Unit tests of commands, plugins and serialisers run on documents and states without a DOM where possible. Tests that need a DOM use an in-process DOM implementation, **chosen in M0** after a licence and behaviour check (candidates not yet verified).
 - **End-to-end tests.** Composition, paste and mobile behaviour need a real browser engine. The tool is chosen in M0 or M4 after a licence check; manual checks on real devices are recorded as evidence.
+
+> **Amendment of 2026-11-30, 00:03 CET** (maintainer's decision, [decisions log](../context/decisions.md)). "Mobile" now means a mobile-first, responsive design, checked by hand in the device mode of Chrome DevTools; manual checks run on a workstation and no real device is required. Real virtual keyboards are an accepted residual risk ([requirements E8](../context/requirements.md#e8-mobile-first-and-how-it-is-verified)). ADR 0002, accepted at the same time, confirms the coverage thresholds above and chooses happy-dom as the DOM environment.
 - **Determinism.** No network, wall-clock time or randomness in tests. Every stage after install runs with `--network=none`.
 
 ### 6. Formatting and linting

@@ -1,8 +1,22 @@
 # ADR 0002 — Editing foundation
 
-- **Status:** **Proposed** on 2026-11-29 at 23:30 CET, after the M0 spike (plan task T7). It needs the maintainer's acceptance; nothing below is decided until then.
+- **Status:** **Accepted** on 2026-11-30 at 00:03 CET by the maintainer, Jonathan Mercier, as written (see [Acceptance](#acceptance)). Proposed on 2026-11-29 at 23:30 CET, after the M0 spike (plan task T7).
 - **Decider:** Jonathan Mercier (maintainer)
 - **Sources:** [M0 spike report](../spikes/m0-spike-report.md) (measurements of 2026-11-29, 23:01 to 23:24 CET); [ADR 0001](0001-foundations.md), sections 2, 5, 7, 8 and 11; [plan](../context/plan.md#m0--spike-one-week); [design](../context/design.md); report E (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`, section 3).
+
+## Acceptance
+
+On 2026-11-30 at 00:03 CET the maintainer accepted this ADR as written ("ProseMirror en direct : OK"). Every point of the [decision](#decision) is accepted:
+
+1. **Foundation**: ProseMirror directly; abandonment criterion 1 is not triggered.
+2. **Modules of `core`**: the `prosemirror-*` modules listed in point 2, added to `dependency-graph.json` when M1 starts.
+3. **Markdown**: `prosemirror-markdown` behind a separate entry point of `core`, with the named `argparse` exception of ADR 0001, unchanged.
+4. **DOM test environment**: happy-dom.
+5. **Size targets**: `core` main entry at most 90 KB (140 KB with the Markdown entry), `blocks` at most 15 KB and `vue` at most 10 KB on top of `core`, minified and gzip -9; `core`'s own code at most 3,000 code lines at the M1 exit.
+6. **Coverage** of `core` confirmed: at least 90 % of lines and 85 % of branches.
+7. **Abandonment bound**: the MVP bound (M0 to M3) is revised from 13.5 to **12 weeks**.
+
+The same decision set (2026-11-30, 00:03) redefines **mobile** as a **mobile-first, responsive design**, checked in Chrome DevTools device mode ([decisions log](../context/decisions.md), [requirements E8](../context/requirements.md#use-cases-by-priority)). The spike's manual checks therefore shrink to a [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) that the maintainer runs: it does not block the start of M1 but is required before M1 exits ([plan](../context/plan.md#m0--foundations)). Real virtual keyboards are no longer a requirement nor an exit condition (see [Risks](#consequences)).
 
 ## Context
 
@@ -29,7 +43,7 @@ The spike built the same non-AI rich-text editor twice (`spikes/prosemirror-dire
 
 B needed adaptations to reach the same behaviour: validated heading levels and link URLs, a Markdown link parser that refuses `javascript:` (Tiptap's accepts it), figures from Markdown images, a fallback for inline code (dropped otherwise), and state replacement so that loading is not undoable. B still drops fenced code blocks and tables from imported Markdown, with their text.
 
-## Decision (proposed)
+## Decision
 
 1. **Foundation: option A, ProseMirror directly.** Under the accepted rule, option B fails the first condition (23.9 % < 30 %). The other two conditions do not change the outcome. Abandonment criterion 1 (the spike favours Tiptap's core) is **not** triggered.
 2. **Modules of `core`** (edges to add to `dependency-graph.json` when M1 starts, exact versions): `prosemirror-model`, `prosemirror-state`, `prosemirror-view`, `prosemirror-transform`, `prosemirror-commands`, `prosemirror-history`, `prosemirror-keymap`, `prosemirror-inputrules`, `prosemirror-schema-list`, `prosemirror-gapcursor` and `prosemirror-markdown`. `prosemirror-schema-basic` is optional (M1 may copy its few node specs instead). `core` imports no other package: the spike reached `markdown-it` only through `prosemirror-markdown`'s default parser, so `core` keeps to "approved `prosemirror-*` modules only" (ADR 0001, section 8).
@@ -68,12 +82,13 @@ B needed adaptations to reach the same behaviour: validated heading levels and l
 
 **Risks.**
 
-- **Not yet verified**: real IMEs, iOS and Android virtual keyboards, screen readers, and arrow-key and focus behaviour around the figure. These are spike exit criteria; the maintainer runs the [manual checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer). A defect found there applies to both options alike (they share ProseMirror's view and the same guard), but could change the M4 estimate.
+- **Not yet verified**: real desktop input methods (French dead keys, a desktop IME), screen readers, real clipboard paste, narrow viewports, and arrow-key and focus behaviour around the figure. The maintainer runs the [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) before M1 exits. A defect found there applies to both options alike (they share ProseMirror's view and the same guard), but could change the M4 estimate.
+- **Accepted residual risk** (maintainer, 2026-11-30 at 00:03): real virtual keyboards on iOS and Android, autocorrect, word prediction and iOS selection handles are not tested. Chrome DevTools device mode emulates the screen size, the device pixel ratio, touch input and the user agent, but runs desktop Chrome and none of those keyboards. This behaviour is no longer a requirement nor an exit condition; it is re-examined if the editor really writes on a phone (optional M4 item).
 - The line counts come from one implementation written by an agent in one session; the attribution to features is a judgement, the totals are not.
 - happy-dom is not a browser: it lacked `CSSStyleSheet.rules`, which the tests add; other gaps may hide behaviour.
 
 ## Follow-ups
 
-- The maintainer accepts, amends or rejects this ADR, including the size targets, the coverage confirmation and the 12-week bound.
-- The maintainer runs and records the manual checks (devices and IMEs: open question 5 of the [decisions log](../context/decisions.md#open-questions-for-the-maintainer)).
-- M1 starts once this ADR is accepted.
+- ~~The maintainer accepts, amends or rejects this ADR, including the size targets, the coverage confirmation and the 12-week bound.~~ Accepted as written on 2026-11-30 at 00:03.
+- The maintainer runs and records the [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) (open question 5 of the [decisions log](../context/decisions.md#open-questions-for-the-maintainer), resolved at 00:03): not blocking for the start of M1, required before M1 exits.
+- M1 starts once its specification ([plan](../context/plan.md)) is approved by the maintainer.

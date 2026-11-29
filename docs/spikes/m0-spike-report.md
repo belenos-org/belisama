@@ -2,8 +2,8 @@
 
 - **Date:** 2026-11-29, measured between 23:01 and 23:24 CET, on `main` after commit `de3d0e5`.
 - **Question** ([plan](../context/plan.md#m0--spike-one-week)): should `core` build on ProseMirror directly, or on the MIT core of Tiptap (`@tiptap/core`, `@tiptap/pm`)?
-- **Outcome:** under the decision rule accepted with [ADR 0001](../decisions/0001-foundations.md), **ProseMirror directly**. The Tiptap variant needs **23.9 % less code**, below the 30 % threshold. [ADR 0002](../decisions/0002-editing-foundation.md) proposes this outcome to the maintainer.
-- **Not yet done:** the manual checks on real devices, with real input methods and with screen readers. They are spike exit criteria and belong to the maintainer ([checklist](#manual-checklist-for-the-maintainer)).
+- **Outcome:** under the decision rule accepted with [ADR 0001](../decisions/0001-foundations.md), **ProseMirror directly**. The Tiptap variant needs **23.9 % less code**, below the 30 % threshold. [ADR 0002](../decisions/0002-editing-foundation.md) proposed this outcome; the maintainer **accepted** it on 2026-11-30 at 00:03 CET.
+- **Not yet done:** the manual checks, reduced on 2026-11-30 at 00:03 to a [workstation checklist](#manual-checklist-for-the-maintainer) (Chrome DevTools device mode, keyboard only, dead keys and a desktop IME, real paste, a screen reader if available). The maintainer runs it; it does not block the start of M1 but is required before M1 exits. Real phones and their virtual keyboards are no longer required (accepted residual risk, see the checklist).
 
 This report records measurements and automated results only. The automated checks run on an in-process DOM, so they do not prove behaviour in a browser or on a device.
 
@@ -105,10 +105,10 @@ Limits of this simulation: happy-dom performs no real composition, so ProseMirro
 | Identical JSON after load and save; Markdown round trip or documented loss | Met |
 | One undo step per command, redo restores it | Met (11 changes) |
 | Hostile paste yields no raw HTML, script, handler or unsafe protocol | Met (5 fixtures, DOM and JSON) |
-| Automated composition tests pass on both; manual device and IME checks recorded | Automated: met. **Manual: pending** |
-| Every feature usable with the keyboard alone | Shortcuts, lists, input rules and leaving the caption: automated. **Moving into the figure with the arrows and reaching the alternative-text field: manual, pending** |
+| Automated composition tests pass on both; manual checks recorded (since 2026-11-30, 00:03: the workstation checklist) | Automated: met. **Workstation checklist: pending**, required before M1 exits |
+| Every feature usable with the keyboard alone | Shortcuts, lists, input rules and leaving the caption: automated. **Moving into the figure with the arrows and reaching the alternative-text field: workstation checklist, pending** |
 | Both trees pass the licence check with only the `argparse` exception, no `@tiptap-pro/*` | Met (`argparse` only in the ProseMirror variant) |
-| Measurements recorded, ADR 0002 written and submitted | Met; ADR 0002 is **proposed** |
+| Measurements recorded, ADR 0002 written and submitted | Met; ADR 0002 **accepted** on 2026-11-30 at 00:03 |
 
 ### Decision rule
 
@@ -126,8 +126,8 @@ For one developer, on ProseMirror directly, after this spike: M1 `core` 2.5 to 3
 
 ## Not measured
 
-- Real mobile devices (iOS Safari, Android Chrome) and their virtual keyboards.
-- Real input methods (for example Japanese or Chinese IME on desktop, Gboard on Android, kana on iOS).
+- Real mobile devices (iOS Safari, Android Chrome) and their virtual keyboards. Since 2026-11-30 (00:03) this is no longer a requirement: accepted residual risk, see the [checklist](#manual-checklist-for-the-maintainer).
+- Real input methods (for example French dead keys, or a Japanese or Chinese IME on desktop). Mobile keyboards (Gboard, iOS kana) are no longer in scope.
 - Screen readers (NVDA, Orca, VoiceOver, TalkBack) and the accessible name of the figure in the editing view.
 - Arrow-key movement into and out of the figure, gap cursor, focus order of the alternative-text field: they need a real layout engine.
 - Pasting from a real clipboard (the fixtures are hand-written HTML in the style of Word, Google Docs and a web page).
@@ -136,22 +136,26 @@ For one developer, on ProseMirror directly, after this spike: M1 `core` 2.5 to 3
 
 ## Manual checklist for the maintainer
 
+> **Amended on 2026-11-30 at 00:03 CET** (maintainer's decision). "Mobile" now means a **mobile-first, responsive design**, checked from a workstation with the device mode of Chrome DevTools. The manual checks are reduced to the workstation checklist below. The maintainer runs it; it does **not** block the start of M1 but is **required before M1 exits** ([plan](../context/plan.md#m0--foundations)). The earlier checks on real iOS and Android devices are withdrawn.
+
+**Limit of the emulation.** Chrome DevTools device mode emulates the **screen size**, the **device pixel ratio**, **touch input** and the **user agent**. It still runs desktop Chrome (Blink), not iOS Safari (WebKit), and it does **not** reproduce real virtual keyboards, autocorrect, word prediction or the iOS selection handles. That behaviour is no longer a requirement nor an exit condition: it is an **accepted residual risk**, re-examined if the editor really writes on a phone (optional M4 item).
+
 Build and serve the demos without outgoing network (each page has a Content-Security-Policy that blocks every remote request):
 
 ```sh
 scripts/ci-local.sh spikes                                   # builds dist/spikes/<variant>/
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/spikes
-# desktop: http://127.0.0.1:8000/prosemirror-direct/ and /tiptap-core/
-# phones on the local network: bind to the machine's LAN address instead of 127.0.0.1
+# http://127.0.0.1:8000/prosemirror-direct/   (the variant chosen by ADR 0002)
+# http://127.0.0.1:8000/tiptap-core/          (optional, for comparison)
 ```
 
-For **each variant**, on each device and browser you choose (open question 5), record device, OS, browser, input method, variant, result and notes:
+Check the `prosemirror-direct` demo (the Tiptap variant is optional now that ADR 0002 is accepted). For each check, record the date, OS, browser and version, viewport size, input method or screen reader, variant, result and notes:
 
-1. **Keyboard only**: Tab into the editor; type; use every shortcut shown in the button titles; Enter, Tab and Shift-Tab in a list; arrows into and out of the figure caption; reach the alternative-text field, change it, try an empty value, come back to the text; focus is never lost or trapped.
-2. **Screen reader**: the editor is announced as "Article body", editable, multi-line; the figure is announced with its image's alternative text and its caption; the field as "Alternative text (required)", required, and invalid when empty; the status line after a toolbar button is announced.
-3. **IME**: compose in a paragraph, a list item and the caption: no lost, doubled or misplaced characters. Press "Bold in 3 s", start composing before it fires: the status shows `queued`, the composed text stays intact and bold applies after the composition ends.
-4. **Mobile keyboards**: typing with autocorrect and suggestions; Backspace at the start of a block, of a list item and of the caption; Enter in a list and in the caption; selection handles in the caption (iOS).
-5. **Paste** from a word processor, from Google Docs and from a web page: structure kept, no script or event handler, unsafe links removed.
+1. **Narrow and wide viewports** (Chrome DevTools, device mode, touch on), at **360 × 800**, **768 × 1024** and **1280 × 800** CSS pixels: the page reflows with no horizontal scrolling, including after typing a long URL in a paragraph; a tap places the caret; a long press selects a word; the toolbar buttons, the figure and its alternative-text field stay reachable and usable by touch; nothing needs a drag.
+2. **Keyboard only**: Tab into the editor; type; use every shortcut shown in the button titles; Enter, Tab and Shift-Tab in a list; arrows into and out of the figure caption; reach the alternative-text field, change it, try an empty value, come back to the text; focus is never lost or trapped.
+3. **Accents and composition**: type French text with **dead keys** (for example `^` then `e`, and Option-e then `e` on macOS, which runs a composition in Chrome and Safari) in a paragraph, a list item and the caption: no lost, doubled or misplaced character. If a desktop IME is available (for example a Japanese or Chinese input method), compose with it too. Press "Bold in 3 s", start composing before it fires: the status shows `queued`, the composed text stays intact and bold applies after the composition ends.
+4. **Real paste** from Word (or LibreOffice Writer), from Google Docs and from a web page: structure kept, no script or event handler, unsafe links removed.
+5. **Screen reader, if available** (VoiceOver, NVDA or Orca): the editor is announced as "Article body", editable, multi-line; the figure with its image's alternative text and its caption; the field as "Alternative text (required)", required, and invalid when empty; the status line after a toolbar button.
 
 ## Versions and licences verified
 

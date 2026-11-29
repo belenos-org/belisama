@@ -17,7 +17,7 @@ belisama exists so that editing does not come with a toll. Its goal is an **edit
 - **No network calls in `core`, `blocks` and `vue`.** These packages never open a connection. They do not call an AI model, a transcription service, an upload endpoint or a collaboration server. The application does, and hands the results to the editor as typed data. The AI integration planned for later lives in a separate, optional package and is never required: any call it makes goes through adapters that the application supplies and controls.
 - **Framework-agnostic core.** `@belisama/core` uses only the DOM and ProseMirror. Framework adapters are thin and optional.
 - **JSON is the canonical format.** A document is stored as validated JSON that does not depend on any framework. Markdown import and export are provided for interchange.
-- **Accessible, mobile and IME-safe.** Every menu and popup works with the keyboard and is announced to screen readers. The document is never modified during an input-method composition, so programmatic changes — and, later, dictation and suggestions — do not break typing in any language or on mobile virtual keyboards.
+- **Accessible, mobile-first and IME-safe.** Every menu and popup works with the keyboard and is announced to screen readers. The layout is responsive, designed from a phone-sized screen up, and belisama's own controls are sized for touch. The document is never modified during an input-method composition, so programmatic changes — and, later, dictation and suggestions — do not break typing in any language.
 - **Mechanisms, not policies.** belisama knows nothing about your content model, your users or your AI provider. It provides the extension points; your application decides.
 
 ---
@@ -144,7 +144,7 @@ Planned after the non-AI editor (M0 to M4), as milestone M5. `core`, `blocks` an
 
 ## Requirements (intended)
 
-- A modern evergreen browser. Mobile Safari (iOS) and Chrome (Android) are explicit targets.
+- A modern evergreen browser. The design is mobile-first and responsive; narrow screens are checked in the device mode of Chrome DevTools, not on real phones, so the behaviour of real virtual keyboards (autocorrect, prediction, iOS selection handles) is not verified.
 - TypeScript in strict mode, ESM only.
 - Vue 3 for `@belisama/vue`.
 

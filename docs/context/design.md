@@ -1,6 +1,6 @@
 # Design
 
-The public feature description is in [../../README.md](../../README.md). This page adds what an implementer needs: layers, build-versus-reuse choices, invariants, the suggestion and dictation models (AI milestone), the extension API and open design questions. Everything here is a **design proposal** until the M0 spike and its ADR confirm it.
+The public feature description is in [../../README.md](../../README.md). This page adds what an implementer needs: layers, build-versus-reuse choices, invariants, the suggestion and dictation models (AI milestone), the extension API and open design questions. [ADR 0002](../decisions/0002-editing-foundation.md), accepted on 2026-11-30 at 00:03, settled the foundation, the Markdown parser, the DOM test environment and the size targets; everything else here is a **design proposal** until its milestone and ADR confirm it.
 
 ## Layers
 
@@ -30,10 +30,10 @@ Rules:
 | Concern | Choice | Reason |
 |---|---|---|
 | Editing engine (`contenteditable`, selection, DOM sync) | **Reuse ProseMirror.** Never reimplement `contenteditable` | MIT, maintained, strict schemas suit typed blocks (report E, section 2) |
-| Ergonomic layer over ProseMirror | **None: ProseMirror directly**, as proposed by [ADR 0002](../decisions/0002-editing-foundation.md) (not yet accepted). The MIT core of Tiptap was measured by the M0 spike | The spike's Tiptap variant needed 23.9 % less code, below the 30 % of the decision rule, with a 21 % larger bundle ([spike report](../spikes/m0-spike-report.md)); ProseMirror directly avoids a second abstraction and a commercial pull |
+| Ergonomic layer over ProseMirror | **None: ProseMirror directly**, decided by [ADR 0002](../decisions/0002-editing-foundation.md) (accepted on 2026-11-30 at 00:03). The MIT core of Tiptap was measured by the M0 spike | The spike's Tiptap variant needed 23.9 % less code, below the 30 % of the decision rule, with a 21 % larger bundle ([spike report](../spikes/m0-spike-report.md)); ProseMirror directly avoids a second abstraction and a commercial pull |
 | Diff of a suggestion (AI milestone) | **Reuse `prosemirror-changeset`** to compute insertions and deletions; own decorations and commands | No mature free "AI diff" library exists (report E); the equivalent features of known editors are paid |
 | Persistent suggestion marks | **Not in the MVP nor planned for the AI milestone yet.** `@handlewithcare/prosemirror-suggest-changes` (MIT, young) stays an option to evaluate | Decorations are enough for one editor; marks would change the document format |
-| Markdown | `prosemirror-markdown` (CommonMark, raw HTML off) behind a separate entry point, as proposed by [ADR 0002](../decisions/0002-editing-foundation.md) | Its `markdown-it` dependency pulls `argparse`, declared `PSF-2.0`, allowed since 2026-11-29 (22:13) by a named exception that does not widen the allow-list: see [facts.md](facts.md#licence-finding-markdown-it-and-argparse) |
+| Markdown | `prosemirror-markdown` (CommonMark, raw HTML off) behind a separate entry point, decided by [ADR 0002](../decisions/0002-editing-foundation.md) | Its `markdown-it` dependency pulls `argparse`, declared `PSF-2.0`, allowed since 2026-11-29 (22:13) by a named exception that does not widen the allow-list: see [facts.md](facts.md#licence-finding-markdown-it-and-argparse) |
 | Slash menu | **Own plugin**: trigger detection, query, filtering, active item; headless | Small; must follow the ARIA combobox and listbox pattern |
 | Dictation (AI milestone) | **Own plugin**: interim decoration and committed insertion; no audio, no recognition | Speech recognition may run on a remote server (MDN), which would break the no-network promise; it belongs to the host |
 | Vue node views | Own adapter, written by the maintainer; `@prosemirror-adapter/vue` (MIT) may be studied | Learning goal of the maintainer; the adapter must stay thin |
@@ -91,6 +91,16 @@ A block is a value created by `defineBlock` and registered at editor creation:
 
 `packages/blocks` is written only with this API: if a generic block needs a private hook, the API is incomplete.
 
+## Mobile-first, responsive design
+
+Decided by the maintainer on 2026-11-30 at 00:03 ([requirements E8](requirements.md#e8-mobile-first-and-how-it-is-verified)): "mobile" means a **mobile-first, responsive** editor, checked in the device mode of Chrome DevTools. The proposal below follows from it; its CSS mechanics are decided in M1 ([plan](plan.md)).
+
+- **Mobile-first.** belisama's styles start from the narrowest viewport and only widen. The editing surface takes the width of its container, wraps long words and URLs, and never forces horizontal scrolling down to 320 CSS pixels (WCAG 2.2 success criterion 1.4.10, part of the accepted AA target).
+- **Breakpoints belong to the host.** The page around the editor, its typography, its toolbar layout and its breakpoints follow the host's graphic charter. belisama ships **minimal, responsive styles** for what it renders itself, easy to override, with no breakpoint of its own where the container's width is enough.
+- **Touch targets.** belisama's own controls — for example the handles and fields of a figure node view (M2), or menu options if belisama ever renders them — are at least **44 × 44 CSS pixels**. This is above the 24 × 24 minimum of WCAG 2.2 AA (2.5.8); **to be confirmed by the maintainer**.
+- **Basic gestures.** Tap places the caret; selection, scrolling and the context menu stay the browser's own; no action needs a drag or a multi-finger gesture (WCAG 2.2, 2.5.7). belisama adds no custom gesture.
+- **Verification and its limit.** Narrow viewports are checked in Chrome DevTools device mode (for example 360 × 800, 768 × 1024, 1280 × 800). That mode emulates size, pixel ratio, touch and user agent, not real virtual keyboards, autocorrect, prediction or iOS selection handles: an accepted residual risk, re-examined if the editor really writes on a phone (optional M4 item). The IME-safety rule is unchanged and is tested on a workstation (dead keys, a desktop IME).
+
 ## Invariants (each must have tests)
 
 1. Showing, mapping or ignoring a suggestion never changes the document (AI milestone).
@@ -121,12 +131,12 @@ Whether `vue` may depend on `blocks` (to ship Vue node views for generic blocks)
 
 ## Open design questions (decide by ADR when reached)
 
-1. **Foundation**: ProseMirror directly or Tiptap's MIT core. *Proposed in [ADR 0002](../decisions/0002-editing-foundation.md): ProseMirror directly.*
-2. **Markdown parser** and the mapping of custom blocks (directives, fenced blocks or HTML comments). *Parser proposed in ADR 0002: `prosemirror-markdown`. The spike mapped its figure to a paragraph holding one image, `![alt](src "caption")`; the mapping of other blocks stays open for M2.*
+1. ~~**Foundation**~~: ProseMirror directly or Tiptap's MIT core. *Decided by [ADR 0002](../decisions/0002-editing-foundation.md) (accepted on 2026-11-30 at 00:03): ProseMirror directly.*
+2. **Markdown parser** and the mapping of custom blocks (directives, fenced blocks or HTML comments). *Parser decided by ADR 0002: `prosemirror-markdown`. The spike mapped its figure to a paragraph holding one image, `![alt](src "caption")`; the mapping of other blocks stays open for M2.*
 3. **HTML rendering on the server**: `DOMSerializer` with a server-side document implementation, or a pure JSON-to-HTML renderer.
 4. **Replacement shape** (AI milestone): text only at first, or fragments from the start.
 5. **Undo granularity** of dictation (AI milestone): one step per committed phrase, or merged with typing.
-6. **Test environment for DOM tests** (a DOM implementation in Node and Bun) and the end-to-end tool for IME and mobile. *DOM proposed in ADR 0002: happy-dom; the end-to-end tool stays for M4.*
-7. **Size targets** for each package. *Proposed in ADR 0002.*
+6. **Test environment for DOM tests** (a DOM implementation in Node and Bun) and the end-to-end tool for IME and mobile. *DOM decided by ADR 0002: happy-dom; the end-to-end tool stays for M4. Narrow screens are checked by hand in Chrome DevTools device mode (2026-11-30, 00:03).*
+7. ~~**Size targets**~~ for each package. *Decided by ADR 0002.*
 8. **Whether `vue` ships node views for the generic blocks** or leaves them to the application.
 9. **The AI package** (`@belisama/ai`, provisional name): its scope, whether it builds on `@lugos/*`, how its calls go through adapters the host controls, and which SDK-free mechanisms (suggestion diff, dictation insertion) live in `core` instead. ADR at the start of the AI milestone (M5).
