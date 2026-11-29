@@ -65,6 +65,27 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/core/src/**", "packages/blocks/src/**", "packages/vue/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "No network I/O in core, blocks and vue: the application fetches and hands the data over.",
+                  "XMLHttpRequest": "No network I/O in core, blocks and vue.",
+                  "WebSocket": "No network I/O in core, blocks and vue.",
+                  "EventSource": "No network I/O in core, blocks and vue.",
+                  "WebTransport": "No network I/O in core, blocks and vue."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

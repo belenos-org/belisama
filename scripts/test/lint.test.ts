@@ -91,3 +91,29 @@ describe('typed package sources', () => {
     expect(lint({ 'packages/core/src/a.ts': 'export const a = (x: unknown) => x\n' })).toEqual([])
   })
 })
+
+describe('no network globals in core, blocks and vue sources', () => {
+  it('refuses fetch, XMLHttpRequest, WebSocket, EventSource and WebTransport', () => {
+    expect(
+      lint({
+        'packages/core/src/a.ts': "export const a = () => fetch('/x')\n",
+        'packages/blocks/src/b.ts': 'export const b = () => new XMLHttpRequest()\n',
+        'packages/vue/src/c.ts': "export const c = () => new WebSocket('wss://x')\n",
+        'packages/core/src/d.ts': "export const d = () => new EventSource('/e')\n",
+        'packages/core/src/e.ts': "export const e = () => new WebTransport('https://x')\n",
+      }),
+    ).toEqual([
+      'packages/blocks/src/b.ts noRestrictedGlobals',
+      'packages/core/src/a.ts noRestrictedGlobals',
+      'packages/core/src/d.ts noRestrictedGlobals',
+      'packages/core/src/e.ts noRestrictedGlobals',
+      'packages/vue/src/c.ts noRestrictedGlobals',
+    ])
+  })
+
+  it('leaves member access to the network check (scripts/check-network.ts)', () => {
+    expect(
+      lint({ 'packages/core/src/a.ts': "export const a = () => navigator.sendBeacon('/b')\n" }),
+    ).toEqual([])
+  })
+})
