@@ -1,0 +1,23 @@
+# Private session notes (never committed)
+docs/context/local.md
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# End-to-end test output
+playwright-report/
+test-results/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+.npmrc.local
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/

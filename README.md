@@ -1,0 +1,158 @@
+# belisama
+
+**A small, fully free TypeScript editing library built on ProseMirror for structured articles, with AI-assisted suggestions you accept or reject, dictation and a slash menu.**
+
+`belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Suggestions, whether they come from a person or from a model, are shown as a readable diff and applied or ignored in one step.
+
+> **Status: design stage (pre-alpha).** This README describes the intended feature set and API shape. There is no code yet, no package is published, and names and signatures may change before `1.0`.
+
+---
+
+## Why belisama
+
+- **Free software, all the way down.** Every package is released under the [CeCILL-C](#license) licence. There is no paid edition, no "pro" extension, no private registry and no licence key. Every dependency is under a permissive free licence.
+- **No telemetry.** No analytics, no beacons, no update checks, no crash reports.
+- **No network calls at all in the library.** belisama never opens a connection. It does not call an AI model, a transcription service, an upload endpoint or a collaboration server. The application does, and hands the results to the editor as typed data.
+- **Framework-agnostic core.** `@belisama/core` uses only the DOM and ProseMirror. Framework adapters are thin and optional.
+- **JSON is the canonical format.** A document is stored as validated JSON that does not depend on any framework. Markdown import and export are provided for interchange.
+- **Accessible, mobile and IME-safe.** Every menu and popup works with the keyboard and is announced to screen readers. The document is never modified during an input-method composition, so dictation and suggestions do not break typing in any language or on mobile virtual keyboards.
+- **Mechanisms, not policies.** belisama knows nothing about your content model, your users or your AI provider. It provides the extension points; your application decides.
+
+---
+
+## Packages (planned)
+
+| Package | Purpose |
+|---|---|
+| [`@belisama/core`](#belisamacore) | Base schema, commands, plugins (suggestions, dictation, slash menu), JSON and Markdown serialisation, extension API for custom blocks |
+| [`@belisama/blocks`](#belisamablocks) | Generic blocks built with the public extension API: figure, gallery, quote, embed |
+| [`@belisama/vue`](#belisamavue) | Vue 3 adapter: mounts the editor and renders node views and menus as Vue components |
+
+```text
+prosemirror-* (MIT)  <- core
+core                 <- blocks
+core                 <- vue        (vue 3 as a peer dependency)
+
+your application     -> core, blocks, vue, and its own blocks through the extension API
+```
+
+There are no other edges. In particular, belisama depends on no AI SDK, no agent framework and no service client.
+
+---
+
+## Quick look
+
+> **Indicative only — not a stable API.** The names below show the intended shape. They will change while the design is validated by the M0 spike.
+
+```ts
+import { createEditor } from '@belisama/core'
+import { figure, quote } from '@belisama/blocks'
+import { artwork } from './blocks/artwork' // a block defined by your application
+
+const editor = createEditor({
+  mount: document.querySelector('#editor')!,
+  content: savedDocument,               // canonical JSON, or undefined for an empty document
+  blocks: [figure, quote, artwork],
+  onChange: (doc) => saveDraft(doc.toJSON()),
+})
+
+// Your application asks its own AI service, then hands the result over as data.
+editor.suggestions.add({
+  id: 's-42',
+  range: { from: 120, to: 310 },
+  replacement: { text: 'A tighter version of the paragraph.' },
+  label: 'Shorter',
+})
+editor.suggestions.apply('s-42')  // one transaction, one undo step
+editor.suggestions.ignore('s-42') // the document is untouched
+
+// Your application owns the microphone and the transcription.
+editor.dictation.interim('the exhibition opens')       // shown, not inserted
+editor.dictation.commit('The exhibition opens on Friday.') // inserted at the cursor
+```
+
+---
+
+## Features
+
+### `@belisama/core`
+
+The editing engine, with no framework.
+
+- **Base schema.** Paragraphs, headings, ordered and bullet lists, links, emphasis, strong, inline code, hard breaks and horizontal rules. The schema is strict: content that does not fit it is normalised or dropped on parse, never kept as raw HTML.
+- **Commands and keyboard.** Formatting, lists, history (undo and redo), Markdown-style input rules (`# ` for a heading, `- ` for a list) and a documented keymap.
+- **Suggestions in diff, applied or ignored.**
+  - A suggestion is **typed data**: an id, a range, a replacement and an optional label. The application creates it; belisama never calls a model.
+  - The difference between the current range and the replacement is computed with `prosemirror-changeset` and shown as decorations (insertions and deletions). Showing a suggestion **does not modify the document**.
+  - **Apply** replaces the range in **one transaction**, which is also one undo step. **Ignore** removes the decorations and leaves the document untouched.
+  - When the document changes under a pending suggestion, its range is mapped through the change. If the edited text overlaps the suggestion, the suggestion becomes **stale** and can no longer be applied blindly.
+  - Every suggestion is announced to screen readers and reachable from the keyboard.
+- **Dictation.**
+  - The application captures audio and transcribes it, locally or on its server. belisama only receives text.
+  - Interim text is shown as a decoration at the cursor. Final text is inserted at the cursor in one transaction.
+  - **Nothing is inserted during an input-method composition.** Text that arrives during a composition waits for `compositionend`.
+- **Slash menu.** Typing `/` opens a filterable menu of the registered blocks and commands. Its state is headless (query, items, active item); rendering is left to an adapter or to the application. It follows the ARIA combobox and listbox pattern.
+- **Serialisation.**
+  - **JSON** is the canonical format. Loading JSON validates it against the schema.
+  - **Markdown** import and export, with a documented mapping for every block, including custom ones.
+  - **HTML** output for previews and public pages, from the same schema.
+- **Paste.** Pasted HTML (from word processors or web pages) is parsed through the schema and cleaned. Unknown markup never survives.
+- **Extension API for custom blocks.** An application defines its own blocks (name, attributes, content, parse and render rules, Markdown mapping, optional node view, slash-menu entry) and registers them like built-in ones. The generic blocks of `@belisama/blocks` use only this public API.
+- **Localisable.** Every user-facing string (menu labels, announcements) can be replaced by the application.
+
+### `@belisama/blocks`
+
+Generic blocks, useful in most structured articles, built on the public extension API only.
+
+- **Figure.** An image with alternative text, caption and credit. The application supplies the image picker and the URLs; belisama does not upload anything.
+- **Gallery.** An ordered list of figures.
+- **Quote.** Quoted text with its author and source.
+- **Embed.** A reference to external content (a video or a post). It renders as a link or a placeholder; whether and how external content is loaded is decided by an embed policy that the application supplies.
+
+### `@belisama/vue`
+
+A thin Vue 3 adapter.
+
+- Mounts the editor in a component and exposes its state reactively.
+- Renders node views, the slash menu and the suggestion controls as Vue components that the application can replace.
+- Contains no editing logic: everything it does is available from `@belisama/core`.
+
+---
+
+## Non-goals
+
+- **Real-time collaboration**, at least at first. The first consumer has a single editor. The JSON model leaves the door open for later.
+- **A page builder.** belisama edits structured articles, not free-form page or e-mail layouts.
+- **Any hosted service**: no cloud documents, no sync server, no paid add-on.
+- **Any AI client.** belisama never talks to a model. Suggestions arrive as typed data from the host application, which owns prompts, providers, costs and policies.
+- **Storage, uploads and authentication.** They belong to the application.
+- **Business blocks.** Blocks that belong to one product's content model (an artwork, an event, a venue, a review…) live in that product and use the extension API.
+
+## Requirements (intended)
+
+- A modern evergreen browser. Mobile Safari (iOS) and Chrome (Android) are explicit targets.
+- TypeScript in strict mode, ESM only.
+- Vue 3 for `@belisama/vue`.
+
+## Roadmap
+
+| Milestone | Scope |
+|---|---|
+| M0 | Decisions, repository, local CI, licence checks, and a one-week spike comparing two foundations |
+| M1 | `core`: schema, commands, suggestions, dictation, slash menu, JSON and Markdown, extension API |
+| M2 | `blocks`: figure, gallery, quote, embed |
+| M3 | `vue`: the Vue 3 adapter |
+| M4 | Hardening: accessibility, mobile, IME, end-to-end tests, guides |
+
+## Contributing
+
+See [AGENTS.md](AGENTS.md) for the engineering rules that apply to every contributor, human or AI, and [CONTRIBUTING.md](CONTRIBUTING.md) for the practical steps. Contributions are accepted under the project licence, with a `Signed-off-by` line (DCO).
+
+## License
+
+belisama is free software released under the **CeCILL-C Free Software License Agreement, version 1.0** (SPDX: `CECILL-C`). CeCILL-C is designed for **libraries and components**:
+
+- You may use belisama in software distributed under any licence, including proprietary software.
+- Modifications to belisama's own files must be released under CeCILL-C.
+
+The English text is in [LICENSE](LICENSE) and the French text in [LICENSE.fr](LICENSE.fr). Both versions are equally authentic. The agreement is governed by French law.
