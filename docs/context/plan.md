@@ -98,7 +98,7 @@ Rules: one `git commit -s` per task, directly on `main`; planted-violation fixtu
 
 ## M1 — specification (approved)
 
-**Status: Approved** by the maintainer on 2026-11-30 at 00:37 CET, as written. Proposed on 2026-11-30 at 00:13 CET (commit `5a118ff`; earlier versions of this page said 00:15, which was wrong). His answers to D-1 to D-12 are recorded under [Decisions to take](#decisions-to-take-adr-0003-and-the-maintainer) and in the [decisions log](decisions.md); the design ones go into ADR 0003 (task M1-T1). One point stays open: the touch-target size of D-8.
+**Status: Approved** by the maintainer on 2026-11-30 at 00:37 CET, as written. Proposed on 2026-11-30 at 00:13 CET (commit `5a118ff`; earlier versions of this page said 00:15, which was wrong). His answers to D-1 to D-12 are recorded under [Decisions to take](#decisions-to-take-adr-0003-and-the-maintainer) and in the [decisions log](decisions.md); the design ones go into ADR 0003 (task M1-T1). The touch-target size of D-8 followed at 00:43: 44 × 44 CSS pixels by default, adjustable by the host.
 
 Sources: [ADR 0001](../decisions/0001-foundations.md) (sections 3, 5, 8 and 11: build tool, public API report, size report and the server-side HTML strategy are M1 work), [ADR 0002](../decisions/0002-editing-foundation.md) (accepted: modules, separate Markdown entry, happy-dom, size targets, coverage, consequences for M1), [requirements](requirements.md) E1, E3, E4, E7, E8, E9, E10 and E11, [design](design.md), the [spike report](../spikes/m0-spike-report.md) and its shared suite (`spikes/shared/suite.ts`), and lugos's M1 specification as a model for the format.
 
@@ -179,7 +179,7 @@ Automated criteria run on happy-dom (ADR 0002) under Bun and under Node, offline
 | FR-H1 | Every JSON fixture | It is rendered with the HTML output, without any DOM global | The HTML equals the serialisation of ProseMirror's `DOMSerializer` output on happy-dom for the same document (editing-only parts excluded) |
 | FR-H2 | Text and attributes containing `<`, `>`, `&`, quotes and `<script>`, and a hostile document | They are rendered | Text and attribute values are escaped; no `on*` attribute or disallowed URL is produced; a hostile document is refused with the typed document error before rendering |
 | FR-H3 | Bun and Node, with no `document` or `window` global | The HTML entry is imported and used | It works; importing it defines no global |
-| FR-Y1 | The stylesheet | A static test reads it | It includes ProseMirror's required rules, wraps long words, sets no width or minimum width above 320 CSS pixels and no width breakpoint, and is listed in the package's `sideEffects`. If belisama renders controls (D-6), their minimum size is the one confirmed in D-8 |
+| FR-Y1 | The stylesheet | A static test reads it | It includes ProseMirror's required rules, wraps long words, sets no width or minimum width above 320 CSS pixels and no width breakpoint, and is listed in the package's `sideEffects`. If belisama renders controls (D-6), their target size comes from one custom property whose default is `44px` (D-8) |
 | FR-G1 | Each entry point of `core` | It is imported | No `globalThis` key is added, no timer starts, no listener is registered and the DOM is unchanged |
 | FR-G2 | Strings supplied by the host for every user-facing text | The editor and the menu are used, and the announcements fire | No default string appears in the DOM or in the announcements |
 | FR-G3 | The editable area | The editor is created with the host's label | It has `role="textbox"`, `aria-multiline="true"` and the label as its accessible name |
@@ -199,7 +199,7 @@ Quantified only from targets already accepted (ADR 0001, ADR 0002):
 - **NFR-2. Size**, measured as in the spike (Bun bundler, minified, gzip -9): `core` main entry with its ProseMirror modules at most **90 KB**; with the Markdown entry at most **140 KB**. The size check fails above a target.
 - **NFR-3. Code lines** of `core` (no tests, blank or comment lines, counted as in the spike): at most **3,000** at the M1 exit.
 - **NFR-4. Offline and deterministic**: every stage after `install` runs with `--network=none`; no wall-clock time or randomness in tests; both runners pass the same files.
-- **NFR-5. Accessibility**: WCAG 2.2 AA for what `core` renders or specifies, including reflow at 320 CSS pixels (1.4.10), a target size of at least 24 × 24 CSS pixels for its controls (2.5.8, a higher size is decision D-8) and no drag-only action (2.5.7). Checked by FR-L5, FR-G3, FR-Y1 and the manual criteria.
+- **NFR-5. Accessibility**: WCAG 2.2 AA for what `core` renders or specifies, including reflow at 320 CSS pixels (1.4.10), a target size of at least 24 × 24 CSS pixels for its controls (2.5.8; belisama's default is 44 × 44 through a custom property the host may lower to 24 × 24, decision D-8) and no drag-only action (2.5.7). Checked by FR-L5, FR-G3, FR-Y1 and the manual criteria.
 
 ### Tasks
 
@@ -250,7 +250,7 @@ M1 exits when every FR criterion has a green test under both runners, NFR-1 to N
 **Maintainer's answers (2026-11-30, 00:37 CET).** The specification is approved and every proposal above is accepted as written, with two precisions:
 
 - **D-5** (option B): the agent decides the ARIA mapping in ADR 0003 from the WAI-ARIA combobox pattern, verified at its source and dated in [facts.md](facts.md); the screen-reader check of MC-2 confirms it before M1 exits.
-- **D-8**: the CSS strategy is accepted (a plain CSS entry in `@layer belisama`, custom properties, no breakpoint). The **touch-target size stays open**: the maintainer asked for the rationale of 44 × 44 CSS pixels against the 24 × 24 minimum of WCAG 2.2 AA before deciding. Until then the 24 × 24 floor of NFR-5 applies.
+- **D-8**: the CSS strategy is accepted (a plain CSS entry in `@layer belisama`, custom properties, no breakpoint). The touch-target size, left open at 00:37, was **decided at 00:43 (option A)**: **44 × 44 CSS pixels by default**, through a CSS custom property that the host may lower down to the AA floor of 24 × 24 ([decisions](decisions.md), [facts](facts.md#1d-target-sizes-verified-for-d-8-2026-11-30-0038-cet)).
 
 ## Abandonment and change criteria
 
