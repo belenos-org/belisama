@@ -29,7 +29,7 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 | Milestone | Scope | Exit criteria (all must hold) |
 |---|---|---|
 | **M0 — Foundations and spike** | ADR 0001; workspace and checks on the model of lugos; one-week spike on the non-AI rich-text editor; ADR 0002 | ADR 0001 accepted by the maintainer. `scripts/ci-local.sh` runs format, lint, type-check, licence (with the `@tiptap-pro` deny-list), SPDX, dependency-graph, DCO and workflow checks, and each fails on a planted violation. Spike exit criteria met ([below](#m0--spike-one-week)), with its report and measurements; since 2026-11-30 (00:03) the workstation checklist is carried over to the M1 exit. ADR 0002 (foundation) accepted — **done** on 2026-11-30 at 00:03. No remote unless approved |
-| **M1 — Core MVP (non-AI)** | `core`: base schema, commands, keymap, history, input rules, headless slash menu, paste cleaning, JSON and Markdown, HTML output, extension API | Invariants 3 to 9 of [design.md](design.md#invariants-each-must-have-tests) tested (1 and 2 concern suggestions, in M5). No transaction during a composition (automated composition tests). JSON and Markdown round trips for every built-in node. No network API in library code (lint and test). Coverage thresholds set by ADR 0001 and confirmed by ADR 0002 met. The spike's [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) recorded by the maintainer (decision of 2026-11-30, 00:03). Detailed criteria: the [M1 specification](#m1--specification-proposed) (proposed, awaiting approval) |
+| **M1 — Core MVP (non-AI)** | `core`: base schema, commands, keymap, history, input rules, headless slash menu, paste cleaning, JSON and Markdown, HTML output, extension API | Invariants 3 to 9 of [design.md](design.md#invariants-each-must-have-tests) tested (1 and 2 concern suggestions, in M5). No transaction during a composition (automated composition tests). JSON and Markdown round trips for every built-in node. No network API in library code (lint and test). Coverage thresholds set by ADR 0001 and confirmed by ADR 0002 met. The spike's [workstation checklist](../spikes/m0-spike-report.md#manual-checklist-for-the-maintainer) recorded by the maintainer (decision of 2026-11-30, 00:03). Detailed criteria: the [M1 specification](#m1--specification-approved) (approved on 2026-11-30 at 00:37) |
 | **M2 — Blocks** | `blocks`: figure, gallery, quote, embed, on the public extension API only | Each block: schema, parse and render rules, Markdown mapping, slash entry, attribute validation, keyboard use. No private hook used. An embed renders no remote content without an embed policy (test) |
 | **M3 — Vue adapter** (written by the maintainer) | `vue`: mount, reactive state, Vue node views and slash menu as replaceable components (suggestion controls come with M5) | A demo page mounts the editor with the generic blocks and one host-defined block. Agents reviewed and tested it; the code is the maintainer's |
 | **M4 — Hardening** | Accessibility, mobile, IME, end-to-end tests, guides | Keyboard-only walkthrough of every feature. Screen-reader announcements checked with at least one screen reader. Manual checks in Chrome DevTools device mode at the agreed viewport sizes and with at least one input method that composes (French dead keys, or a desktop IME), recorded as evidence (decision of 2026-11-30, 00:03). End-to-end tests for paste and composition. Package READMEs complete. *Optional:* checks on a real phone, if the editor really writes on one |
@@ -96,9 +96,9 @@ The scripts may be adapted from lugos's (same author, same licence) by copying t
 
 Rules: one `git commit -s` per task, directly on `main`; planted-violation fixtures are generated in a temporary directory at test time; the remote is created only with approval.
 
-## M1 — specification (proposed)
+## M1 — specification (approved)
 
-**Status: Proposed** on 2026-11-30 at 00:15 CET, **awaiting the maintainer's approval**. Nothing below is decided, and no M1 code is written, until he approves it, amends it or rejects it. The points that need his decision are listed under [Decisions to take](#decisions-to-take-adr-0003-and-the-maintainer); the design ones go into ADR 0003 (task M1-T1).
+**Status: Approved** by the maintainer on 2026-11-30 at 00:37 CET, as written. Proposed on 2026-11-30 at 00:13 CET (commit `5a118ff`; earlier versions of this page said 00:15, which was wrong). His answers to D-1 to D-12 are recorded under [Decisions to take](#decisions-to-take-adr-0003-and-the-maintainer) and in the [decisions log](decisions.md); the design ones go into ADR 0003 (task M1-T1). One point stays open: the touch-target size of D-8.
 
 Sources: [ADR 0001](../decisions/0001-foundations.md) (sections 3, 5, 8 and 11: build tool, public API report, size report and the server-side HTML strategy are M1 work), [ADR 0002](../decisions/0002-editing-foundation.md) (accepted: modules, separate Markdown entry, happy-dom, size targets, coverage, consequences for M1), [requirements](requirements.md) E1, E3, E4, E7, E8, E9, E10 and E11, [design](design.md), the [spike report](../spikes/m0-spike-report.md) and its shared suite (`spikes/shared/suite.ts`), and lugos's M1 specification as a model for the format.
 
@@ -207,7 +207,7 @@ Each task is test-first: the tests of its criteria are written and observed fail
 
 | # | Deliverable (criteria) | Owner | Blocked by |
 |---|---|---|---|
-| M1-T1 | This specification approved; ADR 0003 written and accepted (extension API, HTML rendering on the server, CSS strategy, slash-menu ARIA mapping and rendering, build tool and API report: decisions D-1 to D-11) | Agent writes; maintainer decides | Maintainer |
+| M1-T1 | This specification approved (**done** on 2026-11-30 at 00:37); ADR 0003 written and accepted (extension API, HTML rendering on the server, CSS strategy, slash-menu ARIA mapping and rendering, build tool and API report: decisions D-1 to D-11) | Agent writes; maintainer decides | Maintainer |
 | M1-T2 | Tooling: `core` edges in `dependency-graph.json` and dependencies from the committed lockfile (`lock` stage, allow-listed versions already verified); `exports` for `.`, `./markdown`, the HTML entry and the stylesheet; build and API report (D-10); licence check of every installed `name@version` (FR-G4); size and line check adapted from `scripts/spike-metrics.ts` (NFR-2, NFR-3, FR-M3, FR-G5); an offline demo stage with a Content-Security-Policy that blocks remote requests | Agent | M1-T1 |
 | M1-T3 | **Tracer bullet**: `createEditor` on a DOM element with paragraphs and text; `getJSON` copy, `setJSON` with the typed error, change listener, `destroy`; strings port; accessibility attributes; no side effect on import (FR-J2, FR-J3 in part, FR-J4, FR-G1 to FR-G3) | Agent | M1-T2 |
 | M1-T4 | Composition guard and command runner with `done`, `queued` and `refused` (FR-I1 and FR-I2 for the paths that exist; each later task adds its own paths to these tests) | Agent | M1-T3 |
@@ -246,6 +246,11 @@ M1 exits when every FR criterion has a green test under both runners, NFR-1 to N
 | D-10 | Build tool and public API report (deferred to M1 by ADR 0001) | `tsc` emits JavaScript and declarations to `dist`; an API snapshot of the declarations, as in lugos |
 | D-11 | `spikes/` at the M1 exit | Remove them from the workspaces and the tree once `core`'s tests cover the shared suite; Git history keeps them |
 | D-12 | The extra manual criterion MC-2 on the M1 demo | Keep it: the slash menu and the styles are new since the spike |
+
+**Maintainer's answers (2026-11-30, 00:37 CET).** The specification is approved and every proposal above is accepted as written, with two precisions:
+
+- **D-5** (option B): the agent decides the ARIA mapping in ADR 0003 from the WAI-ARIA combobox pattern, verified at its source and dated in [facts.md](facts.md); the screen-reader check of MC-2 confirms it before M1 exits.
+- **D-8**: the CSS strategy is accepted (a plain CSS entry in `@layer belisama`, custom properties, no breakpoint). The **touch-target size stays open**: the maintainer asked for the rationale of 44 × 44 CSS pixels against the 24 × 24 minimum of WCAG 2.2 AA before deciding. Until then the 24 × 24 floor of NFR-5 applies.
 
 ## Abandonment and change criteria
 

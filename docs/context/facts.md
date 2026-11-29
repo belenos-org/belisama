@@ -93,6 +93,17 @@ Every version resolved in `bun.lock` for the two spike variants and the test DOM
 - `happy-dom` 21.0.4 (MIT) depends on `ws` 8.23.1, `entities` 7.0.1, `whatwg-mimetype` 3.0.0, `buffer-image-size` 0.6.4, `@types/ws` 8.18.2, `@types/whatwg-mimetype` 3.0.2 and `@types/node` (`>=20.0.0`, deduplicated to 22.20.7): all allowed. jsdom 31.0.1 (MIT, 18 dependencies) and linkedom 0.18.15 (ISC) were read on the registry only.
 - After install, `scripts/check-licences.ts` reported 131 installed packages and no violation. **Finding**: `bun pm licenses --json` lists one entry per package name, so the second installed version of `entities` is not read by the check; both versions were verified by hand.
 
+## 1d. Target sizes verified for D-8 (2026-11-30, 00:38 CET)
+
+Read with `curl -sL` (and `html2text`) on 2026-11-30 between 00:37 and 00:38 CET:
+
+- **WCAG 2.2, SC 2.5.8 Target Size (Minimum), Level AA** ([Understanding 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)): pointer targets at least **24 × 24 CSS pixels**, with five exceptions: *spacing* (an undersized target whose 24-pixel circle, centred on it, intersects no other target or circle), *equivalent* (another control does the same and meets the size), *inline* (in a sentence, or constrained by the line height of text), *user-agent control* (unmodified browser control) and *essential*. The page names the people it serves: hand tremors, spasticity, specialised input devices, touchscreen users, one-handed use, shaking environments such as public transport, large fingers. It advises "for important links/controls, consider aiming for the stricter 2.5.5".
+- **WCAG 2.2, SC 2.5.5 Target Size (Enhanced), Level AAA** ([Understanding 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)): at least **44 × 44 CSS pixels**, with the exceptions *equivalent*, *inline*, *user-agent control* and *essential* (no spacing exception).
+- **Apple Human Interface Guidelines, Accessibility** (JSON of the page, `developer.apple.com/tutorials/data/design/human-interface-guidelines/accessibility.json`): iOS and iPadOS default control size **44 × 44 pt**, minimum **28 × 28 pt**; macOS 28 × 28 pt default, 20 × 20 pt minimum. "Consider spacing between controls as important as size."
+- **Android developers, "Make apps more accessible"** ([page](https://developer.android.com/guide/topics/ui/accessibility/apps)): a touch target size of at least **48 dp × 48 dp**.
+
+Not verified: how a CSS pixel maps to a point or a dp on a given device (it depends on the device pixel ratio and the browser's viewport); the three units are close but not equal.
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
