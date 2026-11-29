@@ -80,7 +80,7 @@ Re-checked before pinning, as required by ADR 0001, section 4. **No difference f
 - **Container images**, with `skopeo inspect --raw docker://<image>` (sha256 of the raw OCI index) and `skopeo inspect` (`Digest` field), both equal to lugos's pins:
   - `docker.io/oven/bun:1.4.5-slim` → index `sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643` (linux/amd64 and linux/arm64);
   - `docker.io/library/node:22.23.5-bookworm-slim` → index `sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb` (linux/amd64, arm/v7, arm64/v8, ppc64le), image environment `NODE_VERSION=22.23.5`.
-- **Installed tree.** `bun.lock` was started from lugos's M0 lockfile (commit `e7454fd`, same seven development dependencies) with only the workspace names changed; `bun install --frozen-lockfile` in the pinned Bun image accepted it unchanged and installed 85 packages. The licence of every installed package is checked by `scripts/check-licences.ts` (task T3).
+- **Installed tree.** `bun.lock` was started from lugos's M0 lockfile (commit `e7454fd`, same seven development dependencies) with only the workspace names changed; `bun install --frozen-lockfile` in the pinned Bun image accepted it unchanged and installed 85 packages. The licence of every installed package is checked by `scripts/check-licences.ts` (task T3): on 2026-11-29, `bun pm licenses --json` reported 85 packages — 76 MIT, 3 ISC, 3 Apache-2.0, 2 `MIT OR Apache-2.0`, 1 BSD-3-Clause — with no violation, no `argparse` (no Markdown dependency yet) and no package resolved from a registry other than `registry.npmjs.org`.
 
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
