@@ -1,14 +1,16 @@
 # belisama
 
-**A small, fully free TypeScript editing library built on ProseMirror for structured articles, with a slash menu — and, in a later optional milestone, AI-assisted suggestions you accept or reject and dictation.**
+**An editing ecosystem that is entirely free software, with no toll — starting with a small TypeScript editing library built on ProseMirror for structured articles, with a slash menu, and, in a later optional milestone, AI-assisted suggestions you accept or reject and dictation.**
 
 `belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Later, in an optional AI milestone, suggestions — whether they come from a person or from a model — will be shown as a readable diff and applied or ignored in one step.
 
-> **Status: design stage (pre-alpha).** This README describes the intended feature set and API shape. There is no code yet, no package is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
+> **Status: pre-alpha (milestone M0, foundations).** This README describes the intended feature set and API shape. The editor itself is not written yet, no package is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
 
 ---
 
 ## Why belisama
+
+belisama exists so that editing does not come with a toll. Its goal is an **editing ecosystem that is 100 % free software**: no paid tier, no "pro" extensions, no private registry, no licence key, no hosted service required, and no feature held back behind a toll. The editing library below is its first building block. It keeps a small core with optional packages; further packages of the ecosystem will come later, each decided by its own ADR.
 
 - **Free software, all the way down.** Every package is released under the [CeCILL-C](#license) licence. There is no paid edition, no "pro" extension, no private registry and no licence key. Every dependency is under a permissive free licence.
 - **No telemetry.** No analytics, no beacons, no update checks, no crash reports.

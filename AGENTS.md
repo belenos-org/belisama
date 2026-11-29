@@ -8,9 +8,11 @@ A new session reads [docs/context/README.md](docs/context/README.md) first. It c
 
 ## Mission
 
-belisama is a small, fully free TypeScript editing library built on ProseMirror for structured articles, with a slash menu, and AI-assisted suggestions and dictation planned for a later, optional milestone (see [README.md](README.md)). Every change must keep these promises:
+belisama exists to build an **editing ecosystem that is entirely free software, with no toll** (maintainer's decision of 2026-11-29, 22:37): no paid tier, no "pro" extensions, no private registry, no licence key, no hosted service required, and no feature behind a toll.
 
-1. free software (CeCILL-C), with free dependencies only;
+Its first building block is a small, fully free TypeScript editing library built on ProseMirror for structured articles, with a slash menu, and AI-assisted suggestions and dictation planned for a later, optional milestone (see [README.md](README.md)). The core stays small and every other package stays optional. Further packages of the ecosystem may come later, each through its own ADR. Every change must keep these promises:
+
+1. free software (CeCILL-C), with free dependencies only, and nothing behind a toll;
 2. no telemetry;
 3. no network calls in `core`, `blocks` and `vue`;
 4. a framework-agnostic core;
@@ -19,7 +21,7 @@ belisama is a small, fully free TypeScript editing library built on ProseMirror 
 
 ## Status
 
-The project is at the design stage (pre-alpha). The README describes the intended features. There is no code. The next milestone is M0 ([plan](docs/context/plan.md)): foundations plus a one-week spike on the non-AI rich-text editor. [ADR 0001](docs/decisions/0001-foundations.md) is **proposed** and must be accepted by the maintainer before any code is written.
+The project is pre-alpha. The README describes the intended features. The current milestone is M0 ([plan](docs/context/plan.md)): foundations plus a one-week spike on the non-AI rich-text editor. [ADR 0001](docs/decisions/0001-foundations.md) was **accepted** by the maintainer on 2026-11-29 at 22:37.
 
 **Order of work** (maintainer's decision of 2026-11-29, 22:13): the non-AI editor first — M0 foundations and spike, M1 `core`, M2 `blocks`, M3 `vue`, M4 hardening — then a later, optional AI milestone (M5): suggestions in diff, dictation and the AI package. Do not start AI work before M5 and its ADR.
 

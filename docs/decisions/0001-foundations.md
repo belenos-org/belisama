@@ -1,6 +1,6 @@
 # ADR 0001 — Foundations
 
-- **Status:** **Proposed** on 2026-11-29. Not accepted: it waits for the maintainer's decision. Amended on 2026-11-29 at 22:13 to record two maintainer decisions (the `argparse` exception; lugos and the order of work) in sections 1, 2, 7, 8 and 11; still **Proposed**.
+- **Status:** **Accepted** on 2026-11-29 at 22:37 CET by the maintainer, Jonathan Mercier, with every proposal it contained accepted as written (see [Acceptance](#acceptance)). Proposed on 2026-11-29; amended at 22:13 to record two maintainer decisions (the `argparse` exception; lugos and the order of work) in sections 1, 2, 7, 8 and 11.
 - **Decider:** Jonathan Mercier (maintainer)
 - **Sources:**
   - [decisions log](../context/decisions.md), entries of 2026-11-29, including the two decisions of 22:13;
@@ -10,6 +10,17 @@
   - `/home/jmercier/Codes/me/familly/docs/beartmagazine-veille.md`, sections on the editor and question 1;
   - familly ticket `familly-fuw.13`;
   - the model repository `/home/jmercier/Codes/me/lugos`, in particular its ADR 0001.
+
+## Acceptance
+
+On 2026-11-29 at 22:37 CET the maintainer accepted this ADR ("oui je valide") and stated the purpose of belisama: **an editing ecosystem that is 100 % free software, with no toll**. The proposals this ADR contained are accepted as written:
+
+1. **Spike decision rule** ([plan](../context/plan.md#m0--spike-one-week)). `core` builds on ProseMirror directly unless the Tiptap variant needs **at least 30 % less code for the same feature set**, **and** passes the same IME, mobile and accessibility checks, **and** brings no dependency outside the allow-list (the named `argparse` exception aside). ADR 0002 records the outcome and still needs the maintainer's acceptance.
+2. **Abandonment and change criteria**: the seven criteria of the [plan](../context/plan.md#abandonment-and-change-criteria), including the MVP bound of **13.5 weeks**, to be **revised at the M0 exit** with the spike's re-estimate.
+3. **Coverage**: at least **90 % of lines and 85 % of branches on `core`**, to be **confirmed after the spike** (section 5).
+4. **Accessibility target: WCAG 2.2 level AA.** The device and input-method matrix stays open until M4 (open question 5 of the [decisions log](../context/decisions.md#open-questions-for-the-maintainer)).
+
+Accepting this ADR also confirms the MVP scope (section 1) and allows M0 foundations (tasks T2 to T6 of the plan) to start. The open questions of the decisions log, other than question 1, are not settled by this acceptance.
 
 ## Context
 
@@ -28,6 +39,7 @@ The maintainer decided on 2026-11-29 that the library lives in its own repositor
   - Every source file (`.ts`, `.js`, `.mjs`, `.vue`) starts with an SPDX header: `// SPDX-License-Identifier: CECILL-C`, or `<!-- SPDX-License-Identifier: CECILL-C -->` where `//` is not valid. Markdown files carry none, as in lugos.
   - Every `package.json` declares `"license": "CECILL-C"`.
   - CeCILL-C is free according to the FSF but **not OSI-approved**; belisama is never described as OSI-approved.
+- **Purpose** (maintainer, 2026-11-29 at 22:37). belisama exists to build an **editing ecosystem that is entirely free software, with no toll**: no paid tier, no "pro" extensions, no private registry, no licence key, no hosted service required, and no feature behind a toll. The editing library (`core`, `blocks`, `vue`) is its first building block. Other packages of the ecosystem may follow, each through its own ADR; the core stays small and every other package stays optional.
 - **Positioning.**
   - **No paid edition and no toll.** No "pro" extension, no private registry, no licence key, no hosted service.
   - **No network in `core`, `blocks` and `vue`.** These packages never open a connection. AI calls, speech recognition, uploads and storage belong to the host application, which hands results over as typed data. In the later AI package, calls go only through adapters (for example lugos's) that the host supplies and controls.
@@ -36,13 +48,13 @@ The maintainer decided on 2026-11-29 that the library lives in its own repositor
   - **Generic.** The library knows nothing about the first consumer. Product blocks (artwork, event, venue, review) live in the host application and use the public extension API.
 - **Packages.** `core`, `blocks` and `vue`, as described in the [README](../../README.md). Adding a package requires an ADR, including the optional AI package planned for the AI milestone.
 - **MVP scope.** M0 to M3, **without AI**: the rich-text editor first (decision of 22:13). Report E's estimate of about 6 to 9 weeks (a judgement, not a measurement) included the AI diff and dictation, now moved to the AI milestone, so it is an upper bound here. The robust version is M0 to M4 (report E: about 12 to 16 weeks, AI included). The AI milestone (M5) comes afterwards and is optional. Accepting this ADR confirms that scope.
-- **Abandonment and change criteria.** The seven criteria in [plan.md](../context/plan.md#abandonment-and-change-criteria-proposal), reviewed at each milestone exit.
+- **Abandonment and change criteria.** The seven criteria in [plan.md](../context/plan.md#abandonment-and-change-criteria), reviewed at each milestone exit. The 13.5-week MVP bound is revised at the M0 exit (accepted on 2026-11-29 at 22:37).
 - **Out of scope at first:** real-time collaboration, a page builder, any hosted service, any AI client in `core`, `blocks` or `vue`, AI features before the AI milestone, a React adapter.
 
 ### 2. Foundation: ProseMirror, with a spike before committing
 
 - The editing engine is **ProseMirror (MIT)**. belisama never reimplements `contenteditable`.
-- Whether `core` uses ProseMirror **directly** or through the **MIT core of Tiptap** (`@tiptap/core`, `@tiptap/pm`, never `@tiptap-pro/*`) is decided by the **one-week M0 spike** described in [plan.md](../context/plan.md#m0--spike-one-week-proposed), and recorded in **ADR 0002**.
+- Whether `core` uses ProseMirror **directly** or through the **MIT core of Tiptap** (`@tiptap/core`, `@tiptap/pm`, never `@tiptap-pro/*`) is decided by the **one-week M0 spike** described in [plan.md](../context/plan.md#m0--spike-one-week), and recorded in **ADR 0002**, under the decision rule accepted with this ADR (Tiptap's core only if it needs at least 30 % less code for the same feature set, accessibility included, with the same IME and mobile results and no dependency outside the allow-list).
 - The spike covers the **non-AI rich-text editor** (re-scoped by the maintainer on 2026-11-29 at 22:13): headings, paragraphs, strong, emphasis and links, lists, quotation, a figure block with caption and alternative text, cleaned paste, undo and redo, canonical JSON and a Markdown round trip, keyboard behaviour, IME behaviour on ordinary typing, mobile behaviour, and accessibility. Its measurements are code volume, dependencies and licences, bundle size, IME and mobile behaviour, and keyboard and screen-reader behaviour; its exit criteria are in the plan.
 - Suggestions in diff and dictation are **not** in the spike: report E notes that the AI diff has to be built on either foundation, so it does not separate them. They belong to the AI milestone (section 11).
 - Spike code lives in `spikes/`, carries SPDX headers, passes the licence check and is never published.
@@ -74,7 +86,7 @@ Dependencies are pinned to exact versions, the lockfile is committed, installs u
 ### 5. Tests and coverage
 
 - **Same files, two runners**, as in lugos: test files import from `'vitest'`; `bun test` runs them every day; Vitest on Node 22 runs the same files and enforces coverage (lugos found that `bun test` does not measure branch coverage).
-- **Coverage target (proposal):** at least 90 % of lines and 85 % of branches on `core`, as in lugos. To be confirmed after the spike, because DOM-heavy code is harder to cover.
+- **Coverage target** (accepted on 2026-11-29 at 22:37): at least 90 % of lines and 85 % of branches on `core`, as in lugos. To be confirmed after the spike, because DOM-heavy code is harder to cover.
 - **DOM environment.** Unit tests of commands, plugins and serialisers run on documents and states without a DOM where possible. Tests that need a DOM use an in-process DOM implementation, **chosen in M0** after a licence and behaviour check (candidates not yet verified).
 - **End-to-end tests.** Composition, paste and mobile behaviour need a real browser engine. The tool is chosen in M0 or M4 after a licence check; manual checks on real devices are recorded as evidence.
 - **Determinism.** No network, wall-clock time or randomness in tests. Every stage after install runs with `--network=none`.
@@ -127,7 +139,7 @@ Biome formats and lints the repository, as in lugos:
 | Build tool, public API report, package size report | M1 |
 | Server-side HTML rendering strategy | M1 |
 | Vue adapter tooling | M3 |
-| Accessibility target level and device matrix | M4 |
+| Device and input-method matrix (the accessibility target, WCAG 2.2 AA, was accepted on 2026-11-29 at 22:37) | M4 |
 | ADR of the AI package: scope, possible `@lugos/*` dependency, calls through adapters the host controls, which SDK-free mechanisms live in `core` | Start of the AI milestone (M5) |
 | AI milestone: suggestions in diff (`prosemirror-changeset`), dictation at the cursor, the optional `@belisama/ai` package | M5, after M4 |
 | Remote host, visibility, hosted CI | When the maintainer approves a remote |
@@ -149,7 +161,7 @@ Biome formats and lints the repository, as in lugos:
 
 **Follow-ups.**
 
-- The maintainer accepts, amends or rejects this ADR, and answers the open questions in the [decisions log](../context/decisions.md#open-questions-for-the-maintainer).
+- ~~The maintainer accepts, amends or rejects this ADR.~~ Accepted on 2026-11-29 at 22:37. The other open questions of the [decisions log](../context/decisions.md#open-questions-for-the-maintainer) remain.
 - M0 task T2 re-verifies every pin of section 4.
 - ADR 0002 records the spike's decision.
 - The ADR of the AI package opens the AI milestone (M5).

@@ -11,21 +11,19 @@ This folder gives a new working session (human or AI agent) everything it needs 
 7. [environment.md](environment.md) — machine, toolchain, identities, and what needs explicit approval.
 8. `local.md`, if present. It is git-ignored and holds private research notes and local paths. It is never committed.
 
-## Current state (2026-11-29, 22:13 CET)
+## Current state (2026-11-29, 22:37 CET)
 
 - **Repository.** It is local only: branch `main`, **no remote**. Nothing is published and no npm name or scope is reserved.
 - **Contents.** `README.md` (intended features), `AGENTS.md`, the CeCILL-C licence (`LICENSE` in English, `LICENSE.fr` in French, identical to lugos), `CONTRIBUTING.md`, `SECURITY.md`, `.gitignore`, `.editorconfig`, this folder and [ADR 0001](../decisions/0001-foundations.md).
-- **Decisions of 22:13** ([decisions.md](decisions.md)).
-  - `argparse` (declared `PSF-2.0`) is allowed by a **named exception**; `PSF-2.0` itself is not added to the allow-list.
-  - lugos will probably become a dependency later, but only of a separate, optional AI package (provisional name `@belisama/ai`), never of `core`, `blocks` or `vue`; lugos never depends on belisama.
-  - Work starts with the **non-AI rich-text editor**; suggestions in diff and dictation move to a later AI milestone (M5).
-- **ADR 0001 is proposed, not accepted.** It was amended at 22:13 to record those decisions and waits for the maintainer.
-- **There is no code**, no `package.json`, no dependency installed and no CI yet.
+- **ADR 0001 is accepted** (2026-11-29, 22:37), with the proposals it contained: the spike's decision rule (Tiptap's core only with at least 30 % less code for the same feature set, accessibility included), the abandonment criteria (13.5-week MVP bound, revised at the M0 exit), coverage of 90 % of lines and 85 % of branches on `core` (confirmed after the spike) and the accessibility target WCAG 2.2 AA (devices still open for M4). Plan task T1 is done.
+- **Purpose** (22:37). belisama aims at an **editing ecosystem that is entirely free software, with no toll**; the editing library is its first building block. See [decisions.md](decisions.md).
+- **Earlier decisions of 22:13.** `argparse` (declared `PSF-2.0`) is allowed by a **named exception**; lugos may later be a dependency of the optional AI package only; work starts with the **non-AI rich-text editor**, AI comes in M5.
+- **There is no code yet**, no `package.json`, no dependency installed and no CI.
 - **Next steps.**
-  1. The maintainer reviews and accepts (or amends) ADR 0001 and answers the open questions in [decisions.md](decisions.md#open-questions-for-the-maintainer).
-  2. M0 foundations: workspace, checks and `scripts/ci-local.sh`, on the model of lugos.
-  3. M0 spike (one week) on the non-AI rich-text editor: ProseMirror directly versus the MIT core of Tiptap, with its decision recorded in ADR 0002.
-  4. M1 to M4 without AI; the AI milestone (M5) starts with the ADR of the AI package.
+  1. M0 foundations (T2 to T6): workspace, checks and `scripts/ci-local.sh`, on the model of lugos.
+  2. M0 spike (T7, one week) on the non-AI rich-text editor: ProseMirror directly versus the MIT core of Tiptap, with its decision recorded in ADR 0002.
+  3. M1 to M4 without AI; the AI milestone (M5) starts with the ADR of the AI package.
+  4. The maintainer answers the remaining open questions in [decisions.md](decisions.md#open-questions-for-the-maintainer) when they become blocking.
 - **Tracker.** belisama has no issue tracker: milestones and tasks live in [plan.md](plan.md). The first consumer's repository tracks this work as `familly-fuw.13` (read-only from here).
 
 ## Who decides

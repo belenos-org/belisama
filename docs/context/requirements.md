@@ -38,7 +38,7 @@ Order of work (decision of 2026-11-29, 22:13): the non-AI use cases come first (
 - **No AI in the core packages.** `core`, `blocks` and `vue` never depend on `@lugos/*` nor on any AI SDK or client, and stay usable without AI. AI integration comes later in a separate, optional package (provisional name `@belisama/ai`) that may depend on `@lugos/*`, decided by its own ADR; its calls go through adapters the host controls. lugos never depends on belisama.
 - **Framework-agnostic core.** The first consumer uses Vue 3 (Nuxt); the core must not assume it.
 - **IME safety.** No document change during a composition. This covers dictation, suggestions and any programmatic change.
-- **Accessibility.** Keyboard-only use and screen-reader announcements for menus, suggestions and blocks. The target level is WCAG 2.2 AA (a proposal, to be confirmed in M4).
+- **Accessibility.** Keyboard-only use and screen-reader announcements for menus, suggestions and blocks. The target level is WCAG 2.2 AA (accepted with ADR 0001 on 2026-11-29 at 22:37; the device matrix is chosen for M4).
 - **One editor, no real-time collaboration** at first.
 - **Localisation.** The editor's interface is in French for the first consumer; every user-facing string must be replaceable by the application.
 

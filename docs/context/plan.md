@@ -1,6 +1,6 @@
 # Plan
 
-**Status: proposed.** Nothing in this plan is approved yet, except the order of work decided by the maintainer on 2026-11-29 at 22:13: the non-AI rich-text editor first (M0 to M4), then a later, optional AI milestone (M5). The milestones follow the familly ticket `familly-fuw.13` and report E (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`, section 3).
+**Status: accepted with ADR 0001** on 2026-11-29 at 22:37 by the maintainer: the order of work (decided at 22:13: the non-AI rich-text editor first, M0 to M4, then a later, optional AI milestone, M5), the spike's decision rule, the abandonment criteria and the M0 foundations. Estimates remain judgements; later milestones are refined at each milestone exit. The milestones follow the familly ticket `familly-fuw.13` and report E (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`, section 3).
 
 ## Effort
 
@@ -26,7 +26,7 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 
 | Milestone | Scope | Exit criteria (all must hold) |
 |---|---|---|
-| **M0 — Foundations and spike** | ADR 0001; workspace and checks on the model of lugos; one-week spike on the non-AI rich-text editor; ADR 0002 | ADR 0001 accepted by the maintainer. `scripts/ci-local.sh` runs format, lint, type-check, licence (with the `@tiptap-pro` deny-list), SPDX, dependency-graph, DCO and workflow checks, and each fails on a planted violation. Spike exit criteria met ([below](#m0--spike-one-week-proposed)), with its report and measurements. ADR 0002 (foundation) accepted. No remote unless approved |
+| **M0 — Foundations and spike** | ADR 0001; workspace and checks on the model of lugos; one-week spike on the non-AI rich-text editor; ADR 0002 | ADR 0001 accepted by the maintainer. `scripts/ci-local.sh` runs format, lint, type-check, licence (with the `@tiptap-pro` deny-list), SPDX, dependency-graph, DCO and workflow checks, and each fails on a planted violation. Spike exit criteria met ([below](#m0--spike-one-week)), with its report and measurements. ADR 0002 (foundation) accepted. No remote unless approved |
 | **M1 — Core MVP (non-AI)** | `core`: base schema, commands, keymap, history, input rules, headless slash menu, paste cleaning, JSON and Markdown, HTML output, extension API | Invariants 3 to 9 of [design.md](design.md#invariants-each-must-have-tests) tested (1 and 2 concern suggestions, in M5). No transaction during a composition (automated composition tests). JSON and Markdown round trips for every built-in node. No network API in library code (lint and test). Coverage thresholds set by ADR 0001 met |
 | **M2 — Blocks** | `blocks`: figure, gallery, quote, embed, on the public extension API only | Each block: schema, parse and render rules, Markdown mapping, slash entry, attribute validation, keyboard use. No private hook used. An embed renders no remote content without an embed policy (test) |
 | **M3 — Vue adapter** (written by the maintainer) | `vue`: mount, reactive state, Vue node views and slash menu as replaceable components (suggestion controls come with M5) | A demo page mounts the editor with the generic blocks and one host-defined block. Agents reviewed and tested it; the code is the maintainer's |
@@ -35,7 +35,7 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 
 **MVP = M0 to M3, without AI. Robust version = M0 to M4.** The AI milestone (M5) comes afterwards and is optional: the editor is complete without it. Publication in `0.x` happens only once stable, and only with the maintainer's approval.
 
-## M0 — spike (one week, proposed)
+## M0 — spike (one week)
 
 **Question.** Should `core` build on ProseMirror directly, or on the MIT core of Tiptap (`@tiptap/core` and `@tiptap/pm` only)?
 
@@ -74,13 +74,13 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 - both installed trees pass the whole-tree licence check with no exception other than the named `argparse` exception, and contain no `@tiptap-pro/*`;
 - the measurements above are recorded, and ADR 0002 is written and submitted to the maintainer.
 
-**Decision rule (proposal).** Prefer ProseMirror directly unless the Tiptap variant needs at least 30 % less code for the same feature set **and** passes the same IME, mobile and accessibility checks **and** brings no dependency outside the allow-list (the named `argparse` exception aside). The decision is written as ADR 0002 and needs the maintainer's acceptance.
+**Decision rule** (accepted with ADR 0001 on 2026-11-29 at 22:37). Prefer ProseMirror directly unless the Tiptap variant needs at least 30 % less code for the same feature set **and** passes the same IME, mobile and accessibility checks **and** brings no dependency outside the allow-list (the named `argparse` exception aside). The decision is written as ADR 0002 and needs the maintainer's acceptance.
 
-## M0 — foundations (after ADR 0001 is accepted)
+## M0 — foundations
 
 | # | Deliverable | Blocked by |
 |---|---|---|
-| T1 | ADR 0001 accepted (or amended) | Maintainer |
+| T1 | ADR 0001 accepted (or amended) — **done**: accepted on 2026-11-29 at 22:37 | Maintainer |
 | T2 | Bun workspace, split tsconfigs (core and blocks with `lib` DOM and `types: []`), Biome (no `node:*`, no framework import in core and blocks), Vitest, `scripts/ci-local.sh` with stages, telemetry off | T1 |
 | T3 | Licence scan (whole tree, `OR`/`AND` expressions, `@tiptap-pro/*` and Tiptap registry deny-list, `.npmrc` check, the named `argparse` `PSF-2.0` exception with tests showing that another `PSF-2.0` package and `argparse` under another licence fail) and SPDX check, with tests | T2 |
 | T4 | `dependency-graph.json` and its check (no `@lugos/*` and no AI SDK in `core`, `blocks` or `vue`, no edge outside the graph), with tests | T3 |
@@ -92,7 +92,9 @@ The scripts may be adapted from lugos's (same author, same licence) by copying t
 
 Rules: one `git commit -s` per task, directly on `main`; planted-violation fixtures are generated in a temporary directory at test time; the remote is created only with approval.
 
-## Abandonment and change criteria (proposal)
+## Abandonment and change criteria
+
+Accepted with ADR 0001 on 2026-11-29 at 22:37; the 13.5-week bound of criterion 2 is revised at the M0 exit.
 
 Report to the maintainer and reconsider the approach if any of these holds:
 
