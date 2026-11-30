@@ -63,10 +63,14 @@ const LINK: MarkWriter = {
   ...DEFAULT_LINK,
   close(state, mark, parent, index) {
     const written = DEFAULT_LINK.close(state, mark, parent, index)
+    if (!written.startsWith('](')) return written // an autolink
+    // An address with white space goes between `<` and `>`; backslashes and quotes are escaped.
     const href = String(mark.attrs.href)
-    if (!/\s/.test(href) || !written.startsWith('](')) return written
-    const title = mark.attrs.title ? ` "${String(mark.attrs.title).replace(/"/g, '\\"')}"` : ''
-    return `](<${href.replace(/[<>]/g, (c) => encodeURIComponent(c))}>${title})`
+    const destination = /\s/.test(href)
+      ? `<${href.replace(/[<>]/g, (c) => encodeURIComponent(c)).replace(/\\/g, '\\\\')}>`
+      : href.replace(/[()"\\]/g, '\\$&')
+    const title = mark.attrs.title ? ` "${String(mark.attrs.title).replace(/[\\"]/g, '\\$&')}"` : ''
+    return `](${destination}${title})`
   },
 }
 
@@ -223,8 +227,9 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
   }
   const parser = new MarkdownParser(schema, wrapped as unknown as typeof tokenizer, tokens)
   const serializer = new MarkdownSerializer(nodes, marks, {
-    // `<` and `&` would start raw HTML or an entity; `1)` at the start of a text would start a list.
-    escapeExtraCharacters: /[<>&]|(?<=^\s*\d{1,9})\)/g,
+    // `<` and `&` would start raw HTML or an entity. At the start of a text, which may follow a
+    // hard break and so start a line, a list, heading, quote or setext marker would start a block.
+    escapeExtraCharacters: /[<>&]|(?<=^\s*)[-+*#>=]|(?<=^\s*\d{1,9})[.)]/g,
   })
 
   /** One parse; `null` when a fenced block did not land where its node may go. */

@@ -57,10 +57,17 @@ export function linkCheck(extra: readonly string[] = []): LinkCheck {
     )
 }
 
-function decoded(url: string): string {
-  try {
-    return decodeURIComponent(url)
-  } catch {
-    return url // a malformed escape is left as it is, and checked as it is
-  }
-}
+/**
+ * Each run of escapes decoded as UTF-8 on its own, byte by byte when malformed, so that one
+ * malformed escape cannot hide the others.
+ */
+const decoded = (url: string): string =>
+  url.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+    try {
+      return decodeURIComponent(run)
+    } catch {
+      return run.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+        String.fromCharCode(Number.parseInt(hex, 16)),
+      )
+    }
+  })

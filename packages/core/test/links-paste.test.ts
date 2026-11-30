@@ -263,6 +263,9 @@ describe('links', () => {
       '%20javascript:x',
       '%EF%BF%BDjavascript:x',
       '\uFFFDjavascript:x',
+      '%6Aavascript:alert(1)%',
+      '%6Aavascript:alert(1)%E0',
+      'java%09script:x%',
     ]) {
       expect(editor.run('setLink', href), href).toBe('refused')
       expect(() => editor.setJSON(doc(p(text('x', link(href))))), href).toThrow(DocumentError)

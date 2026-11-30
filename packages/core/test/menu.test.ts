@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   ConfigurationError,
   defaultStrings,
+  defineMark,
   defineNode,
   type Editor,
   type EditorOptions,
@@ -352,6 +353,28 @@ describe('slash menu', () => {
     expect(editor.getJSON()).toEqual(doc(p('/')))
   })
 
+  it('FR-L5: setJSON (and so setMarkdown) closes an open menu, tells the renderer and announces it', () => {
+    const { editor, renderer, announced } = menuEditor()
+    type(editor, '/he')
+    editor.setJSON(doc(p('x')))
+    expect(editor.menu.state().open).toBe(false)
+    expect(renderer.states.at(-1)?.open).toBe(false)
+    expect(renderer.host.children).toHaveLength(0)
+    expect(announced.at(-1)).toBe('Menu closed')
+    expect(editor.view.dom.hasAttribute('aria-controls')).toBe(false)
+  })
+
+  it('FR-L4: typing after a selection is a new undo step', () => {
+    const { editor } = menuEditor()
+    type(editor, '/head')
+    press(editor, { key: 'Enter' })
+    type(editor, 'Title')
+    undo(editor.view.state, editor.view.dispatch)
+    expect(editor.getJSON()).toEqual(doc(h(1)))
+    undo(editor.view.state, editor.view.dispatch)
+    expect(editor.getJSON()).toEqual(doc(p('/head')))
+  })
+
   it('close() closes the menu and leaves the text', () => {
     const { editor, renderer } = menuEditor()
     type(editor, '/he')
@@ -474,6 +497,30 @@ describe('slash entries at registration', () => {
     expect(() =>
       open(doc(empty), { extensions: [block('x_block', [{ ...entry, id: 'paragraph' }])] }),
     ).toThrow(ConfigurationError)
+  })
+
+  it('FR-X2: refuses a label that fails or gives no text, and slash entries on a mark', () => {
+    const failing = () => {
+      throw new Error('boom')
+    }
+    for (const label of [failing, () => 42]) {
+      expect(() =>
+        open(doc(empty), { extensions: [block('x_block', [{ ...entry, label }])] }),
+      ).toThrow(ConfigurationError)
+    }
+    const mark = { ...defineMark({ name: 'x_mark', spec: {}, markdown: { loss: 'text' } }) }
+    expect(() => open(doc(empty), { extensions: [{ ...mark, slash: [entry] } as never] })).toThrow(
+      new ConfigurationError('x_mark: a mark has no slash entries'),
+    )
+  })
+
+  it('refuses strings of the wrong kind', () => {
+    for (const strings of [{ menuOpened: 'Opened' }, { menuLabel: () => 'Menu' }]) {
+      expect(
+        () => open(doc(empty), { strings: strings as never }),
+        JSON.stringify(strings),
+      ).toThrow(ConfigurationError)
+    }
   })
 
   it('FR-X2: refuses a malformed slash entry', () => {

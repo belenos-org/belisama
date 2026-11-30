@@ -82,9 +82,10 @@ const refuse = (name: string, reason: string) => new ConfigurationError(`${name}
 const SLASH_ID = /^[A-Za-z][A-Za-z0-9_-]*$/
 
 function checkSlash(definition: Definition, ids: Set<string>): void {
-  const slash: unknown = definition.kind === 'node' ? definition.slash : undefined
-  if (slash === undefined) return
   const { name } = definition
+  const slash: unknown = (definition as { slash?: unknown }).slash
+  if (slash === undefined) return
+  if (definition.kind === 'mark') throw refuse(name, 'a mark has no slash entries')
   if (!Array.isArray(slash)) throw refuse(name, 'slash must be a list of entries')
   for (const entry of slash as Record<string, unknown>[]) {
     const id = entry?.id
@@ -305,7 +306,10 @@ function checkOutput(name: string, output: unknown) {
     throw refuse(name, `toDOM gives the tag ${JSON.stringify(tag)}; use a plain element name`)
   }
   if (DENIED_TAGS.has(tag.toLowerCase())) {
-    throw refuse(name, `toDOM gives the tag "${tag}", which runs code, styles or loads resources`)
+    throw refuse(
+      name,
+      `toDOM gives the tag "${tag}", which is refused: it runs code, styles, loads resources, holds raw text or foreign content`,
+    )
   }
   const [first] = rest
   const attributes = isAttributes(first) ? first : undefined

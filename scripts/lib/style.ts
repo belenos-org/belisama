@@ -49,22 +49,42 @@ function parse(css: string, context = ''): Rule[] {
   return rules
 }
 
-/** A length in CSS pixels, or `null` for what is not an absolute length. */
-function pixels(value: string): number | null {
-  if (value === `var(${TARGET})`) return 44
-  const match = /^(-?\d*\.?\d+)(px|rem|em)$/.exec(value)
-  if (!match) return null
-  return Number(match[1]) * (match[2] === 'px' ? 1 : 16)
+/** Width values that never exceed the container or 320 CSS pixels whatever the page. */
+const SAFE_WIDTH =
+  /^(auto|0|\d*\.?\d+%|fit-content|min-content|max-content|var\(--belisama-[a-z-]+\))$/
+
+/** Whether a width value is safe: a known safe form, or at most 320 CSS pixels in px, rem or em. */
+function safeWidth(raw: string): boolean {
+  const value = raw.replace(/\s*!important$/i, '').toLowerCase()
+  if (SAFE_WIDTH.test(value)) return true
+  const match = /^(\d*\.?\d+)(px|rem|em)$/.exec(value)
+  return match !== null && Number(match[1]) * (match[2] === 'px' ? 1 : 16) <= LIMIT
+}
+
+/** Whether the source is one `@layer belisama { … }` block and nothing else. */
+function oneLayer(source: string): boolean {
+  if (!/^@layer belisama\s*\{/.test(source)) return false
+  let depth = 0
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '{') depth++
+    else if (source[i] === '}' && --depth === 0) return i === source.length - 1
+  }
+  return false
 }
 
 /** Every rule of FR-Y1 that `css` breaks; `required` are ProseMirror's stylesheets. */
 export function checkStylesheet(css: string, required: readonly string[]): string[] {
   const violations: string[] = []
   const source = stripComments(css).trim()
-  const layer = /^@layer belisama\s*\{/.exec(source)
   const ours = parse(source)
-  if (!layer || ours.some((rule) => !rule.context.startsWith('@layer belisama'))) {
-    violations.push('every rule must be inside one @layer belisama block')
+  if (!oneLayer(source) || ours.some((rule) => !rule.context.startsWith('@layer belisama'))) {
+    violations.push('every rule must be inside one @layer belisama block, with nothing outside')
+  }
+  if (/@import\b/i.test(source)) violations.push('no @import: it hides rules and loads files')
+  // Every media or container query, nested or not, with or without a selector inside.
+  for (const query of source.match(/@(media|container)\b[^{]*/gi) ?? []) {
+    if (/width|inline-size/i.test(query))
+      violations.push(`no width breakpoint: ${normalise(query)}`)
   }
   const inLayer = (rule: Rule) => rule.context.replace(/^@layer belisama ?/, '')
 
@@ -88,14 +108,10 @@ export function checkStylesheet(css: string, required: readonly string[]): strin
     violations.push('long words must wrap: overflow-wrap: anywhere')
   }
   for (const rule of ours) {
-    if (/@(media|container)\b[^@]*(width|inline-size)/.test(rule.context)) {
-      violations.push(`no width breakpoint: ${rule.context}`)
-    }
     for (const declaration of rule.declarations) {
       const [property = '', value = ''] = declaration.split(': ')
-      const size = pixels(value)
-      if (WIDTHS.has(property) && size !== null && size > LIMIT) {
-        violations.push(`${rule.selector}: ${property} above ${LIMIT}px (${value})`)
+      if (WIDTHS.has(property.toLowerCase()) && !safeWidth(value)) {
+        violations.push(`${rule.selector}: ${property} may exceed ${LIMIT}px (${value})`)
       }
       if (property === 'min-height' && value !== `var(${TARGET})`) {
         violations.push(`${rule.selector}: min-height must be var(${TARGET}), not ${value}`)

@@ -70,6 +70,12 @@ export function createEditor(options: EditorOptions): Editor {
     throw new ConfigurationError('give the mount element an id, or pass the idPrefix option')
   }
   const strings: Readonly<Strings> = Object.freeze({ ...defaultStrings, ...options.strings })
+  for (const [key, value] of Object.entries(defaultStrings)) {
+    const given: unknown = strings[key as keyof Strings]
+    if (typeof given !== typeof value) {
+      throw new ConfigurationError(`strings.${key}: give a ${typeof value}, not ${typeof given}`)
+    }
+  }
   const { schema, commands, nodeViews, definitions } = register(
     options.extensions ?? [],
     options.nodeViews,
@@ -136,6 +142,7 @@ export function createEditor(options: EditorOptions): Editor {
     setJSON(json) {
       const doc = documentFromJSON(schema, json) // invalid input is refused at once
       return guard.run('setJSON', () => {
+        menu.close(view) // the new state's plugin views never see the old one: close it first
         view.updateState(stateFor(doc))
         return true
       })

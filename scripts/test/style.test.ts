@@ -69,6 +69,21 @@ describe('FR-Y1: the stylesheet', () => {
     ['another target size', VALID.replace('44px', '32px'), 'target-size'],
     ['no target size', VALID.replace(':root { --belisama-target-size: 44px; }', ''), 'target-size'],
     ['a fixed minimum height', VALID.replace('var(--belisama-target-size)', '30px'), 'min-height'],
+    ...['400px !important', '400PX', '300pt', '30cm', '50ch', 'calc(400px)', 'max(400px, 1px)'].map(
+      (value): [string, string, string] => [
+        `a width of ${value}`,
+        VALID.replace('position: relative;', `position: relative; min-width: ${value};`),
+        'width',
+      ],
+    ),
+    [
+      'a breakpoint nested in a rule',
+      VALID.replace(':root', '.x { @media (min-width: 40rem) { color: red } } :root'),
+      'breakpoint',
+    ],
+    ['an @import after the layer', `${VALID}@import url(x.css);`, '@layer belisama'],
+    ['a layer statement after the layer', `${VALID}@layer other;`, '@layer belisama'],
+    ['an @import inside the layer', VALID.replace(':root', '@import url(x.css); :root'), '@import'],
   ]
   for (const [name, css, expected] of planted) {
     it(`reports ${name}`, () => {

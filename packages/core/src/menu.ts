@@ -12,6 +12,7 @@ import {
 import { StepMap } from 'prosemirror-transform'
 import type { EditorView } from 'prosemirror-view'
 import type { Definition } from './definitions.ts'
+import { ConfigurationError } from './errors.ts'
 import type { Strings } from './strings.ts'
 
 export type MenuItem = {
@@ -51,7 +52,7 @@ type Internal = {
   readonly active: number
 }
 
-type Meta = { open: number } | { close: true } | { active: number }
+type Meta = { open: number } | { close: true; selected?: true } | { active: number }
 
 const CLOSED: Internal = Object.freeze({ from: null, query: '', matches: [], active: -1 })
 const key = new PluginKey<Internal>('belisama-menu')
@@ -71,6 +72,28 @@ function opensAt(state: EditorState, pos: number): boolean {
   if (!$pos.parent.isTextblock || isCode(state, pos)) return false
   const before = $pos.parent.textBetween(0, $pos.parentOffset, undefined, '\n')
   return before === '' || /\s$/.test(before)
+}
+
+/** The entry's label for these strings; a configuration error when it fails or gives no text. */
+function labelOf(
+  name: string,
+  id: string,
+  label: string | ((strings: Readonly<Strings>) => string),
+  strings: Readonly<Strings>,
+): string {
+  let text: unknown
+  try {
+    text = typeof label === 'function' ? label(strings) : label
+  } catch (error) {
+    throw new ConfigurationError(
+      `${name}: the label of the slash entry "${id}" failed: ${(error as Error).message}`,
+      { cause: error },
+    )
+  }
+  if (typeof text !== 'string' || text === '') {
+    throw new ConfigurationError(`${name}: the label of the slash entry "${id}" must give a text`)
+  }
+  return text
 }
 
 export type MenuOptions = {
@@ -94,7 +117,7 @@ export function slashMenu(options: MenuOptions): Menu {
   const entries: Entry[] = options.definitions.flatMap((definition) =>
     definition.kind === 'node'
       ? (definition.slash ?? []).map((entry) => {
-          const label = typeof entry.label === 'function' ? entry.label(strings) : entry.label
+          const label = labelOf(definition.name, entry.id, entry.label, strings)
           return {
             id: entry.id,
             label,
@@ -146,7 +169,7 @@ export function slashMenu(options: MenuOptions): Menu {
     for (const step of inner.steps) tr.step(step)
     if (inner.selectionSet) tr.setSelection(inner.selection.map(tr.doc, StepMap.empty))
     if (inner.storedMarksSet) tr.setStoredMarks(inner.storedMarks)
-    view.dispatch(closeHistory(tr).setMeta(key, { close: true }).scrollIntoView())
+    view.dispatch(closeHistory(tr).setMeta(key, { close: true, selected: true }).scrollIntoView())
     return true
   }
 
@@ -189,6 +212,13 @@ export function slashMenu(options: MenuOptions): Menu {
           : next
       },
     },
+    // What is typed after a selection starts a new undo step too (FR-L4).
+    appendTransaction: (transactions, _before, state) =>
+      transactions.some(
+        (tr) => (tr.getMeta(key) as Meta | undefined) && 'selected' in tr.getMeta(key),
+      )
+        ? closeHistory(state.tr)
+        : null,
     props: {
       handleTextInput(view, from, _to, text, insert) {
         if (text !== '/' || view.composing || !opensAt(view.state, from)) return false

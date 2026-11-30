@@ -247,6 +247,42 @@ describe('Markdown', () => {
     setMarkdown(other, markdown)
     expect(other.getJSON().content?.[0]).toEqual(p('<img src=x onerror=alert(1)> &amp; a < b'))
     expect(other.view.dom.querySelector('a')?.textContent).toBe('spaced')
+    // Documented loss: markdown-it percent-encodes what it normalises in an address.
+    expect(other.getJSON().content?.[1]).toEqual(p(text('spaced', link('/a%20b'))))
+  })
+
+  it('FR-M1: text after a hard break never reads as a block marker', () => {
+    for (const marker of [
+      '- x',
+      '+ x',
+      '* x',
+      '1. x',
+      '2) x',
+      '# x',
+      '> x',
+      '---',
+      '===',
+      '   - x',
+    ]) {
+      const tricky = doc(p(text('a'), br, text(marker)))
+      const other = open()
+      setMarkdown(other, getMarkdown(open(tricky)))
+      const back =
+        marker.trimStart() === marker ? tricky : doc(p(text('a'), br, text(marker.trim())))
+      expect(other.getJSON(), marker).toEqual(back)
+    }
+  })
+
+  it('FR-M1: keeps link titles with quotes and backslashes, and addresses with backslashes', () => {
+    for (const title of ['end\\', 'say "hi" (it\'s)', '\\"']) {
+      const tricky = doc(p(text('x', link('https://example.org/', title))))
+      const other = open()
+      setMarkdown(other, getMarkdown(open(tricky)))
+      expect(other.getJSON(), title).toEqual(tricky)
+    }
+    const other = open()
+    setMarkdown(other, getMarkdown(open(doc(p(text('x', link('/a)b'))), p('y')))))
+    expect(other.view.dom.querySelector('a')?.getAttribute('href')).toBe('/a)b')
   })
 
   it('FR-M1: keeps an ordered list that starts at 0 and text that looks like a list marker', () => {

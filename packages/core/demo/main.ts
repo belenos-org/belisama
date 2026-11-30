@@ -70,24 +70,30 @@ app.append(toolbar, mount, layer, outputs)
 
 let editor: Editor | undefined
 
-/** The slash-menu renderer: the listbox under the `/`, kept inside the viewport. */
+/** The slash-menu renderer: the listbox under the `/`, or above it, inside the viewport. */
 function renderMenu(state: MenuState): void {
   layer.replaceChildren()
   if (!state.open || !editor || state.from === null) return
-  const listbox = element('ul', state.attributes)
-  for (const item of state.items) {
-    const option = element('li', item.attributes, item.label)
-    option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
-    option.addEventListener('click', () => editor?.menu.select(item.id))
-    listbox.append(option)
+  if (state.items.length === 0) {
+    // Not an option: the listbox holds options only. The live region announces it too.
+    layer.append(element('p', { class: 'demo-empty' }, 'No result'))
+  } else {
+    const listbox = element('ul', state.attributes)
+    for (const item of state.items) {
+      const option = element('li', item.attributes, item.label)
+      option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
+      option.addEventListener('click', () => editor?.menu.select(item.id))
+      listbox.append(option)
+    }
+    layer.append(listbox)
   }
-  if (state.items.length === 0) listbox.append(element('li', { class: 'demo-empty' }, 'No result'))
-  layer.append(listbox)
   const caret = editor.view.coordsAtPos(state.from)
-  const width = listbox.offsetWidth
-  layer.style.top = `${caret.bottom + window.scrollY + 4}px`
+  const { offsetWidth: width, offsetHeight: height } = layer
+  const below = caret.bottom + 4 + height <= window.innerHeight || caret.top - 4 - height < 0
+  const top = below ? caret.bottom + 4 : caret.top - 4 - height
+  layer.style.top = `${top + window.scrollY}px`
   layer.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - width - 8)) + window.scrollX}px`
-  listbox.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  layer.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
 }
 
 const panels = (['JSON', 'Markdown', 'HTML'] as const).map((name) => {
