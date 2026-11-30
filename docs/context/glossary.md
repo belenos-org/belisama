@@ -29,7 +29,9 @@ Each term has one meaning. Code, tests, events and documentation use these words
 | **Composition** | An input-method (IME) session, between `compositionstart` and `compositionend`, during which the browser owns the text being composed. Also used by mobile keyboards for autocorrect. | A composite block |
 | **Slash menu** | The menu opened by typing `/`, listing blocks and commands. Its state is headless; adapters render it. | A toolbar |
 | **Host application** | The application that embeds belisama and owns storage, uploads, AI, speech, policies and product blocks. | An adapter |
-| **Port** | An interface owned by the core and implemented by the host: image picker, embed policy, strings. | An adapter |
+| **Port** | An interface owned by the core (its type is exported by `core`) and implemented by the host: strings, image picker, embed picker, embed policy. | An adapter |
+| **Resource attribute** | A node attribute that holds the URL of a resource the node shows (an image's `src`), declared by its definition and checked by the image check on every path. | A link target (`href`, `cite`) |
+| **Embed policy** | A host function that, given a checked URL, returns an element the host created (for example a player) for the editor to show above the embed's link. Without it, an embed is a link. | An embed |
 | **Adapter** | A package that binds belisama to a UI framework (`@belisama/vue`). | A port |
 | **Serialiser** | Code that converts a document to or from JSON, Markdown or HTML. | — |
 | **Spike** | The time-boxed M0 experiment comparing two foundations on the non-AI rich-text editor. Its code is never published. | A prototype for users |

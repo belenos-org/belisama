@@ -254,22 +254,22 @@ M1 exits when every FR criterion has a green test under both runners, NFR-1 to N
 
 ## M2 — specification
 
-**Status: settled by the agent** on 2026-11-30 at 11:20 CET under the maintainer's rule of 10:36 (open to his veto), with [ADR 0004](../decisions/0004-blocks-design.md); the scope is the M2 row above, accepted with ADR 0001. Started before M1's exit because nothing in it depends on the maintainer's manual checks of M1 (M1-T13); a finding of those checks is fixed in `core` first.
+**Status: settled by the agent** on 2026-11-30 at 11:40 CET under the maintainer's rule of 10:36 (open to his veto), with [ADR 0004](../decisions/0004-blocks-design.md); proposed at 11:20 (`0f57325`) and revised after an independent review (11:25: reject as written; 2 blockers, 9 major and 10 minor findings, all answered). The scope is the M2 row above, accepted with ADR 0001. M2 starts before M1's exit: the maintainer asked at 11:10 why the agent stopped when nothing blocked, read as his go-ahead to work on M2 while he runs M1-T13; a finding of those checks is fixed in `core` first.
 
 ### Goal
 
-`@belisama/blocks` gives a host the **generic blocks of an article** — figure, gallery, quote with attribution, embed — on `core`'s public extension API, with no network, no private hook, and the ports (image picker, embed picker, embed policy) through which the host supplies images, links and players (E1, E2, E9 to E11).
+`@belisama/blocks` gives a host the **generic blocks of an article** — figure, gallery, quote with attribution, embed — on `core`'s public extension API, with no network, no private hook, and ports (image picker, embed picker, embed policy, host validation) through which the host supplies images, links, players and rules (E1, E2, E9 to E11).
 
 ### Scope
 
-1. **`core` additions** (ADR 0004, sections 2 to 4): resource attributes and the image check with `imageProtocols`; `runCommand`; the Markdown `rewrite` of a custom mapping.
-2. **Package** `@belisama/blocks`: factories `figure`, `gallery`, `quote`, `embed`, `blocks`; `BlockStrings`; the three ports; `style.css`; README; build, API snapshot, size, coverage and checks.
-3. **The four blocks** of ADR 0004, sections 5 to 8, each with schema, parse and render rules, Markdown mapping, validation, commands, slash entry and keyboard use; the figure's node view.
-4. **Demo**: the demo page gains the blocks, a fake image picker that returns local `data:` images, an embed picker and an embed policy that builds a placeholder element (no network).
+1. **`core` additions** (ADR 0004, sections 1 to 5): resource attributes, the image check and `imageProtocols`; `runCommand` and `NodeViewContext.run`; `nodeRefusal`; the Markdown `rewrite`; the port types; isolating textblocks under core's keys.
+2. **Package** `@belisama/blocks`: factories `figure`, `gallery`, `quote`, `embed`, `blocks`; `BlockStrings`; host `validate`; `style.css`; README; build, API snapshot, size, coverage and checks.
+3. **The four blocks** of ADR 0004, sections 6 to 9: schema, parse and render rules, Markdown mapping, validation, commands, slash entries, keys; the figure's and the embed's node views.
+4. **Demo**: the blocks, a fake image picker returning local `data:` images, an embed picker, and an embed policy that builds a placeholder element (no network).
 
 ### Non-goals
 
-Upload, storage, resizing, image dimensions read from files, responsive sources (`srcset`), decorative images, players inside belisama, Vue node views (M3), product blocks (artwork, event, venue, review: the host's).
+Upload, storage, resizing, dimensions read from files, responsive sources (`srcset`), decorative images, players inside belisama, Vue node views (M3), product blocks (artwork, event, venue, review: the host's).
 
 ### Criteria
 
@@ -277,49 +277,53 @@ Automated, on happy-dom under Bun and Node, offline; each has a test whose name 
 
 | ID | Given | When | Then |
 |---|---|---|---|
-| FR-R1 | A definition declaring `resources: { src: 'image' }`, and one that does not | Each sets `src` on an `img` in `toDOM`, or on another tag | Only the first, on `img`, is accepted; the others fail with the configuration error; `srcset` and the other resource attributes stay refused |
-| FR-R2 | The allowed image forms (http, https, relative, raster `data:` images) and hostile ones (`javascript:` in any form, `data:image/svg+xml`, `data:text/html`, `file:`, `vbscript:`, controls, U+FFFD, a refused decoded scheme, empty) | They reach JSON load, a command, paste, Markdown import and the HTML renderer | Allowed forms pass; hostile ones fail with the typed error (JSON), `refused` (command), or are dropped with their text kept (paste, Markdown); the renderer never writes them |
-| FR-R3 | `imageProtocols: ['blob']`, then `['javascript']` | An editor and a renderer are created | `blob:` sources pass; `javascript` is refused with the configuration error |
-| FR-A1 | A command run with `runCommand` | It applies, does not apply, runs during a composition, or targets a destroyed or foreign view | `done` (one undo step), `refused`, `queued` then `onSettled` with its name, `refused` |
-| FR-A2 | A picker that resolves after a composition started, after the selection moved, or after the editor was destroyed | It resolves | The insertion is queued until `compositionend`, lands at the selection of that moment, or is refused; nothing throws |
-| FR-K1 | A custom mapping with `rewrite` | Markdown is imported | The rewrite runs before `core`'s, and its tokens become its nodes; without it, FR-M2 holds |
+| FR-R1 | A definition declaring `resources: { src: 'image' }`, and one that does not | Each writes `src` on `img`, on another tag, or `srcset` | Only the first, on exactly `img`, is accepted; the others fail with the configuration error (at registration, or at the first render for a node with required attributes) |
+| FR-R2 | Allowed image sources (http, https, relative, `data:image/png`, `jpeg`, `gif`, `webp` with or without parameters and in any case) and hostile ones (`javascript:` in any form, `data:image/svg+xml`, `data:image/avif`, `data:text/html`, a `data:` seen only decoded, `file:`, `vbscript:`, controls, U+FFFD, empty) | They reach JSON load, a command, paste, Markdown import and the HTML renderer | Allowed ones pass; hostile ones fail with the typed error (JSON), `refused` (command), are dropped with their text kept (paste, Markdown); the renderer never writes them, even from a `toDOM` that computes `src` |
+| FR-R3 | `imageProtocols: ['blob']`, then `['javascript']` | An editor, a renderer and the Markdown entry are used | `blob:` sources pass everywhere; `javascript` is refused with the configuration error |
+| FR-A1 | A command run with `runCommand` or `context.run` | It applies, does not apply, runs during a composition, or targets a destroyed or foreign view | `done` as its own undo step, `refused`, `queued` then `onSettled` with its name, `refused`; nothing throws |
+| FR-A2 | An asynchronous slash entry whose picker resolves after a composition started, after the selection moved into a caption, after a cancel, or after the editor was destroyed | It resolves | `/query` is removed at once as one undo step; the insertion is queued until `compositionend`, lands at the selection of that moment and never inside a caption, does nothing on cancel, or is refused; focus returns to the editor |
+| FR-K1 | A custom mapping with `rewrite`, and two of them | Markdown is imported | Rewrites run in registration order before `core`'s and receive the schema; their tokens become their nodes; without them FR-M2 holds |
+| FR-V1 | `nodeRefusal` on valid and invalid nodes (schema, resource, validator, a descendant) | It is called | `null` for the valid ones, the named reason otherwise, as `setJSON` would refuse |
+| FR-C5 | An isolating textblock inside a list item (flat and nested) and inside a blockquote, caret at its start, end and empty | Enter, Backspace and Delete are pressed | `core`'s list and quote keys decline; the block's own keys run; no node is deleted or merged by them |
 | FR-F1 | A figure with source, alternative text, a caption with marks, a credit and dimensions | It is saved, loaded, rendered to HTML and pasted back | JSON and HTML round trips are exact; the HTML is `figure > img + figcaption` with the credit |
-| FR-F2 | A figure without alternative text, with blank text, without a source, or with a hostile source | It is loaded, inserted or pasted | JSON load throws the typed error; `insertFigure` returns `refused`; paste drops the image and keeps the text around it |
-| FR-F3 | The figure's node view | The alternative-text field is changed, emptied, then the credit is changed | The attribute changes in one undo step each; the empty value is refused (`aria-invalid="true"`, the last valid value kept); the fields have labels from `BlockStrings`, `aria-required` on the first |
-| FR-F4 | The caret in a figure's caption, inside and outside a gallery | Enter is pressed | A new paragraph follows the figure (or the gallery) with the caret in it |
-| FR-F5 | Markdown `![alt](src "caption")` alone in a paragraph, then inside text | It is imported, then exported | The first becomes a figure and comes back the same; the second keeps its description as text; the losses (caption marks, credit, dimensions) are those documented |
-| FR-F6 | A host image picker that returns one image, or cancels | "Image" is chosen in the slash menu | The figure is inserted in one undo step, or nothing changes; without `pickImages` the entry is absent |
-| FR-GL1 | A gallery of figures | It is saved, loaded, rendered, exported to Markdown and back, and pasted | Each round trip is exact; the HTML is `div.belisama-gallery` with `role="group"` and a name |
-| FR-GL2 | A picker returning several images, none, or one invalid image | "Gallery" is chosen | A gallery of the valid images is inserted in one undo step; with none, nothing changes |
-| FR-Q1 | A quote with paragraphs, an attribution with marks, and a `cite` | It is saved, loaded, rendered, exported to Markdown and back, and pasted | Round trips are exact; the HTML follows the WHATWG pattern (`figure > blockquote + figcaption`); a hostile `cite` is refused like a link |
-| FR-Q2 | The caret in a quote | "Quote with attribution" is chosen, text is typed, Enter in an empty attribution | The quote is inserted with the caret in its body; Enter leaves it; a plain `>` in Markdown stays a `blockquote` |
-| FR-E1 | An embed with a URL and a title | It is rendered by the HTML renderer and by the editor without a policy | Both show a link only; no `iframe`, `video`, `audio`, `img` or `src` is created by belisama |
-| FR-E2 | An embed policy returning an element, or `null` | The editor shows the embed | The host's element is shown above the link, or the link alone; the policy receives only checked URLs |
-| FR-E3 | Hostile URLs (FR-P2's list) | They reach `insertEmbed`, JSON load, paste and Markdown | Refused or dropped as for links |
-| FR-B1 | `blocks`' sources and package | The checks run | Only public entries of `core` are imported; ProseMirror edges at `core`'s exact versions; no network API, no `node:*` or framework import; SPDX headers; `sideEffects` and `exports` with the stylesheet |
-| FR-B2 | Every block | Its slash entries and node views run during a composition | No transaction is dispatched; changes are queued (FR-I1 for the blocks) |
+| FR-F2 | A figure without alternative text, with blank text, without a source, with a hostile source, or refused by the host's `validate` | It is loaded, inserted, pasted or imported | JSON load throws the typed error; `insertFigure` returns `refused`; paste and Markdown import drop the image and keep the text around it (documented loss) |
+| FR-F3 | The figure's node view | The fields are reached, changed, blanked, composed in, updated by undo while focused, and the view destroyed | Tab reaches them only when the figure is selected or the caret is in its caption; Escape returns to the caption; each commit is one undo step; blank is refused (`aria-invalid="true"`, last valid value restored); nothing commits during a composition; a focused field is not overwritten; labels come from `BlockStrings`; destroy removes the listeners; the `img` has `referrerpolicy="no-referrer"` and `loading="lazy"` |
+| FR-F4 | The caret in a figure's caption, at its start, middle and end, inside and outside a gallery and a list item | Enter, Shift-Enter, Backspace and Delete are pressed | Enter makes a paragraph after the figure (or the gallery) with the caret in it; Shift-Enter a hard break; Backspace and Delete never merge the caption or delete the image |
+| FR-F5 | Markdown `![alt](src "caption")` alone in a paragraph, with characters to escape, then inside text, then with a source refused by `imageProtocols` | It is imported, then exported | The first becomes a figure and comes back the same; the others keep their description as text; the documented losses (caption marks and breaks, credit, dimensions) and only those occur |
+| FR-F6 | A host image picker returning one image, or cancelling | "Image" is chosen in the slash menu | The figure is inserted in one undo step, or nothing but the `/query` removal happens; without `pickImages` the entry is absent |
+| FR-GL1 | A gallery of figures, and an empty gallery | They are saved, loaded, rendered, exported to Markdown and back, and pasted | Each round trip is exact; the HTML is `div.belisama-gallery` with `role="group"` and a name |
+| FR-GL2 | A picker returning several images, none, or some invalid | "Gallery" is chosen | A gallery of the valid ones is inserted in one undo step; with none valid, nothing is inserted |
+| FR-GL3 | A gallery | Text is typed at a gap cursor between figures, a figure is deleted, the last figure is deleted, HTML is pasted inside | No figure with default or missing attributes ever exists; deleting the last figure removes the gallery |
+| FR-Q1 | A quote with paragraphs, an attribution with marks and a `cite` | It is saved, loaded, rendered, exported to Markdown and back, and pasted; a foreign `<figure><table><figcaption>` is pasted | Round trips are exact; the HTML is `figure > blockquote[cite] + figcaption`; a hostile `cite` is refused like a link; the foreign figure is not read as a quote |
+| FR-Q2 | The caret in a quote | "Quote with attribution" is chosen, then Enter in the empty last body paragraph, then Enter in the attribution | The quote is inserted with the caret in its body; the caret moves to the attribution, then to a new paragraph after the quote; `>` in Markdown stays a `blockquote` |
+| FR-E1 | An embed with a URL and a title | It is rendered by the HTML renderer and by the editor without a policy | Both show a link only; belisama creates no `iframe`, `video`, `audio`, `img` or `src` |
+| FR-E2 | An embed policy returning `{ dom, destroy }`, or `null`; then the URL changes and the node is deleted | The editor shows the embed | The host's element is shown above the link, or the link alone; the policy receives checked URLs only; it runs again on change; `destroy` is called each time its element goes |
+| FR-E3 | Hostile URLs (FR-P2's list) | They reach `insertEmbed`, `setEmbed`, JSON load, paste and Markdown | Refused or dropped as for links |
+| FR-B1 | `blocks`' sources and package | The checks run | Only public entries of `core`; ProseMirror edges at `core`'s exact versions and listed in `dependency-graph.json`; no network API, no `node:*` or framework import; SPDX headers; `sideEffects` and `exports` with the stylesheet |
+| FR-B2 | Every block | Its commands, slash entries and node views run during a composition | No transaction is dispatched; changes are queued (FR-I1 for the blocks) |
 | FR-B3 | Strings supplied by the host for every text of `blocks` | The blocks are used | No default string of `blocks` appears in the DOM or the announcements |
-| FR-B4 | `blocks`' stylesheet | FR-Y1's checker reads it | It passes (one layer, no width above 320 pixels, targets from the token) |
+| FR-B4 | `blocks`' stylesheet | FR-Y1's checker reads it with its options | It passes (one layer, no width above 320 pixels, targets from `core`'s token) |
+| FR-B5 | A host `validate` on each factory | Nodes are loaded, inserted, pasted and imported | It runs after the block's own checks, on every path |
 
 - **NFR-B1. Coverage** of `blocks`: at least 90 % of lines and 85 % of branches.
 - **NFR-B2. Size** of `blocks`' own code: at most **15 KB** minified and gzip -9, `core` and ProseMirror excluded; `core` keeps NFR-2 and NFR-3.
 - **NFR-B3.** WCAG 2.2 AA for what `blocks` renders (fields, gallery group, embed link), checked by FR-F3, FR-GL1, FR-B4 and MC-3.
 
-**Manual criterion MC-3** (maintainer, on the demo, in Chrome DevTools device mode at 360 × 800 and 1280 × 800): insert an image and a gallery from the fake picker by keyboard and by tap; edit the alternative text and the credit; Enter out of a caption; a screen reader, if available, reads the image's alternative text, the field labels and the gallery's name.
+**Manual criterion MC-3** (maintainer, on the demo, in Chrome DevTools device mode at 360 × 800 and 1280 × 800): insert an image and a gallery from the fake picker by keyboard and by tap; reach, edit and leave the alternative-text and credit fields by keyboard; Enter out of a caption; a screen reader, if available, announces the inputs inside the editable area with their labels, the image's alternative text and the gallery's name.
 
 ### Tasks
 
 | Task | Content | Owner | Depends on |
 |---|---|---|---|
-| M2-T1 | This specification and [ADR 0004](../decisions/0004-blocks-design.md), independently reviewed, settled under the rule of 10:36 | Agent | — |
-| M2-T2 | `core`: resource attributes, the image check, `imageProtocols` (FR-R1 to FR-R3) | Agent | M2-T1 |
-| M2-T3 | `core`: `runCommand` and the Markdown `rewrite` (FR-A1, FR-K1) | Agent | M2-T1 |
-| M2-T4 | `packages/blocks` tooling: manifest, edges, build, API snapshot, size, coverage, stylesheet check, README skeleton (FR-B1, FR-B4) | Agent | M2-T1 |
-| M2-T5 | Figure (FR-F1 to FR-F6, FR-A2, FR-B2, FR-B3) | Agent | M2-T2 to M2-T4 |
-| M2-T6 | Gallery (FR-GL1, FR-GL2) | Agent | M2-T5 |
+| M2-T1 | This specification and [ADR 0004](../decisions/0004-blocks-design.md), independently reviewed, settled under the rule of 10:36 — **done** on 2026-11-30 at 11:40 | Agent | — |
+| M2-T2 | `core`: resource attributes, the image check, `imageProtocols`, `nodeRefusal`, isolating textblocks under core's keys (FR-R1 to FR-R3, FR-V1, FR-C5) | Agent | M2-T1 |
+| M2-T3 | `core`: `runCommand`, `NodeViewContext.run`, the Markdown `rewrite`, the port types (FR-A1, FR-K1) | Agent | M2-T2 |
+| M2-T4 | `packages/blocks` tooling: manifest, edges, build, API snapshot, size, coverage, FR-Y1 checker options, README skeleton (FR-B1, FR-B4) | Agent | M2-T1 |
+| M2-T5 | Figure (FR-F1 to FR-F6, FR-A2, FR-B2, FR-B3, FR-B5) | Agent | M2-T2 to M2-T4 |
+| M2-T6 | Gallery (FR-GL1 to FR-GL3) | Agent | M2-T5 |
 | M2-T7 | Quote with attribution (FR-Q1, FR-Q2) | Agent | M2-T4 |
 | M2-T8 | Embed (FR-E1 to FR-E3) | Agent | M2-T4 |
-| M2-T9 | Demo with the blocks; READMEs; gates; M2 report | Agent | M2-T5 to M2-T8 |
+| M2-T9 | Demo with the blocks; READMEs; gates; independent judge; M2 report | Agent | M2-T5 to M2-T8 |
 | M2-T10 | MC-3 | Maintainer | M2-T9 |
 
 M2 exits when every criterion above has a green test under both runners, NFR-B1 to NFR-B3 hold, MC-3 is recorded and the maintainer accepts the M2 report.
