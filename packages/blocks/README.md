@@ -1,6 +1,6 @@
 # @belisama/blocks
 
-> **Status: pre-alpha, not published.** Milestone M2 is in progress ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)). This README grows with each block; the figure (M2-T5), the gallery (M2-T6), the quote with attribution (M2-T7) and the embed (M2-T8) are done.
+> **Status: pre-alpha, not published.** Milestone M2: automated part done ([M2 report](../../docs/reports/m2-report.md)); its exit waits for the maintainer's manual check MC-3 and acceptance ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)).
 
 ## Purpose
 
