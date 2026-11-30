@@ -254,7 +254,7 @@ M1 exits when every FR criterion has a green test under both runners, NFR-1 to N
 
 ## M2 — specification
 
-**Status: settled by the agent** on 2026-11-30 at 11:40 CET under the maintainer's rule of 10:36 (open to his veto), with [ADR 0004](../decisions/0004-blocks-design.md); proposed at 11:20 (`0f57325`) and revised after an independent review (11:25: reject as written; 2 blockers, 9 major and 10 minor findings, all answered). The scope is the M2 row above, accepted with ADR 0001. M2 starts before M1's exit: the maintainer asked at 11:10 why the agent stopped when nothing blocked, read as his go-ahead to work on M2 while he runs M1-T13; a finding of those checks is fixed in `core` first.
+**Status: settled by the agent** on 2026-11-30 at 11:27 CET under the maintainer's rule of 10:36 (open to his veto), with [ADR 0004](../decisions/0004-blocks-design.md); proposed at 11:20 (`0f57325`) and revised after an independent review (11:25: reject as written; 2 blockers, 9 major and 10 minor findings, all answered). The scope is the M2 row above, accepted with ADR 0001. M2 starts before M1's exit: the maintainer asked at 11:10 why the agent stopped when nothing blocked, read as his go-ahead to work on M2 while he runs M1-T13; a finding of those checks is fixed in `core` first.
 
 ### Goal
 
@@ -315,7 +315,7 @@ Automated, on happy-dom under Bun and Node, offline; each has a test whose name 
 
 | Task | Content | Owner | Depends on |
 |---|---|---|---|
-| M2-T1 | This specification and [ADR 0004](../decisions/0004-blocks-design.md), independently reviewed, settled under the rule of 10:36 — **done** on 2026-11-30 at 11:40 | Agent | — |
+| M2-T1 | This specification and [ADR 0004](../decisions/0004-blocks-design.md), independently reviewed, settled under the rule of 10:36 — **done** on 2026-11-30 at 11:27 | Agent | — |
 | M2-T2 | `core`: resource attributes, the image check, `imageProtocols`, `nodeRefusal`, isolating textblocks under core's keys (FR-R1 to FR-R3, FR-V1, FR-C5) | Agent | M2-T1 |
 | M2-T3 | `core`: `runCommand`, `NodeViewContext.run`, the Markdown `rewrite`, the port types (FR-A1, FR-K1) | Agent | M2-T2 |
 | M2-T4 | `packages/blocks` tooling: manifest, edges, build, API snapshot, size, coverage, FR-Y1 checker options, README skeleton (FR-B1, FR-B4) | Agent | M2-T1 |

@@ -1,6 +1,6 @@
 # ADR 0004 — Design of the M2 blocks
 
-- **Status:** **Accepted** on 2026-11-30 at 11:40 CET by the agent under the maintainer's rule of 10:36, open to his veto. Proposed at 11:20 (commit `0f57325`, plan task M2-T1); revised after an independent review (delegated, read-only, 11:25: reject as written, 2 blockers, 9 major, 10 minor findings, all answered below).
+- **Status:** **Accepted** on 2026-11-30 at 11:27 CET by the agent under the maintainer's rule of 10:36, open to his veto. Proposed at 11:20 (commit `0f57325`, plan task M2-T1); revised after an independent review (delegated, read-only, 11:25: reject as written, 2 blockers, 9 major, 10 minor findings, all answered below).
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** `packages/blocks` from M2 onward, and the additions it needs in `packages/core`.
 - **Sources:** the [M2 specification](../context/plan.md#m2--specification); [requirements](../context/requirements.md) E1, E2, E9 to E11; [design](../context/design.md); [ADR 0001](0001-foundations.md) (packages, allowed edges); AGENTS.md principles 4, 6, 8, 10, 12 and 13; [ADR 0003](0003-core-design.md) (extension API, Markdown mappings, HTML renderer, styles); the M0 spike's figure (`git show 6fc5814:spikes/prosemirror-direct/src/figure.ts`, `…/markdown.ts`, `…/urls.ts`); the WHATWG HTML standard, section 4.4 ([facts §1i](../context/facts.md)); the installed sources of `prosemirror-model` 1.25.13, `prosemirror-schema-list` 1.6.1, `prosemirror-view` 1.44.0 and `markdown-it` 15.0.3, read by the reviewer and the agent on 2026-11-30.
