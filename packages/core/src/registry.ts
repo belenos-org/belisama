@@ -207,7 +207,13 @@ function checkMarkdown(definition: Definition) {
     return
   }
   if (typeof markdown === 'object' && markdown !== null) {
-    if ('parse' in markdown && 'serialize' in markdown) return
+    if ('parse' in markdown && 'serialize' in markdown) {
+      const { rewrite } = markdown as { rewrite?: unknown }
+      if (rewrite !== undefined && typeof rewrite !== 'function') {
+        throw refuse(name, 'the rewrite of a custom Markdown mapping must be a function')
+      }
+      return
+    }
     if ('commonmark' in markdown) {
       const mark = (COMMONMARK_MARKS as readonly string[]).includes(markdown.commonmark)
       if (

@@ -24,6 +24,14 @@ export { createEditor, type Editor, type EditorOptions } from './editor.ts'
 export { ConfigurationError, DocumentError } from './errors.ts'
 export type { NodeJSON } from './json.ts'
 export type { MenuItem, MenuState } from './menu.ts'
+export type {
+  EmbedChoice,
+  EmbedPicker,
+  EmbedPolicy,
+  ImageChoice,
+  ImagePicker,
+} from './ports.ts'
+export { runCommand } from './runner.ts'
 export { defaultStrings, type Strings } from './strings.ts'
 
 /** The npm name of this package. */

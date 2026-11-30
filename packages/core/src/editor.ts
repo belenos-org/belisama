@@ -10,6 +10,7 @@ import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
 import { pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
+import { type Runner, runAlone, runCommand, runnerPlugin } from './runner.ts'
 import { defaultStrings, type Strings } from './strings.ts'
 
 export type EditorOptions = {
@@ -94,7 +95,8 @@ export function createEditor(options: EditorOptions): Editor {
     else if (region) region.textContent = text
   }
   const menu = slashMenu({ definitions, strings, idPrefix, onMenu: options.onMenu, announce })
-  const plugins = pluginsOf(schema, definitions, [menu.plugin])
+  const runner: Runner = {}
+  const plugins = [...pluginsOf(schema, definitions, [menu.plugin]), runnerPlugin(runner)]
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })
   const initial = stateFor(
     options.content === undefined ? undefined : documentFromJSON(schema, options.content),
@@ -105,7 +107,15 @@ export function createEditor(options: EditorOptions): Editor {
     nodeViews: Object.fromEntries(
       Object.entries(nodeViews).map(([name, factory]): [string, NodeViewConstructor] => [
         name,
-        (node, view, getPos) => factory({ node, getPos: () => getPos(), view, strings, idPrefix }),
+        (node, view, getPos) =>
+          factory({
+            node,
+            getPos: () => getPos(),
+            view,
+            strings,
+            idPrefix,
+            run: (name, command) => runCommand(view, name, command),
+          }),
       ]),
     ),
     attributes: {
@@ -122,6 +132,10 @@ export function createEditor(options: EditorOptions): Editor {
 
   if (!options.onAnnounce) region = liveRegion(options.mount)
   const guard = guardComposition(view, options.onSettled)
+  runner.run = (name, command) => {
+    if (!command(view.state, undefined, view)) return 'refused' // checked again if it waits
+    return guard.run(name, () => runAlone(view, command))
+  }
 
   const editor: Editor = {
     view,
@@ -151,6 +165,7 @@ export function createEditor(options: EditorOptions): Editor {
       })
     },
     destroy() {
+      runner.run = undefined
       guard.destroy()
       view.destroy()
       region?.remove()

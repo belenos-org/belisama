@@ -2,9 +2,10 @@
 // The extension API (ADR 0003, section 3): node and mark definitions, the frozen values from which
 // every schema of core is built, built-ins included.
 import type { InputRule } from 'prosemirror-inputrules'
-import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType } from 'prosemirror-model'
+import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model'
 import { type Command, Selection } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
+import type { Outcome } from './composition.ts'
 import type { Strings } from './strings.ts'
 
 /** The attributes a validator receives: the node's or mark's, defaults included. */
@@ -22,6 +23,12 @@ export type Validator = (attrs: Attrs) => string | null
 export type CustomMarkdown = {
   readonly parse: Readonly<Record<string, unknown>>
   readonly serialize: unknown
+  /**
+   * Rewrites markdown-it's block tokens before they are parsed, for example to turn a paragraph
+   * holding one image into the tokens of a figure (ADR 0004, section 4). Rewrites run in
+   * registration order, before core's own; tokens may be plain objects.
+   */
+  readonly rewrite?: (tokens: unknown[], context: { readonly schema: Schema }) => unknown[]
 }
 
 /** The node and mark names of prosemirror-markdown's default CommonMark mapping. */
@@ -63,6 +70,8 @@ export type NodeViewContext = {
   readonly strings: Readonly<Strings>
   /** The editor's id prefix, for the ids the view creates. */
   readonly idPrefix: string
+  /** Runs a command through the composition guard, as `runCommand(view, name, command)`. */
+  readonly run: (name: string, command: Command) => Outcome
 }
 
 /** Creates the DOM of a node; a host or an adapter may replace it by node name. */

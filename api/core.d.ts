@@ -37,9 +37,10 @@ export type CompositionGuard = {
 export declare function guardComposition(view: EditorView, onSettled?: (settled: Settled) => void): CompositionGuard;
 // definitions.d.ts
 import type { InputRule } from 'prosemirror-inputrules';
-import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType } from 'prosemirror-model';
+import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model';
 import { type Command } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
+import type { Outcome } from './composition.ts';
 import type { Strings } from './strings.ts';
 /** The attributes a validator receives: the node's or mark's, defaults included. */
 export type Attrs = Readonly<Record<string, unknown>>;
@@ -54,6 +55,14 @@ export type Validator = (attrs: Attrs) => string | null;
 export type CustomMarkdown = {
     readonly parse: Readonly<Record<string, unknown>>;
     readonly serialize: unknown;
+    /**
+     * Rewrites markdown-it's block tokens before they are parsed, for example to turn a paragraph
+     * holding one image into the tokens of a figure (ADR 0004, section 4). Rewrites run in
+     * registration order, before core's own; tokens may be plain objects.
+     */
+    readonly rewrite?: (tokens: unknown[], context: {
+        readonly schema: Schema;
+    }) => unknown[];
 };
 /** The node and mark names of prosemirror-markdown's default CommonMark mapping. */
 export declare const COMMONMARK_NAMES: readonly ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'hard_break', 'em', 'strong', 'link', 'code'];
@@ -78,6 +87,8 @@ export type NodeViewContext = {
     readonly strings: Readonly<Strings>;
     /** The editor's id prefix, for the ids the view creates. */
     readonly idPrefix: string;
+    /** Runs a command through the composition guard, as `runCommand(view, name, command)`. */
+    readonly run: (name: string, command: Command) => Outcome;
 };
 /** Creates the DOM of a node; a host or an adapter may replace it by node name. */
 export type NodeViewFactory = (context: NodeViewContext) => NodeView;
@@ -254,6 +265,8 @@ export { createEditor, type Editor, type EditorOptions } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
+export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
+export { runCommand } from './runner.ts';
 export { defaultStrings, type Strings } from './strings.ts';
 /** The npm name of this package. */
 export declare const packageName = "@belisama/core";
@@ -354,6 +367,37 @@ import type { Definition } from './definitions.ts';
  * the frame's keys, the definitions' keys and ProseMirror's base keys.
  */
 export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[]): Plugin[];
+// ports.d.ts
+/** An image the host chose: an address that passes the image check, and its alternative text. */
+export type ImageChoice = {
+    readonly src: string;
+    readonly alt: string;
+    /** Plain text for the caption. */
+    readonly caption?: string;
+    readonly credit?: string;
+    /** Intrinsic size in pixels, to reserve the space before the image loads. */
+    readonly width?: number;
+    readonly height?: number;
+};
+/** Asks the host for one image, or several; an empty list when the user cancels. */
+export type ImagePicker = (request: {
+    readonly multiple: boolean;
+}) => Promise<readonly ImageChoice[]>;
+/** A page the host chose to embed: a link target and an optional title. */
+export type EmbedChoice = {
+    readonly url: string;
+    readonly title?: string;
+};
+/** Asks the host for a page to embed; `null` when the user cancels. */
+export type EmbedPicker = () => Promise<EmbedChoice | null>;
+/**
+ * Gives, for a checked address, an element the host created (a player, a card) for the editor to
+ * show above the embed's link, with what to call when it goes; `null` to show the link alone.
+ */
+export type EmbedPolicy = (url: string) => {
+    dom: HTMLElement;
+    destroy?(): void;
+} | null;
 // registry.d.ts
 import { Schema } from 'prosemirror-model';
 import { type SchemaOptions } from './builtins.ts';
@@ -367,6 +411,24 @@ export type Registry = {
 };
 /** Checks the definitions and builds what the editor needs; throws a `ConfigurationError`. */
 export declare function register(extensions: readonly Definition[], nodeViews?: Readonly<Record<string, NodeViewFactory>>, options?: SchemaOptions): Registry;
+// runner.d.ts
+import { type Command, Plugin } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import type { Outcome } from './composition.ts';
+/** What the editor puts in its runner plugin's state; `run` is gone once it is destroyed. */
+export type Runner = {
+    run?: ((name: string, command: Command) => Outcome) | undefined;
+};
+/** The plugin that carries `runner` through every state of the editor, replaced ones included. */
+export declare const runnerPlugin: (runner: Runner) => Plugin;
+/**
+ * Runs `command` through the composition guard of the editor that owns `view`: `done` as its own
+ * undo step, `queued` during a composition (then `onSettled` with `name`), `refused` when it does
+ * not apply, or when no belisama editor owns the view or it was destroyed.
+ */
+export declare function runCommand(view: EditorView, name: string, command: Command): Outcome;
+/** Runs `command` on the view as one undo step: the history group is closed before and after. */
+export declare function runAlone(view: EditorView, command: Command): boolean;
 // strings.d.ts
 export type Strings = {
     /** Accessible name of the editable area. */

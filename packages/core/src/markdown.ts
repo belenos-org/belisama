@@ -123,6 +123,7 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
   }
   const marks: Record<string, MarkWriter> = {}
   const fenced = new Set<string>()
+  const rewrites: Array<NonNullable<CustomMarkdown['rewrite']>> = []
   for (const type of [...Object.values(schema.nodes), ...Object.values(schema.marks)]) {
     const mapping = metaOf(type.spec)?.markdown
     if (mapping === undefined) continue // the frame: doc and text
@@ -152,6 +153,7 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
     } else {
       const custom = mapping as CustomMarkdown
       for (const [token, spec] of Object.entries(custom.parse)) tokens[token] ??= spec as ParseSpec
+      if (custom.rewrite) rewrites.push(custom.rewrite)
       if (isMark) marks[name] = custom.serialize as MarkWriter
       else nodes[name] = custom.serialize as NodeWriter
     }
@@ -223,7 +225,14 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
 
   const tokenizer = defaultMarkdownParser.tokenizer
   const wrapped = {
-    parse: (text: string, env: object) => rewrite(tokenizer.parse(text, env) as unknown as Token[]),
+    // The definitions' rewrites first, in registration order, then core's (ADR 0004, section 4).
+    parse: (text: string, env: object) =>
+      rewrite(
+        rewrites.reduce<unknown[]>(
+          (stream, own) => own(stream, { schema }),
+          tokenizer.parse(text, env),
+        ) as Token[],
+      ),
   }
   const parser = new MarkdownParser(schema, wrapped as unknown as typeof tokenizer, tokens)
   const serializer = new MarkdownSerializer(nodes, marks, {
