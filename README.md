@@ -4,7 +4,7 @@
 
 `belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Later, in an optional AI milestone, suggestions — whether they come from a person or from a model — will be shown as a readable diff and applied or ignored in one step.
 
-> **Status: pre-alpha (milestone M0, foundations).** This README describes the intended feature set and API shape. The editor itself is not written yet, no package is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
+> **Status: pre-alpha (milestone M1, the non-AI core, done; the maintainer's manual checks remain).** `@belisama/core` is written and tested: see [its README](packages/core/README.md) for the real API. `@belisama/blocks` (M2) and `@belisama/vue` (M3) are not written yet. This README describes the intended feature set; nothing is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
 
 ---
 
@@ -49,7 +49,7 @@ There are no other edges. In particular, `core`, `blocks` and `vue` depend on no
 
 ## Quick look
 
-> **Indicative only — not a stable API.** The names below show the intended shape. They will change while the design is validated by the M0 spike.
+> **Indicative only — not a stable API.** The `core` part follows its current API ([README](packages/core/README.md)); the blocks and the AI part show an intended shape that their milestones settle.
 
 ```ts
 import { createEditor } from '@belisama/core'
@@ -60,7 +60,7 @@ const editor = createEditor({
   mount: document.querySelector('#editor')!,
   content: savedDocument,               // canonical JSON, or undefined for an empty document
   extensions: [figure, quote, artwork], // node definitions (defineNode)
-  onChange: (doc) => saveDraft(doc.toJSON()),
+  onChange: (editor) => saveDraft(editor.getJSON()),
 })
 
 // Later, optional AI milestone (M5): shape indicative, settled by that milestone's ADR.
@@ -89,7 +89,7 @@ The editing engine, with no framework.
 
 - **Base schema.** Paragraphs, headings, ordered and bullet lists, links, emphasis, strong, inline code, hard breaks and horizontal rules. The schema is strict: content that does not fit it is normalised or dropped on parse, never kept as raw HTML.
 - **Commands and keyboard.** Formatting, lists, history (undo and redo), Markdown-style input rules (`# ` for a heading, `- ` for a list) and a documented keymap.
-- **Slash menu.** Typing `/` opens a filterable menu of the registered blocks and commands. Its state is headless (query, items, active item); rendering is left to an adapter or to the application. It follows the ARIA combobox and listbox pattern.
+- **Slash menu.** Typing `/` opens a filterable menu of the registered blocks and commands. Its state is headless (query, items, active item, ARIA attributes); rendering is left to an adapter or to the application. Focus stays in the text: the editable area keeps `role="textbox"` and points to the listbox and its active option (`aria-controls`, `aria-activedescendant`), and the opening, the number of results and the closing are announced politely.
 - **Serialisation.**
   - **JSON** is the canonical format. Loading JSON validates it against the schema.
   - **Markdown** import and export, with a documented mapping for every block, including custom ones.
@@ -97,6 +97,7 @@ The editing engine, with no framework.
 - **Paste.** Pasted HTML (from word processors or web pages) is parsed through the schema and cleaned. Unknown markup never survives.
 - **Extension API for custom blocks.** An application defines its own blocks (name, attributes, content, parse and render rules, Markdown mapping, optional node view, slash-menu entry) and registers them like built-in ones. The generic blocks of `@belisama/blocks` use only this public API.
 - **Localisable.** Every user-facing string (menu labels, announcements) can be replaced by the application.
+- **Themeable.** One stylesheet in a CSS cascade layer, so the application's rules always win, and a contract of CSS custom properties for several brands and for light and dark schemes.
 
 ### `@belisama/blocks`
 

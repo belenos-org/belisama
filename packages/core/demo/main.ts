@@ -8,6 +8,7 @@ import { renderHTML } from '../src/html.ts'
 import { createEditor, type Editor, type NodeJSON } from '../src/index.ts'
 import { getMarkdown } from '../src/markdown.ts'
 import { testBlock } from '../test/support/test-block.ts'
+import { button } from './atoms.ts'
 import { selectField } from './molecules.ts'
 import { editorToolbar, linkPanel, slashMenu } from './organisms.ts'
 
@@ -120,6 +121,26 @@ function showOutputs(current: Editor): void {
   }
 }
 
+// Manual check MC-1 (composition): a programmatic command that fires during a composition is
+// queued, and runs once the composition ends.
+const checks = document.createElement('section')
+checks.className = 'checks'
+checks.setAttribute('aria-label', 'Manual checks')
+const delayed = button({ label: 'Bold in 3 s', variant: 'plain' })
+delayed.classList.add('checks-button')
+const status = document.createElement('p')
+status.className = 'checks-status'
+status.setAttribute('role', 'status')
+checks.append(delayed, status)
+delayed.addEventListener('click', () => {
+  status.textContent = 'Bold in 3 s: start composing now.'
+  editor?.view.focus()
+  setTimeout(() => {
+    const outcome = editor?.run('toggleStrong')
+    status.textContent = `toggleStrong: ${outcome}`
+  }, 3000)
+})
+
 let toolbar: ReturnType<typeof editorToolbar> | undefined
 editor = createEditor({
   mount,
@@ -127,6 +148,9 @@ editor = createEditor({
   extensions: [testBlock],
   strings: { editorLabel: 'Article body' },
   onMenu: slashMenu(layer, () => editor),
+  onSettled: ({ name, outcome }) => {
+    status.textContent = `${name}: ${outcome} after the composition`
+  },
   onChange: (current) => {
     showOutputs(current)
     toolbar?.update()
@@ -136,7 +160,7 @@ toolbar = editorToolbar(editor, link)
 const bar = document.createElement('div')
 bar.className = 'bar'
 bar.append(toolbar.element, link.element)
-app.append(header, bar, mount, layer, outputs)
+app.append(header, bar, mount, layer, checks, outputs)
 showOutputs(editor)
 toolbar.update()
 // The toolbar follows the selection too, not only the document.

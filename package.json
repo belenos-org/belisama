@@ -4,13 +4,11 @@
   "type": "module",
   "license": "CECILL-C",
   "workspaces": [
-    "packages/*",
-    "spikes/prosemirror-direct",
-    "spikes/tiptap-core"
+    "packages/*"
   ],
   "scripts": {
     "check": "biome ci . && bun run build && bun run typecheck && bun run api && bun run size && bun run licences && bun run spdx && bun run deps && bun run network && bun run workflow",
-    "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/core/tsconfig.test.json && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json && tsc -p spikes/tsconfig.json",
+    "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/core/tsconfig.test.json && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "build": "bun scripts/build.ts",
     "api": "bun scripts/check-api.ts",
     "size": "bun scripts/check-size.ts",
@@ -21,8 +19,7 @@
     "spdx": "bun scripts/check-spdx.ts",
     "deps": "bun scripts/check-deps.ts",
     "network": "bun scripts/check-network.ts",
-    "workflow": "bun scripts/check-workflow.ts",
-    "spikes": "bun scripts/spike-metrics.ts"
+    "workflow": "bun scripts/check-workflow.ts"
   },
   "devDependencies": {
     "@belisama/core": "workspace:*",

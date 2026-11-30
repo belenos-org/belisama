@@ -1,10 +1,10 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API below changes with each M1 task.
+> **Status: pre-alpha, not published.** Milestone M1 is done ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md), [M1 report](../../docs/reports/m1-report.md)); the maintainer's manual checks remain. The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API may still change before a first release.
 
 ## Purpose
 
-`@belisama/core` will hold the base schema, commands, plugins (history, input rules, paste cleaning, headless slash menu), JSON and Markdown serialisation, HTML output and the extension API for custom blocks. It uses only the DOM, ProseMirror and its own code.
+`@belisama/core` holds the base schema, commands, plugins (history, input rules, paste cleaning, headless slash menu), JSON and Markdown serialisation, HTML output and the extension API for custom blocks. It uses only the DOM, ProseMirror and its own code.
 
 ## Install
 
@@ -279,6 +279,8 @@ The editable area has the class `belisama-editor`, `role="textbox"`, `aria-multi
 - No `node:*` imports and no runtime-specific globals (`process`, `Buffer`, `Bun`).
 - No network call, no telemetry, no AI client.
 - No business rules: belisama provides mechanisms, and applications decide policies.
+- No UI kit: the slash menu is headless and the stylesheet styles only what core renders. Toolbars, dialogs and the menu's look belong to the application, which can share core's theming tokens (decision of 2026-11-30, 10:17).
+- No upload, storage or media handling: images and galleries come with `@belisama/blocks` (M2), and the application supplies the files and their addresses.
 
 ## Licence
 

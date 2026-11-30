@@ -459,3 +459,20 @@ summary:focus-visible {
 .themes .field {
   flex: 1 1 9rem;
 }
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.checks-button {
+  border-color: var(--belisama-color-border);
+}
+
+.checks-status {
+  margin: 0;
+  color: var(--belisama-color-muted);
+}

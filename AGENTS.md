@@ -76,7 +76,6 @@ packages/
   blocks/   figure, gallery, quote, embed
   vue/      Vue 3 adapter (written by the maintainer)
   ai/       later, optional AI package (provisional name; only after its ADR, in M5)
-spikes/     M0 spike code, never published
 scripts/    repository tooling (licences, SPDX, dependency graph, DCO, ci-local.sh)
 docs/context/    session context
 docs/decisions/  ADRs (context, options, decision, consequences)

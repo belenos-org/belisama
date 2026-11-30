@@ -136,6 +136,8 @@ For one developer, on ProseMirror directly, after this spike: M1 `core` 2.5 to 3
 
 ## Manual checklist for the maintainer
 
+> **Moved on 2026-11-30 at 10:45 CET** (M1-T12). The spike code was removed (decision D-11; last commit with it: `6fc5814`), so the `scripts/ci-local.sh spikes` stage and its demo pages no longer exist. This checklist now runs on the M1 demo page, with the figure checks moved to M2: see the [M1 report, manual checks](../reports/m1-report.md#manual-checks-for-the-maintainer). The text below is kept as it was.
+
 > **Amended on 2026-11-30 at 00:03 CET** (maintainer's decision). "Mobile" now means a **mobile-first, responsive design**, checked from a workstation with the device mode of Chrome DevTools. The manual checks are reduced to the workstation checklist below. The maintainer runs it; it does **not** block the start of M1 but is **required before M1 exits** ([plan](../context/plan.md#m0--foundations)). The earlier checks on real iOS and Android devices are withdrawn.
 
 **Limit of the emulation.** Chrome DevTools device mode emulates the **screen size**, the **device pixel ratio**, **touch input** and the **user agent**. It still runs desktop Chrome (Blink), not iOS Safari (WebKit), and it does **not** reproduce real virtual keyboards, autocorrect, word prediction or the iOS selection handles. That behaviour is no longer a requirement nor an exit condition: it is an **accepted residual risk**, re-examined if the editor really writes on a phone (optional M4 item).

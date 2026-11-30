@@ -185,6 +185,8 @@ Reasons (sources read on 2026-11-30, [facts](../context/facts.md#1e-aria-mapping
 
 `spikes/` stays, with its shared suite green, until `core`'s own tests cover the shared suite's behaviours. M1-T12 then removes the spikes from the workspaces and the tree. Git history keeps them.
 
+*Note of 2026-11-30, 10:45* (M1-T12): done. Every behaviour of the shared suite is covered by `core`'s tests ([M1 report](../reports/m1-report.md#the-spikes-shared-suite)), except the `figure` ones, which belong to `@belisama/blocks` and become M2 requirements. The last commit with the spikes is `6fc5814` (`git show 6fc5814:spikes/shared/suite.ts`).
+
 ## Settled questions
 
 These four questions were first put to the maintainer at 00:56. Under his rule of 01:00 they were settled at 01:01 as proposed below, each by the reasoning of its field (API design and ProseMirror; accessibility and the APG; JavaScript bundling; technical design reviewed independently). The horizontal rule **is a block** (an atomic node inserted as a unit, with a slash entry); `createEditor` takes definitions as `extensions`.

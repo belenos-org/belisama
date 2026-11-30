@@ -7,11 +7,11 @@
 # run never sees a stale dist.
 # `dco` reads the history with the host's git (the slim images have no git).
 #
-# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|spikes|demo|all]   (default: all)
+# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|demo|all]   (default: all)
 # `lock` re-resolves bun.lock after a manifest change, in the same pinned image; it is not part
-# of `all`, which always installs from the committed lockfile. `spikes` (offline, not part of
-# `all`) measures the M0 spike variants and builds their demo pages into dist/spikes/. `demo`
-# (offline, not part of `all`) builds core's demo page into dist/demo/ for the manual checks.
+# of `all`, which always installs from the committed lockfile. `demo` (offline, not part of
+# `all`) builds core's demo page into dist/demo/ for the manual checks. The M0 spikes and their
+# `spikes` stage were removed at M1-T12 (D-11); Git history keeps them.
 # Set CONTAINER=docker to use docker instead of podman.
 
 set -eu
@@ -47,7 +47,8 @@ lock() {
 
 install() {
   stage install
-  run '' "$BUN_IMAGE" bun install --frozen-lockfile
+  # From a clean tree, as a CI does: bun does not prune its store, and the licence check reads it.
+  run '' "$BUN_IMAGE" sh -c 'rm -rf node_modules packages/*/node_modules && bun install --frozen-lockfile'
 }
 
 check() {
@@ -65,11 +66,6 @@ test_node() {
   run --network=none "$NODE_IMAGE" sh -c 'node scripts/build.ts && node node_modules/vitest/vitest.mjs run --coverage'
 }
 
-spikes() {
-  stage spikes
-  run --network=none "$BUN_IMAGE" bun scripts/spike-metrics.ts
-}
-
 demo() {
   stage demo
   run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun scripts/build-demo.ts'
@@ -82,11 +78,10 @@ case "${1:-all}" in
   check) check ;;
   test-bun) test_bun ;;
   test-node) test_node ;;
-  spikes) spikes ;;
   demo) demo ;;
   all) dco && install && check && test_bun && test_node ;;
   *)
-    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, spikes, demo or all)" >&2
+    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, demo or all)" >&2
     exit 2
     ;;
 esac

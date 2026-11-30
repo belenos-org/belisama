@@ -3,6 +3,7 @@
 // accepts a link, and pasted HTML reduced to the schema and its validators.
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
 import { afterEach, describe, expect, it } from 'vitest'
+import { renderHTML } from '../src/html.ts'
 import {
   ConfigurationError,
   DocumentError,
@@ -99,6 +100,20 @@ describe('paste', () => {
     expect(editor.view.dom.querySelector('img')).toBeNull()
     expect(editor.view.dom.textContent).toContain('before')
     expect(editor.view.dom.textContent).toContain('after')
+  })
+
+  it('FR-X1: the test block is pasted as HTML with its attributes, and copied back the same', () => {
+    const editor = open(doc(p('Start')), { extensions: [testBlock, testMark] })
+    pasteAfterStart(
+      '<div class="test-block" data-title="Pasted &amp; kept" data-tone="loud"></div>',
+      editor,
+    )
+    const block = { type: 'test_block', attrs: { title: 'Pasted & kept', tone: 'loud' } }
+    expect(editor.getJSON().content).toContainEqual(block)
+    // What the editor copies is what it pastes: its own HTML of the block comes back unchanged.
+    const other = open(doc(p('Start')), { extensions: [testBlock, testMark] })
+    pasteAfterStart(renderHTML(doc(block), { extensions: [testBlock, testMark] }), other)
+    expect(other.getJSON().content).toContainEqual(block)
   })
 
   it('FR-P1: drops a node or mark that fails its validator and keeps its text', () => {

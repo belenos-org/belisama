@@ -77,17 +77,9 @@ async function sourceFiles(directory: string): Promise<string[]> {
   return files
 }
 
-/** The M0 spike variants are candidates for core: their sources and demo pages follow its rule. */
-async function spikeDirectories(root: string): Promise<string[]> {
-  const entries = await readdir(join(root, 'spikes'), { withFileTypes: true }).catch(() => [])
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .flatMap((entry) => ['src', 'demo'].map((dir) => join(root, 'spikes', entry.name, dir)))
-}
-
 /**
- * Checks the `src/` and `demo/` of every network-free package, and the spike sources and demo
- * pages, under `root`. A demo page runs offline (M1-T2), so it follows the same rule.
+ * Checks the `src/` and `demo/` of every network-free package under `root`. A demo page runs
+ * offline (M1-T2), so it follows the same rule.
  */
 export async function scanNetwork(root: string): Promise<NetworkViolation[]> {
   const violations: NetworkViolation[] = []
@@ -95,7 +87,6 @@ export async function scanNetwork(root: string): Promise<NetworkViolation[]> {
     ...NETWORK_FREE_PACKAGES.flatMap((name) =>
       ['src', 'demo'].map((dir) => join(root, 'packages', name, dir)),
     ),
-    ...(await spikeDirectories(root)),
   ]
   for (const directory of directories) {
     for (const file of await sourceFiles(directory)) {

@@ -117,21 +117,3 @@ describe('no network globals in core, blocks and vue sources', () => {
     ).toEqual([])
   })
 })
-
-describe('the M0 spike variants follow the rules of core', () => {
-  it('refuses framework and Node.js imports, explicit any and network globals', () => {
-    expect(
-      lint({
-        'spikes/prosemirror-direct/src/a.ts': "import { ref } from 'vue'\nexport const a = ref\n",
-        'spikes/tiptap-core/src/b.ts': "import { join } from 'node:path'\nexport const b = join\n",
-        'spikes/tiptap-core/src/c.ts': 'export const c = (x: any) => x\n',
-        'spikes/prosemirror-direct/demo/d.ts': "export const d = () => fetch('/x')\n",
-      }),
-    ).toEqual([
-      'spikes/prosemirror-direct/demo/d.ts noRestrictedGlobals',
-      'spikes/prosemirror-direct/src/a.ts noRestrictedImports',
-      'spikes/tiptap-core/src/b.ts noNodejsModules',
-      'spikes/tiptap-core/src/c.ts noExplicitAny',
-    ])
-  })
-})
