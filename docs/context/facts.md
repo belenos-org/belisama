@@ -142,6 +142,10 @@ Read from the npm registry (`registry.npmjs.org`, latest dist-tag) and unpkg on 
 
 Read from MDN's browser-compat-data (`css/types/color.json`, branch `main`, `css.types.color.light-dark`) on 2026-11-30: standard track, not experimental; added in Chrome 123, Firefox 120 and Safari 17.5. `core`'s stylesheet keeps the light colours in an `@supports not (color: light-dark(#000, #fff))` block for older browsers.
 
+## 1i. HTML figure and quotation attribution, verified for ADR 0004 (2026-11-30, 11:15 CET)
+
+Read in the WHATWG HTML Living Standard, section 4.4 "Grouping content" (`html.spec.whatwg.org/multipage/grouping-content.html`) on 2026-11-30: "Attribution for the quotation, if any, must be placed outside the blockquote element"; one example uses "a blockquote element … in conjunction with a figure element and its figcaption to clearly relate a quote to its attribution"; "The figure element represents some flow content, optionally with a caption, that is self-contained"; "The figcaption element represents a caption or legend for the rest of the contents of the figcaption element's parent figure element".
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
