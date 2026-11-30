@@ -265,6 +265,70 @@ describe('checkGraph', () => {
   })
 })
 
+describe('ProseMirror edges of blocks (ADR 0004, section 1)', () => {
+  const withEdges: Graph = {
+    packages: {
+      ...graph.packages,
+      '@belisama/blocks': {
+        belisama: ['@belisama/core'],
+        external: ['prosemirror-model', 'prosemirror-state'],
+      },
+    },
+  }
+  const pinnedCore = core({
+    manifest: {
+      exports: { '.': './src/index.ts' },
+      dependencies: { 'prosemirror-model': '1.25.13' },
+    },
+    files: [{ path: 'src/index.ts', content: "import 'prosemirror-model'" }],
+  })
+  const importing = (dependencies: Record<string, string>) =>
+    blocks({
+      manifest: { dependencies: { '@belisama/core': 'workspace:*', ...dependencies } },
+      files: [
+        {
+          path: 'src/a.ts',
+          content: Object.keys(dependencies)
+            .map((name) => `import '${name}'`)
+            .join('\n'),
+        },
+      ],
+    })
+
+  it('FR-B1: accepts a prosemirror-* module at the exact version core pins', () => {
+    expect(
+      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-model': '1.25.13' })]),
+    ).toEqual([])
+  })
+
+  it('FR-B1: refuses another version, or a module that core does not pin', () => {
+    expect(
+      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-model': '1.25.12' })]).map(
+        (v) => v.reason,
+      ),
+    ).toEqual(['prosemirror-model must be at the version core pins, 1.25.13, not "1.25.12"'])
+    expect(
+      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-state': '1.4.4' })]).map(
+        (v) => v.reason,
+      ),
+    ).toEqual([
+      'prosemirror-state must be at the version core pins, but core does not depend on it',
+    ])
+  })
+
+  it('FR-B1: refuses a third-party edge of blocks that is not a prosemirror-* module', () => {
+    const odd: Graph = {
+      packages: {
+        ...graph.packages,
+        '@belisama/blocks': { belisama: ['@belisama/core'], external: ['lodash'] },
+      },
+    }
+    expect(validateGraph(odd).map((v) => v.reason)).toEqual([
+      'the graph allows lodash, but blocks may only depend on prosemirror-* modules',
+    ])
+  })
+})
+
 describe('third-party imports in src', () => {
   it('refuses an import of a package that is not an allowed edge', () => {
     const files = [{ path: 'src/index.ts', content: "export * from 'zod'" }]

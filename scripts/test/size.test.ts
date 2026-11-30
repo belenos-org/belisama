@@ -31,6 +31,26 @@ describe('checkSize', () => {
     ])
   })
 
+  it('NFR-B2: refuses blocks above 15 KB, and names Markdown and network APIs in it', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: '@belisama/blocks .', gzip: 15_000 }),
+        bundle({
+          name: '@belisama/blocks .',
+          gzip: 15_001,
+          inputs: ['node_modules/markdown-it/index.js'],
+          code: 'fetch(x)',
+        }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '@belisama/blocks .: 15001 bytes minified and gzip -9, above the target of 15000',
+      '@belisama/blocks .: contains markdown-it, which only ./markdown may load',
+      '@belisama/blocks .: names network APIs: fetch',
+    ])
+  })
+
   it('NFR-3: refuses more than 3,000 code lines in core sources', () => {
     expect(checkSize({ bundles: [], codeLines: 3_001 })).toEqual([
       'core sources: 3001 code lines, above the target of 3000',

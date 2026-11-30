@@ -13,6 +13,8 @@ export type SizeReport = {
 export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '.': 90_000,
   '. + ./markdown': 140_000,
+  /** blocks' own code, core and ProseMirror excluded (ADR 0004, section 11; NFR-B2). */
+  '@belisama/blocks .': 15_000,
 }
 /** Code lines of core at the M1 exit (ADR 0002, section 5). */
 export const LINE_TARGET = 3_000

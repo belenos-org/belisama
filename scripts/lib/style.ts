@@ -163,11 +163,36 @@ function oneLayer(source: string): boolean {
   return false
 }
 
-/** Every rule of FR-Y1 that `css` breaks; `required` are ProseMirror's stylesheets. */
-export function checkStylesheet(css: string, required: readonly string[]): string[] {
+/** For a package's stylesheet on top of core's (FR-B4): `base` is core's stylesheet. */
+export type StylesheetOptions = { readonly base?: string }
+
+/** The `--belisama-*` tokens a stylesheet declares, with their values. */
+function tokensOf(rules: readonly Rule[]): Tokens {
+  const tokens: Tokens = new Map()
+  for (const rule of rules) {
+    for (const declaration of rule.declarations) {
+      const [property = '', value = ''] = declaration.split(': ')
+      if (property.startsWith('--belisama-'))
+        tokens.set(property, [...(tokens.get(property) ?? []), value])
+    }
+  }
+  return tokens
+}
+
+/**
+ * Every rule of FR-Y1 that `css` breaks; `required` are ProseMirror's stylesheets. With
+ * `options.base`, `css` belongs to another package: it reads core's tokens and declares none of
+ * them, and core alone holds ProseMirror's rules, the wrapping and the target-size token.
+ */
+export function checkStylesheet(
+  css: string,
+  required: readonly string[],
+  options: StylesheetOptions = {},
+): string[] {
   const violations: string[] = []
   const source = stripComments(css).trim()
   const ours = parse(source)
+  const base = options.base === undefined ? undefined : tokensOf(parse(stripComments(options.base)))
   if (!oneLayer(source) || ours.some((rule) => !rule.context.startsWith('@layer belisama'))) {
     violations.push('every rule must be inside one @layer belisama block, with nothing outside')
   }
@@ -198,17 +223,20 @@ export function checkStylesheet(css: string, required: readonly string[]): strin
     }
   }
 
-  if (!ours.some((rule) => rule.declarations.includes('overflow-wrap: anywhere'))) {
+  if (!base && !ours.some((rule) => rule.declarations.includes('overflow-wrap: anywhere'))) {
     violations.push('long words must wrap: overflow-wrap: anywhere')
   }
   // Theming tokens: a token defined from another is resolved where it is declared, so a brand
   // that redefines the other token on an inner element would not reach it.
-  const tokens: Tokens = new Map()
+  const own = tokensOf(ours)
+  for (const property of own.keys()) {
+    if (base?.has(property)) violations.push(`core declares ${property}: another package reads it`)
+  }
+  const tokens: Tokens = new Map([...(base ?? []), ...own])
   for (const rule of ours) {
     for (const declaration of rule.declarations) {
       const [property = '', value = ''] = declaration.split(': ')
       if (!property.startsWith('--belisama-')) continue
-      tokens.set(property, [...(tokens.get(property) ?? []), value])
       if (/var\(\s*--belisama-/i.test(value)) {
         violations.push(
           `${property} is resolved where it is declared: give it a plain value and read other tokens with var() defaults where they are used`,
@@ -253,7 +281,7 @@ export function checkStylesheet(css: string, required: readonly string[]): strin
   const targets = ours.flatMap((rule) =>
     rule.declarations.filter((declaration) => declaration.startsWith(`${TARGET}:`)),
   )
-  if (targets.length !== 1 || targets[0] !== `${TARGET}: 44px`) {
+  if (!base && (targets.length !== 1 || targets[0] !== `${TARGET}: 44px`)) {
     violations.push(`${TARGET} must be declared once, as 44px (D-8)`)
   }
   return [...new Set(violations)]

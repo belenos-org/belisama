@@ -33,8 +33,15 @@ export const AI_FREE_PACKAGES: ReadonlySet<string> = new Set([
   '@belisama/blocks',
   '@belisama/vue',
 ])
-/** The only package whose external edges must be approved ProseMirror modules. */
-const PROSEMIRROR_ONLY = '@belisama/core'
+/**
+ * The packages whose external edges must be ProseMirror modules: core, and blocks at the exact
+ * versions core pins (ADR 0004, section 1).
+ */
+const PROSEMIRROR_ONLY: ReadonlyMap<string, string> = new Map([
+  ['@belisama/core', 'core'],
+  ['@belisama/blocks', 'blocks'],
+])
+const CORE = '@belisama/core'
 const PROSEMIRROR_MODULE = /^prosemirror-[a-z]+(?:-[a-z]+)*$/
 /** An exact semantic version, with an optional pre-release: no range, tag or wildcard. */
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
@@ -120,10 +127,11 @@ export function validateGraph(graph: Graph): GraphViolation[] {
     for (const edge of thirdParty) {
       if (edge.startsWith(SCOPE)) report(`the graph lists ${edge} as a third-party package`)
     }
-    if (name === PROSEMIRROR_ONLY) {
+    const short = PROSEMIRROR_ONLY.get(name)
+    if (short) {
       for (const edge of thirdParty) {
         if (!PROSEMIRROR_MODULE.test(edge) && !isAiDependency(edge)) {
-          report(`the graph allows ${edge}, but core may only depend on prosemirror-* modules`)
+          report(`the graph allows ${edge}, but ${short} may only depend on prosemirror-* modules`)
         }
       }
     }
@@ -181,6 +189,22 @@ export function checkGraph(graph: Graph, packages: readonly WorkspacePackage[]):
           // FR-G4: third-party runtime edges are pinned; peers stay ranges by nature.
           const range = manifest[field]?.[dependency] ?? ''
           report(`${dependency} must be pinned to an exact version, not ${JSON.stringify(range)}`)
+        }
+      }
+    }
+
+    if (name !== CORE && PROSEMIRROR_ONLY.has(name)) {
+      // One copy of each ProseMirror module for the host: the versions core pins.
+      const pinned = manifests.get(CORE)?.dependencies ?? {}
+      for (const [dependency, version] of Object.entries(manifest.dependencies ?? {})) {
+        if (!PROSEMIRROR_MODULE.test(dependency)) continue
+        const expected = pinned[dependency]
+        if (expected === undefined) {
+          report(`${dependency} must be at the version core pins, but core does not depend on it`)
+        } else if (version !== expected) {
+          report(
+            `${dependency} must be at the version core pins, ${expected}, not ${JSON.stringify(version)}`,
+          )
         }
       }
     }

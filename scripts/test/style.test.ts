@@ -233,6 +233,48 @@ describe('FR-Y1: the stylesheet', () => {
     })
   }
 
+  it("FR-B1, FR-B4: blocks lists its stylesheet, which passes on top of core's", () => {
+    const manifest = JSON.parse(read('packages/blocks/package.json')) as Record<string, unknown>
+    expect(checkPackageStyles(manifest)).toEqual([])
+    expect(
+      checkStylesheet(read('packages/blocks/src/style.css'), [], { base: STYLESHEET }),
+    ).toEqual([])
+  })
+
+  describe("FR-B4: a package's stylesheet on top of core's", () => {
+    const BLOCKS = `@layer belisama {
+  .belisama-figure img { max-width: 100%; height: auto; }
+  .belisama-figure-field { min-height: var(--belisama-target-size); padding: var(--belisama-space); }
+  .belisama-figure-field input { color: var(--belisama-figure-color, var(--belisama-color-text)); }
+}`
+    const options = { base: STYLESHEET }
+    it('FR-B4: accepts a sheet that reads core tokens without ProseMirror rules or wrapping', () => {
+      expect(checkStylesheet(BLOCKS, [], options)).toEqual([])
+    })
+    it('FR-B4: refuses a sheet that declares a core token, or reads a token nobody declares', () => {
+      const declaring = BLOCKS.replace(
+        '.belisama-figure img {',
+        ':root { --belisama-target-size: 30px; } .belisama-figure img {',
+      )
+      expect(checkStylesheet(declaring, [], options).join('\n')).toContain(
+        'core declares --belisama-target-size',
+      )
+      const unknown = BLOCKS.replace('var(--belisama-space)', 'var(--belisama-nowhere)')
+      expect(checkStylesheet(unknown, [], options).join('\n')).toContain(
+        '--belisama-nowhere is used without a default and never declared',
+      )
+    })
+    it('FR-B4: still applies the width, breakpoint, layer and target rules', () => {
+      for (const [css, expected] of [
+        [BLOCKS.replace('max-width: 100%', 'width: 640px'), 'may exceed'],
+        [`${BLOCKS}.x { color: red; }`, '@layer belisama'],
+        [BLOCKS.replace('var(--belisama-target-size)', '30px'), 'min-height'],
+      ]) {
+        expect(checkStylesheet(css as string, [], options).join('\n')).toContain(expected)
+      }
+    })
+  })
+
   it('reports a manifest without the stylesheet in sideEffects or exports', () => {
     expect(checkPackageStyles({ sideEffects: false, exports: {} }).join('\n')).toMatch(
       /sideEffects[\s\S]*style\.css/,

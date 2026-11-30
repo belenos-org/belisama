@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CECILL-C
 // Usage: bun scripts/check-size.ts — build first. Bundles each JavaScript entry of core's
-// package.json (Bun bundler, minified, browser target), measures it with gzip -9, and fails on
-// any rule of scripts/lib/size.ts: size targets (NFR-2), code lines (NFR-3), Markdown modules
-// outside ./markdown (FR-M3) and network API names (FR-G5). Writes dist/size/; no network.
+// package.json, and the main entry of blocks with core and ProseMirror left out (Bun bundler,
+// minified, browser target), measures them with gzip -9, and fails on any rule of
+// scripts/lib/size.ts: size targets (NFR-2, NFR-B2), code lines (NFR-3), Markdown modules outside
+// ./markdown (FR-M3) and network API names (FR-G5). Writes dist/size/; no network.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -25,7 +26,11 @@ const entries = Object.entries(manifest.exports).flatMap(([name, target]) => {
   return file?.endsWith('.js') ? [{ name, file: join(PACKAGE, file) }] : []
 })
 
-function measure(name: string, entry: string): SizeReport['bundles'][number] {
+function measure(
+  name: string,
+  entry: string,
+  external: readonly string[] = [],
+): SizeReport['bundles'][number] {
   const base = join(OUT, name.replace(/[^\w]+/g, '_') || 'main')
   execFileSync(
     'bun',
@@ -37,6 +42,7 @@ function measure(name: string, entry: string): SizeReport['bundles'][number] {
       '--format=esm',
       `--outfile=${base}.js`,
       `--metafile=${base}.json`,
+      ...external.map((module) => `--external=${module}`),
     ],
     { stdio: 'ignore' },
   )
@@ -63,6 +69,19 @@ if (main && markdown) {
   )
   bundles.push(measure('. + ./markdown', both))
 }
+
+// blocks' own code only: core and the ProseMirror modules it shares with core are left out.
+const BLOCKS = 'packages/blocks'
+const blocksManifest = JSON.parse(readFileSync(join(BLOCKS, 'package.json'), 'utf8')) as {
+  dependencies?: Record<string, string>
+}
+bundles.push(
+  measure(
+    '@belisama/blocks .',
+    join(BLOCKS, 'dist/index.js'),
+    Object.keys(blocksManifest.dependencies ?? {}),
+  ),
+)
 
 const sources = (directory: string): string[] =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: CECILL-C */
+/*
+ * @belisama/blocks: styles of the generic blocks (ADR 0004, section 10). Every rule is inside
+ * @layer belisama, so that any unlayered host rule wins; it reads core's tokens and declares none
+ * of them. Load it after @belisama/core/style.css.
+ */
+@layer belisama {
+  .belisama-figure img {
+    max-width: 100%;
+    height: auto;
+  }
+}
