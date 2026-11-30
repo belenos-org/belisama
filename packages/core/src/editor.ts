@@ -3,13 +3,11 @@
 import type { Node } from 'prosemirror-model'
 import { EditorState } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
+import { guardComposition, type Outcome } from './composition.ts'
 import { ConfigurationError } from './errors.ts'
 import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { schema } from './schema.ts'
 import { defaultStrings, type Strings } from './strings.ts'
-
-/** What a programmatic change did: applied, waiting for a composition to end, or refused. */
-export type Outcome = 'done' | 'queued' | 'refused'
 
 export type EditorOptions = {
   /** The element that receives the editable area. */
@@ -22,6 +20,8 @@ export type EditorOptions = {
   idPrefix?: string
   /** Called after each transaction that changes the document (not after `setJSON`). */
   onChange?: (editor: Editor) => void
+  /** Called with the final outcome of each change that was queued during a composition. */
+  onSettled?: (settled: { name: string; outcome: Outcome }) => void
 }
 
 export type Editor = {
@@ -56,15 +56,23 @@ export function createEditor(options: EditorOptions): Editor {
     },
   })
 
+  const guard = guardComposition(view, options.onSettled)
+
   const editor: Editor = {
     view,
     idPrefix,
     getJSON: () => documentToJSON(view.state.doc),
     setJSON(json) {
-      view.updateState(stateFor(documentFromJSON(schema, json)))
-      return 'done'
+      const doc = documentFromJSON(schema, json) // invalid input is refused at once
+      return guard.run('setJSON', () => {
+        view.updateState(stateFor(doc))
+        return true
+      })
     },
-    destroy: () => view.destroy(),
+    destroy() {
+      guard.destroy()
+      view.destroy()
+    },
   }
   return editor
 }

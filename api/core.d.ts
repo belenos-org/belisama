@@ -1,10 +1,27 @@
 // SPDX-License-Identifier: CECILL-C
-// editor.d.ts
-import { EditorView } from 'prosemirror-view';
-import { type NodeJSON } from './json.ts';
-import { type Strings } from './strings.ts';
+// composition.d.ts
+import type { EditorView } from 'prosemirror-view';
 /** What a programmatic change did: applied, waiting for a composition to end, or refused. */
 export type Outcome = 'done' | 'queued' | 'refused';
+export type Settled = {
+    name: string;
+    outcome: Outcome;
+};
+export type CompositionGuard = {
+    /**
+     * Runs `change` now, or queues it until the composition ends. `change` returns whether it
+     * applied; it re-checks its own preconditions, since a queued change runs on a later state.
+     */
+    run(name: string, change: () => boolean): Outcome;
+    /** Drops the queue and stops listening. */
+    destroy(): void;
+};
+export declare function guardComposition(view: EditorView, onSettled?: (settled: Settled) => void): CompositionGuard;
+// editor.d.ts
+import { EditorView } from 'prosemirror-view';
+import { type Outcome } from './composition.ts';
+import { type NodeJSON } from './json.ts';
+import { type Strings } from './strings.ts';
 export type EditorOptions = {
     /** The element that receives the editable area. */
     mount: HTMLElement;
@@ -16,6 +33,11 @@ export type EditorOptions = {
     idPrefix?: string;
     /** Called after each transaction that changes the document (not after `setJSON`). */
     onChange?: (editor: Editor) => void;
+    /** Called with the final outcome of each change that was queued during a composition. */
+    onSettled?: (settled: {
+        name: string;
+        outcome: Outcome;
+    }) => void;
 };
 export type Editor = {
     /** The ProseMirror view, for advanced hosts. */
@@ -39,7 +61,8 @@ export declare class ConfigurationError extends Error {
     name: string;
 }
 // index.d.ts
-export { createEditor, type Editor, type EditorOptions, type Outcome } from './editor.ts';
+export type { Outcome, Settled } from './composition.ts';
+export { createEditor, type Editor, type EditorOptions } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export type { NodeJSON } from './json.ts';
 export { defaultStrings, type Strings } from './strings.ts';

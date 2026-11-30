@@ -19,7 +19,8 @@ export function documentFromJSON(schema: Schema, json: unknown): Node {
     doc = schema.nodeFromJSON(json)
     doc.check()
   } catch (error) {
-    throw new DocumentError(error instanceof Error ? error.message : String(error))
+    // ProseMirror reports invalid JSON with an Error (RangeError, mostly).
+    throw new DocumentError((error as Error).message, { cause: error })
   }
   if (doc.type !== schema.topNodeType) {
     throw new DocumentError(`not a document: ${doc.type.name}`)

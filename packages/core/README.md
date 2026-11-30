@@ -40,14 +40,17 @@ editor.destroy() // removes what the editor added to the mount element
 | Export | Kind | Description |
 |---|---|---|
 | `createEditor(options)` | function | Mounts an editor in `options.mount` and returns an `Editor`. Throws a `DocumentError` for invalid `content` and a `ConfigurationError` when neither `idPrefix` nor the mount element's `id` is given; in both cases the DOM is untouched. |
-| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `onChange?` (called after each transaction that changes the document, not after `setJSON`). |
+| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued during a composition). |
 | `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `destroy()`. |
-| `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. |
+| `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress: the change runs, in request order, after `compositionend`. |
+| `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). |
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
 | `DocumentError` | class | A document that the schema refuses, or a non-document. |
 | `ConfigurationError` | class | Invalid options given to `createEditor`. |
 | `Strings`, `defaultStrings` | type, constant | Every user-facing text (`editorLabel`: the editable area's accessible name), with English defaults. |
 | `packageName` | constant | `'@belisama/core'`. |
+
+belisama never changes the document during an input-method composition: invalid input is still refused at once (it throws), and valid changes wait for the composition to end.
 
 The editable area has `role="textbox"`, `aria-multiline="true"` and the label of `strings.editorLabel` as its accessible name. Importing the package has no side effect: no global, no timer, no listener, no DOM change.
 
