@@ -1,6 +1,6 @@
 # ADR 0005 — Suggestions, dictation and the optional AI package (M5)
 
-- **Status:** **Proposed** on 2026-11-30 at 16:50 CET (plan task M5-T1). M5 starts with this ADR at the maintainer's request of 16:36 ("as soon as possible"); its implementation starts once he accepts it. Two questions are his (section 9).
+- **Status:** **Proposed** on 2026-11-30 at 16:50 CET (plan task M5-T1), revised at 16:57 after an independent review (see *Review*). M5 starts with this ADR at the maintainer's request of 16:36 ("as soon as possible"); its implementation starts once he accepts it (section 10).
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** the SDK-free suggestion and dictation mechanisms (new entry points of `packages/core`), the optional package `@belisama/ai`, and what `@belisama/vue` consumes for its suggestion controls (written by the maintainer).
 - **Sources:** [requirements](../context/requirements.md) E5 and E6; [design](../context/design.md) (reuse table, *Suggestion model*, *Dictation model*, invariants 1 to 3, open questions 4, 5 and 9); AGENTS.md principles 4, 6, 7, 9 to 13; [ADR 0003](0003-core-design.md) (entry points, composition guard, strings, announcements); [ADR 0004](0004-blocks-design.md) (`runCommand`, `nodeRefusal`, untrusted content); the npm registry, the READMEs of `prosemirror-changeset` 2.4.6 and `@handlewithcare/prosemirror-suggest-changes` 0.1.8, the sources of lugos at `10cc7f6`, and MDN's `SpeechRecognition` page, all read on 2026-11-30 ([facts §1k](../context/facts.md#1k-suggestion-libraries-lugos-ports-and-speech-recognition-checked-for-adr-0005-2026-11-30-1650-cet)).
@@ -25,84 +25,133 @@ What the sources show:
   - `@belisama/core/suggestions`: the suggestion plugin, its commands and its state;
   - `@belisama/core/dictation`: the dictation plugin and its controller.
 - **Rejected:** a separate non-AI package (`@belisama/review`): a fourth package for two plugins that need `core`'s guard, validators and announcer; and putting them in `@belisama/ai`: `@belisama/vue` could not offer controls without depending on the AI package, and suggestions from people would need an AI package.
-- `core` gains one dependency, **`prosemirror-changeset`**, used only by `./suggestions` (MIT; its only dependency, `prosemirror-transform`, is already pinned). `dependency-graph.json` and ADR 0002's list of approved modules grow by this one module.
-- **`@belisama/ai`** (section 7) holds only what involves a model or a recogniser: turning a model's structured answer into suggestions, and a transcript into dictation. It is optional; nothing else depends on it.
+- `core` gains one dependency, **`prosemirror-changeset`** 2.4.6, used only by `./suggestions` (MIT; its only dependency, `prosemirror-transform`, is already pinned). See section 8 for the amendments.
+- **`@belisama/ai`** (section 7) holds only what involves a model or a recogniser: requesting and turning a model's structured answer into suggestions, and a transcript into dictation, through ports the host supplies. It is optional; nothing else depends on it.
 
 ### 2. The suggestion, as data
 
 ```ts
 interface Suggestion {
-  id: string                       // unique among pending suggestions, chosen by the host
+  id: string                       // unique among the suggestions held, chosen by the host
   range: { from: number; to: number }
-  expected?: string                // the text the host saw in the range (textBetween with '\n' between blocks)
-  replacement: { text: string } | { content: readonly NodeJSON[] }
-  label?: string                   // shown and announced, e.g. "Shorter"
+  expected: string                 // the text the host saw in the range (see "Anchoring")
+  replacement: { text: string } | { inline: readonly NodeJSON[] } | { blocks: readonly NodeJSON[] }
+  label?: string                   // shown and announced as text, e.g. "Shorter"
 }
 type SuggestionState = 'pending' | 'applied' | 'ignored' | 'stale'
 ```
 
-- **Replacement shape** (design question 4): **both**. `text` is inserted with the marks found at `from`; `content` is a fragment of node JSON, validated by the same path as a loaded document (schema, validators, resources, link protocols). Most model answers are text; fragments let a host suggest a list or a heading without a second format later.
-- **Anchoring.** `baseVersion` in the design is replaced by **`expected`**: ProseMirror cannot map a position from an arbitrary past version without keeping every step, but a host can always say what text it saw. A suggestion whose range does not hold `expected` when it is added is refused as `stale`. Hosts and the AI package anchor by text (section 7), never by trusting a model's positions.
-- **Untrusted** (principle 11). The payload is parsed, never trusted: a range outside the document or across an isolating node's boundary, a fragment that does not fit at the range, raw HTML (only text and node JSON exist), a hostile link, or a duplicate id refuses the suggestion with a typed reason; it is never shown.
+- **Replacement shape** (design question 4): text or node JSON, each with one meaning:
+  - `text`: plain text replacing a range **inside one textblock**, inserted as `Transaction.insertText(text, from, to)` does (marks from `marksAcross`). It must not contain a line break (`\n` or `\r`): a new paragraph is a `blocks` replacement. A text range that spans blocks is refused, because replacing it would join them.
+  - `inline`: inline nodes (text with marks, hard breaks, inline atoms) replacing a range inside one textblock.
+  - `blocks`: whole blocks replacing a range of whole blocks, whose `from` and `to` lie between blocks of the same parent.
+  - Anything else is refused. Fragments are read by a new internal `fragmentFromJSON(schema, json, $from)` running the same checks as a loaded document (schema, validators, resources, link protocols), and the replacement is refused when ProseMirror's `replace` would not insert exactly that slice (no silent wrapping, splitting or dropping).
+- **Anchoring.** `baseVersion` in the design is replaced by **`expected`**, now required: ProseMirror cannot map a position from an arbitrary past version without keeping every step, but a host can always say what text it saw. It is compared with `doc.textBetween(from, to, '\n', '\uFFFC')`, so that a leaf (an image, a hard break, an embed) counts as one object character and two different ranges cannot read alike. A mismatch refuses the suggestion with the reason `mismatch` (it is never shown); `stale` is kept for suggestions that were valid when added.
+- **Untrusted** (principle 11). The payload is parsed, never trusted. Refusal reasons are typed: `range` (outside the document, or across an isolating node's boundary), `mismatch`, `shape` (a replacement against the rules above), `schema` (a node, mark or attribute the schema or a validator refuses, including resource checks), `duplicate` (an id already held) and `unchanged` (the replacement would change nothing, section 3). `label` is rendered with `textContent` only, never in an attribute other than through the announcer, and cut to 80 characters.
 
 ### 3. Showing, mapping and staleness
 
-- **Show** (invariant 1): the plugin applies the replacement to a scratch transaction, never dispatched, and gives its step maps to `ChangeSet.create(doc).addSteps(...)`, then `simplifyChanges`. Deleted spans become **inline decorations** on the current text (class `belisama-suggestion-deleted`); inserted spans become **widget decorations** rendering the inserted slice with the editor's serializer (class `belisama-suggestion-inserted`). The document is never changed by adding, showing, mapping or ignoring.
-- **Map:** each transaction maps pending ranges. A step that touches a pending range (any change inside it, or its deletion) makes that suggestion **stale**: still shown, with class `belisama-suggestion-stale`, but it cannot be applied; the host may replace it.
-- Overlapping pending suggestions are allowed; applying one makes the overlapping others stale.
+- **Show** (invariant 1). The plugin applies the replacement to a scratch transaction, never dispatched, and gives its step maps to `ChangeSet.create(doc, undefined, encoder).addSteps(...)`, then `simplifyChanges`. The **encoder is belisama's own**, not the default one, which ignores marks and attributes: `encodeCharacter(char, marks)` includes each mark's type and attributes, and `encodeNodeStart(node)` the node type and attributes, so that a changed link target, heading level or image source shows as a change. A replacement whose change set is empty while its slice differs from the range is refused (`unchanged`): nothing may be applied that cannot be seen.
+- **Rendering never loads anything** (principle 4). Showing a suggestion never calls a node's `toDOM` nor creates an element that loads a resource: a model could otherwise make the browser fetch an address before anyone accepts anything.
+  - Deleted spans are **inline decorations** with `nodeName: 'del'` on the current text (class `belisama-suggestion-deleted`).
+  - Inserted text is a **widget** `<ins contenteditable="false">` holding text only (class `belisama-suggestion-inserted`); an inserted inline leaf shows as a placeholder made of text, such as "[image: A cat]" (from the node's `leafText`, else its type name and `alt` attribute).
+  - Inserted blocks are **block-side widgets** placed at block boundaries, each a `<div class="belisama-suggestion-inserted-block">` holding the text of the blocks, one paragraph of text per block, with the same placeholders for leaves.
+  - A test checks that showing a figure or embed suggestion creates no `img`, `iframe`, `video`, `audio`, `source`, `link` or `script` element.
+- **Staleness.** When a suggestion is added, the plugin keeps `doc.slice(from, to)`. After each transaction it maps the range (`from` with association 1, `to` with −1, so that typing exactly at either edge does not touch it) and compares the slice now in the mapped range with the kept one (`Slice.eq`). A difference — text, marks or attributes, which step maps alone would miss — makes the suggestion **stale**: still shown, with the class `belisama-suggestion-stale`, but not applicable. If a later change (for example an undo) restores the kept slice, the suggestion is pending again. Apply checks the slice again.
+- **Overlaps** are allowed. Applying one suggestion makes the overlapping others stale, through the same comparison.
 
 ### 4. Apply, ignore and outcomes
 
-- **Apply** (invariant 2): one transaction replaces the range, through `runCommand`, so it is **one undo step**, and it waits for `compositionend` when a composition is running (invariant 3, principle 9): the outcome `queued` then `done`, or `refused` if the suggestion became stale meanwhile.
-- **Ignore:** removes the decorations; the document is untouched.
-- **Outcomes:** `onSuggestion?: (event: { id; state: 'applied' | 'ignored' | 'stale' }) => void`, so that the host can log the choice. Who may accept a suggestion is the host's policy (principle 12): it can hide the controls or refuse in `validate`.
-- **Undoing an applied suggestion** restores the text; the suggestion does not come back (it was applied). This keeps history simple; a host that wants it back adds it again.
+- **Every call goes through the guard** (invariant 3). The guard queues a call made during a composition and replays it after `compositionend` against the then current state, where the closure checks its preconditions again.
+  - **Apply** (invariant 2) is one transaction replacing the range, run as `applySuggestion:<id>` through `runCommand`, so it is **one undo step**; a suggestion that became stale while queued is refused.
+  - **State-only changes** — adding, ignoring, moving between suggestions, and dictation's `interim` and `cancel` — dispatch a transaction carrying only plugin metadata, with `addToHistory: false` and without `closeHistory`, so that a suggestion arriving while someone types does not split their undo group. During a composition they are queued like any other call, except `interim`, which is dropped (the next one replaces it anyway).
+- **Ignore** removes the decorations; the document is untouched.
+- **Outcomes** reach the host through one callback, emitted from the plugin view's `update`, never from the pure state `apply`:
+
+  ```ts
+  type SuggestionEvent =
+    | { id: string; state: 'refused'; reason: 'range' | 'mismatch' | 'shape' | 'schema' | 'duplicate' | 'unchanged' }
+    | { id: string; state: 'queued' | 'applied' | 'ignored' | 'stale' | 'pending' }
+  ```
+
+  `addSuggestions(list)` reports each item separately. Who may accept a suggestion is the host's policy (principle 12): it can hide the controls or refuse in a validator.
+- **Undoing an applied suggestion** restores the text; the suggestion does not come back (it was applied). A host that wants it back adds it again.
+- **`applyAll` and `ignoreAll`** take the pending suggestions in descending position, skip those that overlap one already taken (they become stale), and form one transaction and one undo step: "apply all" is one decision.
 
 ### 5. Keyboard, focus and announcements
 
-- Commands, all headless and run through `editor.run`/`editor.can` like the others: `addSuggestions(list)`, `applySuggestion(id)`, `ignoreSuggestion(id)`, `nextSuggestion`, `previousSuggestion` (move the caret to the next or previous pending suggestion and select its range), `applyAll` and `ignoreAll` (each one transaction).
-- **Default keys** (overridable by the host's keymap): `Mod-Alt-ArrowDown` / `Mod-Alt-ArrowUp` for next and previous, `Mod-Alt-Enter` to apply and `Mod-Alt-Backspace` to ignore the suggestion at the caret. To be checked against AZERTY and screen-reader shortcuts in M5's manual check, as the heading keys were.
-- **Announcements** through `core`'s polite live region: when the caret enters a suggestion ("Suggestion: Shorter. 1 deletion, 1 insertion."), and on apply, ignore and staleness. The texts are new entries of `Strings`, with English defaults.
-- **State for adapters:** `suggestionsOf(state)` returns the pending, stale and current suggestions with their ranges and counts, so that `@belisama/vue` (the maintainer's code) and other hosts render controls — Apply and Ignore buttons, a list — with real buttons, never inside the editable text. Focus returns to the editor after a control is used.
-- **Styles:** the decorations use component tokens read from semantic ones (`--belisama-suggestion-deleted-*`, `--belisama-suggestion-inserted-*`), not colour alone: deletions are struck through, insertions underlined, so that the difference survives high-contrast and colour-blind settings (WCAG 1.4.1).
+- **Commands**, headless and run through `editor.run`/`editor.can` like the others: `addSuggestions(list)`, `applySuggestion(id?)`, `ignoreSuggestion(id?)`, `nextSuggestion`, `previousSuggestion`, `applyAll`, `ignoreAll`. Without an id, they act on the **current suggestion**: the one last reached by next or previous while the caret is still inside it, else the innermost one holding the caret, else the first in document order.
+- **No default keys.** Ctrl+Alt+Arrow keys are the table-navigation commands of NVDA and JAWS and are taken by some systems (screen rotation, workspaces), and most other modifier combinations collide with a browser, a screen reader or AZERTY. The commands ship **unbound**; the README documents an opt-in keymap, and the demo binds them with keys checked during MC-4. The hosts' toolbars (and `@belisama/vue`) give each command a real button.
+- **Announcements** go through `core`'s polite live region. When the caret enters a suggestion: its label, then what it deletes and what it inserts, as text cut to 80 characters each ("Suggestion: Shorter. Deletes: very long. Inserts: long."). Apply, ignore and staleness are announced too. The texts are new entries of `Strings`, with English defaults; new entries do not break hosts, since `strings` is partial.
+- **Semantics.** `del` and `ins` carry the meaning for assistive technologies that expose them; the announcement carries it for the others (WCAG 1.3.1). Stale suggestions are announced as such.
+- **State for adapters:** `suggestionsOf(state)` returns the suggestions with their state, range, label, the text they delete and insert, and which is current, so that `@belisama/vue` (the maintainer's code) and other hosts render controls with real buttons, never inside the editable text. Focus returns to the editor after a control is used.
+- **Styles** use component tokens read from semantic ones (`--belisama-suggestion-deleted-*`, `--belisama-suggestion-inserted-*`). Not colour alone (WCAG 1.4.1): deletions are struck through; insertions have a background and a bottom border, so that they differ from links.
 
 ### 6. Dictation
 
-- `dictation(editor)` from `@belisama/core/dictation` returns a controller: `interim(text)` shows or replaces a widget decoration at the caret (never a change to the document); `commit(text)` inserts at the current selection in **one transaction** and clears the interim text; `cancel()` clears it.
-- During a composition, `commit` is queued by the guard and replayed after `compositionend` at the mapped position; `interim` is ignored then.
+- `dictation(editor)` from `@belisama/core/dictation` returns a controller: `interim(text)` shows or replaces a text widget at the insertion point (never a change to the document); `commit(text)` inserts the text in **one transaction** and clears the interim widget; `cancel()` clears it.
+- **Where it goes.** The insertion point is a bookmark taken from the selection when dictation starts or after each commit, and mapped through every later transaction. With a text selection, a commit replaces the selected text, as typing would; with a node selection (a figure, an embed), it inserts after the node and never replaces it. A commit whose bookmark landed outside a textblock inserts at the nearest valid text position.
+- During a composition, `commit` is queued by the guard and replayed after `compositionend`; it inserts at the bookmark mapped through the composition. `interim` is dropped meanwhile.
 - **Undo granularity** (design question 5): **one undo step per commit**, closed on both sides, so that undo removes the last dictated phrase without eating typed text.
-- belisama inserts what it receives: punctuation, capitalisation and language are the host's. It never captures audio and never calls a recogniser (principle 4; MDN's note on server-based recognition).
+- belisama inserts what it receives: punctuation, capitalisation and language are the host's, and `\n` is refused, as in a text suggestion. It never captures audio and never calls a recogniser (principle 4; MDN's note on server-based recognition).
 
 ### 7. `@belisama/ai` (optional)
 
-- **Scope:** two adapters that turn outside answers into the data of sections 2 and 6, with no prompt, provider or policy of its own (principle 12):
-  - `suggestFrom(answer, doc)`: validates a model's structured answer — a list of `{ quote, occurrence?, replacement, label? }` objects, published with its JSON Schema so that a host can request it as structured output — and turns each item into a `Suggestion` by finding `quote` in the document (text anchoring, `expected` set to it). An unknown or ambiguous quote is dropped with a reason; positions given by a model are never trusted.
-  - `dictateFrom(transcript, controller)`: commits the text of a transcription result (lugos's `TranscriptionResponse` shape) to a dictation controller.
-- **Calls** happen only in ports that the host constructs and passes in. The package itself opens no connection (the network check covers its sources too): in the browser the host's port typically calls its own back end, as the first consumer does.
-- **lugos.** The package uses lugos's port and result types (`ModelPort`, structured output, `TranscriptionResponse`), with `@lugos/core` as a **peer dependency**, so that a host that uses lugos installs it once. lugos never depends on belisama. Because lugos is not published, the timing is the maintainer's choice (section 9, question 2).
-- **Allowed edges:** `@belisama/ai` → `@belisama/core` and the peer `@lugos/core`, recorded in `dependency-graph.json`; `core`, `blocks` and `vue` keep their existing checks (no `@lugos/*`, no AI SDK).
+- **Scope:** adapters between a model or a recogniser and the data of sections 2 and 6, with no prompt, provider or policy of its own (principle 12).
+  - `answerSchema`: the JSON Schema of the answer it expects from a model — a list of `{ quote, replacement, label? }`.
+  - `suggestFrom(answer, state)`: validates an answer (untrusted) and turns each item into a `Suggestion` by finding `quote` in the document. Matching is exact after NFC normalisation, inside one textblock, by walking the textblock's text nodes to map string offsets to positions; a quote found zero or several times is refused with the reason `anchor`. Positions given by a model are never used.
+  - `requestSuggestions({ ask, instructions, state, range?, signal })`: builds the request — the host's instructions, the text to work on and `answerSchema` — and calls `ask`, **a port that the host supplies** and that returns the model's complete answer (a streaming model is collected by the host or by its adapter). The answer goes through `suggestFrom`.
+  - `dictateFrom(transcribe, audio, controller)`: calls `transcribe`, **a port that the host supplies**, and commits the text of its result to a dictation controller.
+- **No network of its own.** The package opens no connection: every call goes through the ports above, which the host constructs. In the browser they typically call the host's back end, as the first consumer does. `scripts/lib/network.ts` and the size check cover `ai` as well (`NETWORK_FREE_PACKAGES` gains it).
+- **lugos.** lugos is unpublished, and a dependency on an unpublished package cannot be installed. The package therefore declares its two ports itself, shaped so that lugos's `ModelPort` (with structured output) and `TranscriptionPort` adapt to them in a few lines, and its README shows those adapters. When `@lugos/core` is on npm, a `@belisama/ai/lugos` entry may provide them, with `@lugos/core` as an optional peer dependency, through an amendment of this ADR. *Chosen by the agent under the rule of 10:36* (open to the maintainer's veto): it lets M5 proceed now, keeps both projects' releases independent, and the change to a peer dependency later is additive.
+- **Allowed edges:** `@belisama/ai` → `@belisama/core` only, recorded in `dependency-graph.json`; `core`, `blocks` and `vue` keep their existing checks (no `@lugos/*`, no AI SDK).
 
-### 8. Not chosen
+### 8. Amendments
+
+- **ADR 0002, section 2** (approved ProseMirror modules) gains `prosemirror-changeset`, pinned at exactly **2.4.6**, used only by `./suggestions`; `dependency-graph.json` and its comment follow.
+- **ADR 0002, section 5** (size and code lines): the 3,000-line target keeps applying to the modules of `core`'s existing entries (2,294 code lines today); `./suggestions` gets its own budget of 900 code lines and `./dictation` of 200. The size check measures each new entry with the modules already shipped by `.` and the `prosemirror-*` modules external, so that the numbers are their own: `./suggestions` ≤ 15 KB with `prosemirror-changeset`, `./dictation` ≤ 3 KB; `@belisama/ai` ≤ 8 KB of its own code. `SIZE_TARGETS` gains these keys.
+- **ADR 0003's list of entry points** gains `./suggestions` and `./dictation`.
+- **ADR 0001's package list** gains `@belisama/ai` (`packages/ai`).
+
+### 9. Not chosen
 
 - **Persistent suggestion marks** (`@handlewithcare/prosemirror-suggest-changes`): they change the document format and every schema, against the design's choice of decorations, and the package is young (0.1.8, no release for a year). Revisited by an ADR if a host needs suggestions that survive saving.
 - **`@manuscripts/track-changes-plugin`**: exact pins of older ProseMirror modules would install a second copy.
+- **A peer dependency on `@lugos/core` now**: it cannot be installed while lugos is unpublished (section 7).
 - **Speech recognition in belisama**: see section 6.
 
-### 9. Questions for the maintainer
+### 10. Question for the maintainer
 
-1. **Accept, amend or reject this ADR.** Its acceptance starts M5's implementation.
-2. **lugos and `@belisama/ai`.** The AI package needs `@lugos/core` installed from npm, and lugos is unpublished (its own context places the `@lugos` organisation before its M8). Option **A** (recommended): build the `core` mechanisms first (most of M5), then `@belisama/ai` once `@lugos/core` `0.x` is on npm, so that each project releases on its own. Option **B**: publish `@lugos/core` earlier, a lugos decision. Option **C**: `@belisama/ai` declares the few types it needs itself, structurally compatible with lugos's, with no dependency, and lugos becomes a documented companion rather than a dependency.
+**Accept, amend or reject this ADR.** Its acceptance starts M5's implementation. The choice of section 7 on lugos is open to his veto: if he prefers a real dependency on `@lugos/core`, `@belisama/ai` waits until lugos is published, and the `core` tasks do not.
 
 ## Consequences
 
-- `core` gains two entry points and one dependency; its main entry is unchanged in size. Targets: `./suggestions` ≤ 15 KB minified + gzip with `prosemirror-changeset`, `./dictation` ≤ 3 KB, `@belisama/ai` ≤ 8 KB of its own code; coverage thresholds as for `core`.
-- Invariants 1 to 3 gain tests for every path: add, show, map, apply, ignore, stale, dictation, compositions; apply is one transaction and one undo step in 100 % of the apply tests.
+- `core` gains two entry points and one dependency; its main entry is unchanged in size.
+- Invariants 1 to 3 gain tests for every path: add, refuse, show, map, stale and back to pending, apply, ignore, apply all, dictation and compositions; apply is one transaction and one undo step in 100 % of the apply tests; showing creates no loading element.
 - New criteria IDs (FR-S… for suggestions, FR-D… for dictation, FR-AI… for the package) are written in the M5 specification of the plan, one test or more per ID.
 - `@belisama/vue`'s suggestion controls are the maintainer's code, built on `suggestionsOf` and the commands; agents may review and test them.
 - A demo page shows suggestions from a fake source and dictation from fake text, with no network.
-- A manual check for the maintainer (MC-4): keyboard review of suggestions with a screen reader, the default keys on AZERTY, and dictation during a composition with dead keys.
+- A manual check for the maintainer (MC-4): keyboard review of suggestions with a screen reader, the demo's keys on AZERTY, and dictation during a composition with dead keys. NVDA on Windows is not available on the workstation: its conflicts are avoided by shipping no default keys, and the remaining risk is recorded.
+
+## Review
+
+An independent, read-only review of the version of 16:50 (`ea177af`, delegated at 16:53) concluded **reject as written**: 2 blockers, 9 major, 6 minor and 3 nits. This version of 16:57 answers all of them:
+
+- **B1** (the default encoder hides mark and attribute changes): belisama's own encoder, and `unchanged` refusals (section 3).
+- **B2** (showing could load a remote image, and serialised slices nest badly): text-only widgets and placeholders, block-side widgets, and a test (section 3).
+- **M1** (step maps miss mark and attribute edits): slice comparison and edge rule (section 3).
+- **M2** (text replacement under-specified): `insertText` semantics, no line breaks, one textblock, object characters in `expected` (section 2).
+- **M3** (fragments without slice semantics): `inline` and `blocks`, `fragmentFromJSON`, exact slices (section 2).
+- **M4** (size and line gates): amendments (section 8).
+- **M5** (no channel for outcomes): `SuggestionEvent` and named runs (section 4).
+- **M6** (state-only dispatches and history): the guard and `addToHistory: false` (section 4).
+- **M7** (default keys collide with screen readers): no default keys (section 5).
+- **M8** (screen readers cannot tell what changed): `del`, `ins` and announced texts (section 5).
+- **M9** (the AI package contradicted itself): ports in every call, the network check, lugos (section 7).
+- **Minor:** the dictation bookmark (section 6); current suggestion and `applyAll` order (sections 4 and 5); `mismatch` against `stale` (section 2); quote anchoring (section 7); `label` (section 2); amendments and the exact pin (section 8).
+- **Nits:** insertion styles (section 5); non-breaking strings (section 5); collected streaming answers (section 7).
 
 ## Follow-ups
 
-- M5 specification and tasks in the [plan](../context/plan.md#m5--specification-proposed), after an independent review of this ADR.
-- If the maintainer chooses option A or B in question 2, `@belisama/ai` waits for `@lugos/core` on npm; the `core` tasks do not.
+- M5 specification and criteria in the [plan](../context/plan.md#m5--specification-proposed), once this ADR is accepted.
+- An amendment adding `@belisama/ai/lugos` once `@lugos/core` is on npm, if the maintainer wants it.
