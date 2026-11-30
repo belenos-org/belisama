@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // Canonical JSON (ADR 0003, section 5): ProseMirror's JSON form, loaded back through the schema.
 import type { Node, Schema } from 'prosemirror-model'
+import { refusalOf } from './definitions.ts'
 import { DocumentError } from './errors.ts'
 
 /** The JSON form of a node, as `getJSON` returns it and `setJSON` accepts it. */
@@ -12,7 +13,8 @@ export type NodeJSON = {
   text?: string
 }
 
-/** Builds a checked document from JSON, or throws a `DocumentError`; unknown nodes are refused. */
+/** Builds a checked document from JSON, or throws a `DocumentError`; unknown nodes and
+ * attributes that fail a validator are refused. */
 export function documentFromJSON(schema: Schema, json: unknown): Node {
   let doc: Node
   try {
@@ -25,6 +27,11 @@ export function documentFromJSON(schema: Schema, json: unknown): Node {
   if (doc.type !== schema.topNodeType) {
     throw new DocumentError(`not a document: ${doc.type.name}`)
   }
+  // The definitions' validators: one failure refuses the whole document (ADR 0003, section 3).
+  doc.descendants((node) => {
+    const reason = refusalOf(node)
+    if (reason !== null) throw new DocumentError(reason)
+  })
   return doc
 }
 

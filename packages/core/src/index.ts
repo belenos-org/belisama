@@ -2,6 +2,21 @@
 // The main entry of @belisama/core (ADR 0003, section 10).
 
 export type { Outcome, Settled } from './composition.ts'
+export {
+  type Attrs,
+  type CommandFactory,
+  type CustomMarkdown,
+  type Definition,
+  defineMark,
+  defineNode,
+  insertNode,
+  type MarkDefinition,
+  type MarkdownMapping,
+  type NodeDefinition,
+  type NodeViewContext,
+  type NodeViewFactory,
+  type Validator,
+} from './definitions.ts'
 export { createEditor, type Editor, type EditorOptions } from './editor.ts'
 export { ConfigurationError, DocumentError } from './errors.ts'
 export type { NodeJSON } from './json.ts'

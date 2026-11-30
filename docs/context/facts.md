@@ -117,6 +117,13 @@ Read with `curl -sL` (and `html2text`) on 2026-11-30 between 00:44 and 00:46 CET
 - **HTML serialisation of happy-dom 21.0.4**, observed on 2026-11-30 at 00:55 CET in the pinned Bun image (`outerHTML` of a `p` with a `title` attribute and text, both holding `<`, `>`, `&`, `"` and U+00A0): `<p title="a<b>&amp;&quot;c ">x&nbsp;&lt;y&gt;&amp;"</p>`. Text escapes `&`, `<`, `>` and U+00A0; attribute values escape `&` and `"` only. Whether current browsers also escape `<` and `>` in attribute values was not checked.
 - Not verified: how screen readers (VoiceOver, NVDA, Orca) announce `aria-activedescendant` on a `textbox` rather than a `combobox`. The manual criterion MC-2 checks it.
 
+## 1f. ProseMirror behaviour observed in M1-T5 (2026-11-30, 01:37 CET)
+
+Observed in the pinned Bun image with prosemirror-model 1.25.13 (and read in its `dist/index.js`):
+
+- `NodeType.createAndFill()` without attributes passes `null` to `computeAttrs`, which reads `value && value[name]`: a required attribute (no `default`) gets `null` instead of raising "No value supplied for attribute". With an attribute object that lacks the attribute, it does raise. `MarkType.create()` takes the same path.
+- `Node.check()` runs `checkAttrs`, which refuses attributes that the type does not declare ("Unsupported attribute").
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
