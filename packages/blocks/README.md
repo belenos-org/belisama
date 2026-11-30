@@ -1,6 +1,6 @@
 # @belisama/blocks
 
-> **Status: pre-alpha, not published.** Milestone M2 is in progress ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)). This README grows with each block; the figure (M2-T5) and the gallery (M2-T6) are done.
+> **Status: pre-alpha, not published.** Milestone M2 is in progress ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)). This README grows with each block; the figure (M2-T5), the gallery (M2-T6) and the quote with attribution (M2-T7) are done.
 
 ## Purpose
 
@@ -52,6 +52,16 @@ A gallery is a named group of figures: `div.belisama-gallery` with `role="group"
 - **Image picker.** With `pickImages`, the slash menu has a *Gallery* entry. It asks the picker for several images (`{ multiple: true }`) and inserts a gallery of the valid ones, as one undo step; when none is valid, or on a cancel, nothing is inserted beyond the removal of `/query`.
 - **Markdown.** A fenced block, ```` ```belisama:gallery ````, holding the gallery's canonical JSON: lossless, but not readable as Markdown images.
 
+## Quote with attribution
+
+A quotation and who said it, on the WHATWG pattern: `figure.belisama-quote > blockquote.belisama-quote-body + figcaption.belisama-quote-attribution`. `quote()` returns three node definitions — `quote`, `quote_body` (paragraphs, with an optional source address `cite`) and `quote_attribution` (inline text with marks) — so spread it: `extensions: [...quote()]`. A plain Markdown `>` quote stays core's `blockquote`.
+
+- **Source.** `cite` is `null` or a link target that passes core's link check with the editor's `linkProtocols`, on every path; the HTML renderer writes it as the `cite` attribute of the `blockquote`. A host narrows it further with `validate`, which receives `{ cite }`.
+- **Parsing.** Only the classes above are read as a quote, and the body and attribution only inside it: a foreign `<figure>` with a `<figcaption>`, or a stray `blockquote.belisama-quote-body`, stays what core makes of it.
+- **Keys.** Enter in the empty last paragraph of the body moves the caret to the end of the attribution (removing that paragraph unless it is the only one); Enter in the attribution makes a paragraph after the quote; Backspace at the start of an empty quote removes it. The quote and its attribution are isolating: Backspace and Delete never merge them with their neighbours, and headings, lists and quotes cannot be made in the body (paragraphs only).
+- **Slash entry.** *Quote with attribution* inserts an empty quote with the caret in its body.
+- **Markdown.** A fenced block, ```` ```belisama:quote ````, holding the quote's canonical JSON: lossless.
+
 ## API surface
 
 | Name | Kind | Description |
@@ -65,7 +75,11 @@ A gallery is a named group of figures: `div.belisama-gallery` with `role="group"
 | `gallery(options?)` | function | The gallery's node definition, for `extensions`, after `figure()`. Command `insertGallery(images)`; the slash entry `gallery` when `pickImages` is given. |
 | `GalleryOptions` | type | `{ strings?, pickImages?, validate? }`, as for the figure; `validate` receives the gallery's attributes (it has none) and may refuse galleries altogether. |
 | `insertGallery(images)` | function | A command that inserts a gallery of the valid `ImageChoice`s at the selection, never inside a caption; refused when none is valid. |
-| `BlockStrings`, `defaultBlockStrings` | type, constant | The strings of the blocks (`figureAlt`, `figureAltRequired`, `figureCredit`, `galleryLabel`, `slashImage`, `slashGallery`) and their English defaults; each factory takes a partial set. |
+| `quote(options?)` | function | The quote's three node definitions, to spread into `extensions`. Commands `insertQuote()` and `setQuoteSource(cite)`; the slash entry `quote`. |
+| `QuoteOptions` | type | `{ strings?, validate? }`; `validate` receives the body's attributes, `{ cite }`, after the link check. |
+| `insertQuote()` | function | A command that inserts an empty quote at the selection, never inside a caption, with the caret in its body. |
+| `setQuoteSource(cite)` | function | A command that sets the source address of the quote around the selection, or removes it with `null`; refused when the address fails the link check or `validate`. |
+| `BlockStrings`, `defaultBlockStrings` | type, constant | The strings of the blocks (`figureAlt`, `figureAltRequired`, `figureCredit`, `galleryLabel`, `slashImage`, `slashGallery`, `slashQuote`) and their English defaults; each factory takes a partial set. |
 
 The port types (`ImageChoice`, `ImagePicker`) are exported by `@belisama/core`.
 

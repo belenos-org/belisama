@@ -6,4 +6,5 @@ export const packageName = '@belisama/blocks'
 
 export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts'
 export { type GalleryOptions, gallery, insertGallery } from './gallery.ts'
+export { insertQuote, type QuoteOptions, quote, setQuoteSource } from './quote.ts'
 export { type BlockStrings, defaultBlockStrings } from './strings.ts'

@@ -15,6 +15,8 @@ export type BlockStrings = {
   slashImage: string
   /** Label of the slash entry that asks the image picker for several images. */
   slashGallery: string
+  /** Label of the slash entry that inserts a quote with attribution. */
+  slashQuote: string
 }
 
 export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
@@ -24,6 +26,7 @@ export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
   galleryLabel: 'Image gallery',
   slashImage: 'Image',
   slashGallery: 'Gallery',
+  slashQuote: 'Quote with attribution',
 })
 
 /** The host's strings over the defaults. */

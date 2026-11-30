@@ -84,4 +84,23 @@
   .belisama-gallery > .belisama-figure {
     margin: 0;
   }
+
+  /* A quote: the body marked by a rule at its start, the attribution under it. */
+  .belisama-quote {
+    margin: var(--belisama-space) 0;
+  }
+
+  .belisama-quote-body {
+    margin: 0;
+    padding-inline-start: var(--belisama-space);
+    border-inline-start: 4px solid var(--belisama-quote-rule, var(--belisama-color-border));
+  }
+
+  /* The attribution stays a target even while empty, so that it can be reached with a pointer. */
+  .belisama-quote-attribution {
+    min-height: var(--belisama-target-size);
+    margin-top: calc(var(--belisama-space) / 2);
+    padding-inline-start: var(--belisama-space);
+    color: var(--belisama-quote-attribution-color, var(--belisama-color-text));
+  }
 }

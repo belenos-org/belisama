@@ -49,7 +49,24 @@ export declare function gallery(options?: GalleryOptions): NodeDefinition;
 export declare const packageName = "@belisama/blocks";
 export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts';
 export { type GalleryOptions, gallery, insertGallery } from './gallery.ts';
+export { insertQuote, type QuoteOptions, quote, setQuoteSource } from './quote.ts';
 export { type BlockStrings, defaultBlockStrings } from './strings.ts';
+// quote.d.ts
+import { type NodeDefinition, type Validator } from '@belisama/core';
+import { type Command } from 'prosemirror-state';
+import { type BlockStrings } from './strings.ts';
+export type QuoteOptions = {
+    /** The slash entry's label; English default. */
+    readonly strings?: Partial<BlockStrings>;
+    /** The host's rule for the source: it receives `{ cite }`, after the link check. */
+    readonly validate?: Validator;
+};
+/** Inserts an empty quote at the selection, never inside a caption, with the caret in its body. */
+export declare const insertQuote: () => Command;
+/** Sets the source address of the quote around the selection; `null` removes it. */
+export declare const setQuoteSource: (cite: unknown) => Command;
+/** The three node definitions of the quote: `quote`, `quote_body` and `quote_attribution`. */
+export declare function quote(options?: QuoteOptions): NodeDefinition[];
 // strings.d.ts
 export type BlockStrings = {
     /** Label of the figure's alternative-text field. */
@@ -64,6 +81,8 @@ export type BlockStrings = {
     slashImage: string;
     /** Label of the slash entry that asks the image picker for several images. */
     slashGallery: string;
+    /** Label of the slash entry that inserts a quote with attribution. */
+    slashQuote: string;
 };
 export declare const defaultBlockStrings: Readonly<BlockStrings>;
 /** The host's strings over the defaults. */
