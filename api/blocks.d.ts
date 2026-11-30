@@ -109,6 +109,8 @@ export declare function quote(options?: QuoteOptions): NodeDefinition[];
 export type BlockStrings = {
     /** Label of the figure's alternative-text field. */
     figureAlt: string;
+    /** Shown after that label; hidden from screen readers, which hear `aria-required`. */
+    figureRequired: string;
     /** Shown while the alternative text is blank. */
     figureAltRequired: string;
     /** Label of the figure's credit field. */

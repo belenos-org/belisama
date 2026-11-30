@@ -5,8 +5,23 @@ import './support/dom.ts' // first: the DOM globals exist before ProseMirror is 
 import { TextSelection } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
 import { type Editor, insertBlock, type NodeJSON } from '../src/index.ts'
-import { closeAll, doc, find, li, open, p, press, quote, type, ul } from './support/editing.ts'
-import { testCaption } from './support/test-image.ts'
+import {
+  closeAll,
+  doc,
+  find,
+  hr,
+  li,
+  open,
+  p,
+  press,
+  quote,
+  selectNode,
+  strong,
+  text,
+  type,
+  ul,
+} from './support/editing.ts'
+import { testBox, testCaption } from './support/test-image.ts'
 
 afterEach(closeAll)
 
@@ -135,5 +150,59 @@ describe('FR-C5: core keys decline in an isolating textblock', () => {
     expect(nested.getJSON()).toEqual(
       doc(ul(li(p('item'), caption('Caption'), { type: 'horizontal_rule' }))),
     )
+  })
+
+  it('FR-C5: a block inserted inside an isolating block that cannot hold it lands after it, unsplit', () => {
+    const box = (...paragraphs: NodeJSON[]): NodeJSON => ({ type: 'test_box', content: paragraphs })
+    const editor = open(doc(box(p('one two'), p('three')), p('after')), {
+      extensions: [testBox],
+    })
+    const { view } = editor
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, find(editor, 'one two') + 3)),
+    )
+    expect(editor.run('insertHorizontalRule')).toBe('done')
+    expect(editor.getJSON()).toEqual(doc(box(p('one two'), p('three')), hr, p('after')))
+  })
+
+  it('FR-C5: a block inserted while a node is selected lands after it instead of replacing it', () => {
+    const editor = open(doc(p('before'), hr, p('after')))
+    selectNode(editor, 'horizontal_rule')
+    expect(editor.run('insertHorizontalRule')).toBe('done')
+    expect(editor.getJSON()).toEqual(doc(p('before'), hr, hr, p('after')))
+  })
+
+  it('FR-C5: blocks pasted into a caption become its inline content, joined by spaces', () => {
+    const editor = open(doc(caption('sea cap'), p('after')), { extensions })
+    const { view } = editor
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, find(editor, 'sea cap') + 3)),
+    )
+    view.pasteHTML('<p>one</p><ul><li><p>two <strong>b</strong></p></li></ul><hr><h2>three</h2>')
+    expect(editor.getJSON()).toEqual(
+      doc(
+        {
+          type: 'test_caption',
+          content: [text('seaone two '), text('b', strong), text(' three cap')],
+        },
+        p('after'),
+      ),
+    )
+  })
+
+  it('FR-C5: a paste that would split an isolating block gives its text in place; paragraphs paste as usual', () => {
+    const box = (...paragraphs: NodeJSON[]): NodeJSON => ({ type: 'test_box', content: paragraphs })
+    const editor = open(doc(box(p('one two')), p('after')), { extensions: [testBox] })
+    const { view } = editor
+    const caret = () =>
+      view.dispatch(
+        view.state.tr.setSelection(TextSelection.create(view.state.doc, find(editor, 'one') + 3)),
+      )
+    caret()
+    view.pasteHTML('<hr><h2>Title</h2>')
+    expect(editor.getJSON()).toEqual(doc(box(p('oneTitle two')), p('after')))
+    caret()
+    view.pasteHTML('<p>A</p><p>B</p>')
+    expect(editor.getJSON()).toEqual(doc(box(p('oneA'), p('BTitle two')), p('after')))
   })
 })

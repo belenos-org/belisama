@@ -106,7 +106,7 @@ const leaveCaption: Command = (state, dispatch, view) =>
 const toFields: Command = (state, dispatch, view) => {
   const found = figureAt(state)
   const dom = found && view ? (view.nodeDOM(found.pos) as HTMLElement | null) : null
-  const field = dom?.querySelector<HTMLInputElement>('input.belisama-figure-alt')
+  const field = dom?.querySelector<HTMLInputElement>('input.belisama-figure-alt-field')
   if (!field) return false
   if (dispatch) field.focus()
   return true
@@ -141,6 +141,45 @@ function attrsFromDOM(dom: HTMLElement): Attrs | false {
     width: dimension(img.getAttribute('width')),
     height: dimension(img.getAttribute('height')),
   }
+}
+
+/** Elements that sit in a line of text; an image beside text or one of them is not a figure. */
+const INLINE = new Set(
+  'A ABBR B BDI BDO CITE CODE DFN EM FONT I KBD LABEL MARK PICTURE Q S SAMP SMALL SPAN STRONG SUB SUP TIME U VAR'.split(
+    ' ',
+  ),
+)
+
+/** Whether `node`, a sibling of an image, leaves it standing alone: blank text, a break, an image or a block. */
+const besideAlone = (node: ChildNode) =>
+  node.nodeType === 3
+    ? (node.textContent ?? '').trim() === ''
+    : node.nodeType !== 1 || !INLINE.has(node.nodeName)
+
+/**
+ * Whether a pasted image stands alone in its block, through inline wrappers that hold only it
+ * (`<p><span><img></span></p>`): only then is it a figure (ADR 0004, section 6). An image in a
+ * line of text — an emoji, an icon, a tracking pixel — is dropped, and the line stays whole.
+ */
+function standsAlone(img: HTMLElement): boolean {
+  let element: Element = img
+  const only = (inside: Element) =>
+    [...(inside.parentElement?.childNodes ?? [])].every(
+      (node) => node === inside || besideAlone(node),
+    )
+  while (element.parentElement && INLINE.has(element.parentElement.nodeName) && only(element)) {
+    element = element.parentElement
+  }
+  return only(element)
+}
+
+/** The parts a foreign figure may have to be read as one: an image, wrappers and a caption. */
+const FIGURE_PARTS = new Set(['IMG', 'PICTURE', 'A', 'SPAN', 'FIGCAPTION'])
+
+/** A pasted figure: read as one only when it holds an image, wrappers and a caption, nothing else. */
+function figureFromDOM(dom: HTMLElement): Attrs | false {
+  if ([...dom.children].some((child) => !FIGURE_PARTS.has(child.nodeName))) return false
+  return attrsFromDOM(dom)
 }
 
 /** The caption of a pasted figure, its credit left out; an empty element when it has none. */
@@ -194,16 +233,23 @@ function rewriteImages(tokens: Token[], schema: Schema): Token[] {
 
 type Writer = { write(text: string): void; closeBlock(node: Node): void }
 
-/** `![alt](src "caption")`, escaped so that it reads back the same (ADR 0004, section 6). */
+/** Line breaks become spaces: a Markdown image holds one line of text. */
+const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ')
+
+/**
+ * `![alt](src "caption")`, escaped so that it reads back the same (ADR 0004, section 6): Markdown
+ * punctuation in the alternative text, backslashes and entities everywhere; markdown-it
+ * percent-encodes what a URL may not hold.
+ */
 function writeFigure(state: Writer, node: Node): void {
-  const alt = String(node.attrs.alt).replace(/[\\[\]*_`<>&!]/g, '\\$&')
-  const src = String(node.attrs.src)
+  const alt = oneLine(String(node.attrs.alt)).replace(/[\\[\]*_`<>&!]/g, '\\$&')
+  const src = String(node.attrs.src).replace(/[\\&]/g, '\\$&')
   const destination = /[\s()<>]/.test(src) ? `<${src.replace(/[<>]/g, encodeURIComponent)}>` : src
   let caption = ''
   node.forEach((child) => {
     caption += child.isText ? (child.text ?? '') : ' '
   })
-  const title = caption ? ` "${caption.replace(/[\\"]/g, '\\$&')}"` : ''
+  const title = caption ? ` "${oneLine(caption).replace(/[\\"&]/g, '\\$&')}"` : ''
   state.write(`![${alt}](${destination}${title})`)
   state.closeBlock(node)
 }
@@ -217,7 +263,9 @@ function figureView(context: NodeViewContext, strings: Readonly<BlockStrings>, i
     if (className) created.className = className
     return created
   }
-  const dom = element('figure', 'belisama-figure')
+  // The fields sit beside the figure, not in it: a figcaption must stay its first or last child.
+  const dom = element('div', 'belisama-figure-view')
+  const figureDOM = element('figure', 'belisama-figure')
   const img = element('img')
   // The image loads from the document's address: no referrer, and only when it is shown.
   img.setAttribute('referrerpolicy', 'no-referrer')
@@ -226,10 +274,17 @@ function figureView(context: NodeViewContext, strings: Readonly<BlockStrings>, i
   const caption = element('figcaption', 'belisama-figure-caption')
   const fields = element('div', 'belisama-figure-fields')
   fields.contentEditable = 'false'
-  const field = (label: string, className: string) => {
+  const field = (label: string, className: string, marker?: string) => {
     const wrapper = element('label', 'belisama-figure-field')
     const text = element('span', 'belisama-figure-label')
     text.textContent = label
+    if (marker) {
+      // Seen, not read: aria-required already says it.
+      const seen = element('span', 'belisama-figure-required')
+      seen.setAttribute('aria-hidden', 'true')
+      seen.textContent = marker
+      text.append(' ', seen)
+    }
     const input = element('input', className)
     input.type = 'text'
     input.tabIndex = -1
@@ -237,15 +292,16 @@ function figureView(context: NodeViewContext, strings: Readonly<BlockStrings>, i
     fields.append(wrapper)
     return input
   }
-  const alt = field(strings.figureAlt, 'belisama-figure-alt')
+  const alt = field(strings.figureAlt, 'belisama-figure-alt-field', strings.figureRequired)
   alt.setAttribute('aria-required', 'true')
+  // A polite status, always present so that its message is announced when it appears.
   const error = element('p', 'belisama-figure-error')
   error.id = id
-  error.hidden = true
-  error.textContent = strings.figureAltRequired
+  error.setAttribute('role', 'status')
   fields.append(error)
-  const credit = field(strings.figureCredit, 'belisama-figure-credit')
-  dom.append(img, caption, fields)
+  const credit = field(strings.figureCredit, 'belisama-figure-credit-field')
+  figureDOM.append(img, caption)
+  dom.append(figureDOM, fields)
 
   const show = (current: Node) => {
     for (const name of ['src', 'alt', 'width', 'height'] as const) {
@@ -258,7 +314,7 @@ function figureView(context: NodeViewContext, strings: Readonly<BlockStrings>, i
     if (document.activeElement !== credit) credit.value = String(current.attrs.credit)
   }
   const invalid = (blank: boolean) => {
-    error.hidden = !blank
+    error.textContent = blank ? strings.figureAltRequired : ''
     if (blank) {
       alt.setAttribute('aria-invalid', 'true')
       alt.setAttribute('aria-describedby', id)
@@ -272,6 +328,7 @@ function figureView(context: NodeViewContext, strings: Readonly<BlockStrings>, i
     if (name === 'alt' && input.value.trim() === '') {
       input.value = String(node.attrs.alt) // the last valid text
       invalid(false)
+      error.textContent = strings.figureAltRequired // says why, until the next edit
       return
     }
     if (input.value === node.attrs[name]) return
@@ -372,8 +429,8 @@ export function figure(options: FigureOptions = {}): NodeDefinition {
         height: { default: null },
       },
       parseDOM: [
-        { tag: 'figure', getAttrs: attrsFromDOM, contentElement: captionOf },
-        { tag: 'img', getAttrs: attrsFromDOM },
+        { tag: 'figure', getAttrs: figureFromDOM, contentElement: captionOf },
+        { tag: 'img', getAttrs: (dom) => standsAlone(dom) && attrsFromDOM(dom) },
       ],
       toDOM,
     },

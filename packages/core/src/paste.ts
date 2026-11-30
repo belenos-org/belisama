@@ -3,7 +3,7 @@
 // through the schema only; this plugin then drops each node or mark that fails its validator or
 // whose render the registry refuses, and keeps its text.
 import { Fragment, type Mark, type Node, type Schema, Slice } from 'prosemirror-model'
-import { Plugin } from 'prosemirror-state'
+import { type EditorState, Plugin, type Transaction } from 'prosemirror-state'
 import { ownRefusal } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 
@@ -64,17 +64,90 @@ function openDepth(fragment: Fragment, side: 'first' | 'last', wanted: number): 
   return depth
 }
 
+/**
+ * Blocks pasted into an isolating textblock such as a caption (ADR 0004, section 5) become its
+ * inline content, one block after another with a space between, so that the caption is never
+ * split; marks and inline nodes the caption does not allow keep their text only.
+ */
+function inlineIn(slice: Slice, parent: Node, schema: Schema): Slice {
+  if (!parent.isTextblock || !parent.type.spec.isolating) return slice
+  return inlineFor(slice, parent, schema)
+}
+
+/** The inline content of a slice's blocks, joined by spaces, as `parent` allows it. */
+function inlineFor(slice: Slice, parent: Node, schema: Schema): Slice {
+  let blocks = false
+  slice.content.forEach((node) => {
+    blocks ||= node.isBlock
+  })
+  if (!blocks) return slice
+  const groups: Node[][] = []
+  const collect = (fragment: Fragment) =>
+    fragment.forEach((node) => {
+      if (node.isTextblock) {
+        const group: Node[] = []
+        node.content.forEach((child) => {
+          group.push(child)
+        })
+        groups.push(group)
+      } else if (node.isLeaf) {
+        if (node.textContent !== '') groups.push([schema.text(node.textContent)])
+      } else collect(node.content)
+    })
+  collect(slice.content)
+  const nodes: Node[] = []
+  for (const group of groups.filter((nodesOf) => nodesOf.length > 0)) {
+    if (nodes.length > 0) nodes.push(schema.text(' '))
+    for (const node of group) {
+      const marks = node.marks.filter((mark) => parent.type.allowsMarkType(mark.type))
+      if (node.isText) nodes.push(node.mark(marks))
+      else if (parent.type.validContent(Fragment.from(node))) nodes.push(node.mark(marks))
+      else if (node.textContent !== '') nodes.push(schema.text(node.textContent, marks))
+    }
+  }
+  return new Slice(Fragment.fromArray(nodes), 0, 0)
+}
+
+/** Whether `tr` keeps the isolating ancestor of the old selection at `depth` in one piece. */
+function keepsWhole(tr: Transaction, state: EditorState, depth: number): boolean {
+  const { $from } = state.selection
+  const start = tr.mapping.map($from.before(depth), -1)
+  const end = tr.mapping.map($from.after(depth), 1)
+  const node = tr.doc.nodeAt(start)
+  return node?.type === $from.node(depth).type && start + node.nodeSize === end
+}
+
 export function cleanPaste(schema: Schema): Plugin {
   return new Plugin({
     props: {
-      transformPasted(slice) {
+      // A paste that would split an isolating block, such as a quote whose body cannot hold the
+      // pasted blocks, gives their text in place instead (ADR 0004, section 5).
+      handlePaste(view, _event, slice) {
+        const { state } = view
+        const { $from } = state.selection
+        const parent = $from.parent
+        if (!parent.isTextblock) return false
+        for (let depth = 1; depth < $from.depth; depth++) {
+          if (!$from.node(depth).type.spec.isolating) continue
+          if (keepsWhole(state.tr.replaceSelection(slice), state, depth)) return false
+          const inline = inlineFor(slice, parent, schema)
+          view.dispatch(
+            state.tr.replaceSelection(inline).scrollIntoView().setMeta('uiEvent', 'paste'),
+          )
+          return true
+        }
+        return false
+      },
+      transformPasted(slice, view) {
         const content = clean(slice.content, schema)
-        if (content.eq(slice.content)) return slice
-        return new Slice(
-          content,
-          openDepth(content, 'first', slice.openStart),
-          openDepth(content, 'last', slice.openEnd),
-        )
+        const cleaned = content.eq(slice.content)
+          ? slice
+          : new Slice(
+              content,
+              openDepth(content, 'first', slice.openStart),
+              openDepth(content, 'last', slice.openEnd),
+            )
+        return inlineIn(cleaned, view.state.selection.$from.parent, schema)
       },
     },
   })

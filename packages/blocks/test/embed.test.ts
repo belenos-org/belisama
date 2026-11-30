@@ -14,7 +14,7 @@ import { getMarkdown, setMarkdown } from '@belisama/core/markdown'
 import { NodeSelection } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defaultBlockStrings, embed } from '../src/index.ts'
-import './support/dom.ts' // first: the DOM globals exist before ProseMirror
+import { testWindow } from './support/dom.ts' // first: the DOM globals exist before ProseMirror
 import {
   caretIn,
   closeAll,
@@ -46,6 +46,7 @@ const HOSTILE: unknown[] = [
   'file:///etc/passwd',
   '',
   'https://example.org/\uFFFD',
+  '%6Aavascript:alert(1)',
   null,
   3,
 ]
@@ -98,6 +99,21 @@ describe('FR-E1: an embed is a link', () => {
     expect(
       editor.view.dom.querySelectorAll('iframe, video, audio, img, object, [src]').length,
     ).toBe(0)
+  })
+
+  it('FR-E1: a plain click on the link in the editor does not leave the page; a modified click is left to the browser', () => {
+    const editor = open(doc(em(URL_A, 'A talk')), withEmbed())
+    const link = editor.view.dom.querySelector('.belisama-embed a') as HTMLElement
+    const click = (init: Record<string, unknown>) => {
+      const event = new testWindow.MouseEvent('click', { bubbles: true, cancelable: true, ...init })
+      link.dispatchEvent(event as unknown as Event)
+      return event.defaultPrevented
+    }
+    expect(click({ button: 0 })).toBe(true)
+    for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
+      expect(click({ button: 0, [modifier]: true }), modifier).toBe(false)
+    }
+    expect(click({ button: 1 })).toBe(false)
   })
 
   it('FR-E1: JSON, Markdown and pasted HTML come back exactly', () => {
@@ -194,6 +210,8 @@ describe('FR-E3: hostile addresses', () => {
       expect(editor.getJSON().content?.filter((child) => child.type === 'embed')).toEqual([
         em(URL_A),
       ])
+      // Dropped as a link is: its text stays.
+      if (typeof url === 'string') expect(JSON.stringify(editor.getJSON())).toContain('Kept text')
       setMarkdown(editor, `\`\`\`belisama:embed\n${JSON.stringify({ attrs: { url } })}\n\`\`\``)
       expect(JSON.stringify(editor.getJSON())).not.toContain('"embed"')
       expect(() => renderHTML(doc(em(url as string)), withEmbed())).toThrow(DocumentError)
@@ -284,6 +302,7 @@ describe('The embed picker, FR-B2, FR-B3, FR-B5', () => {
     expect(editor.run('insertEmbed', { url: other })).toBe('refused')
     expect(editor.run('insertEmbed', { url: URL_A })).toBe('done')
     editor.view.pasteHTML(renderHTML(doc(em(other)), withEmbed()))
-    expect(JSON.stringify(editor.getJSON())).not.toContain('other.example/v"')
+    const embeds = (editor.getJSON().content ?? []).filter((child) => child.type === 'embed')
+    expect(embeds).toEqual([em(URL_A)])
   })
 })

@@ -52,3 +52,16 @@ export const testSource = defineNode({
     insertTestSource: (attrs?: Record<string, unknown>) => insertNode('test_source', attrs),
   },
 })
+
+/** An isolating block of paragraphs, as a quote's body inside its figure (ADR 0004, section 8). */
+export const testBox = defineNode({
+  name: 'test_box',
+  spec: {
+    group: 'block',
+    content: 'paragraph+',
+    isolating: true,
+    parseDOM: [{ tag: 'section.test-box' }],
+    toDOM: () => ['section', { class: 'test-box' }, 0],
+  },
+  markdown: 'fenced',
+})

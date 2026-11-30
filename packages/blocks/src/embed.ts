@@ -89,6 +89,16 @@ function embedView(context: NodeViewContext, policy: EmbedPolicy | undefined) {
   const link = document.createElement('a')
   link.className = 'belisama-embed-link'
   dom.append(link)
+  // A plain click edits, it does not leave the page; a modified or middle click opens the link.
+  const controller = new AbortController()
+  link.addEventListener(
+    'click',
+    (event) => {
+      const modified = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+      if (event.button === 0 && !modified) event.preventDefault()
+    },
+    { signal: controller.signal },
+  )
   let frame: HTMLElement | null = null
   let hosted: Hosted | null = null
 
@@ -136,7 +146,10 @@ function embedView(context: NodeViewContext, policy: EmbedPolicy | undefined) {
     },
     stopEvent: (event: Event) => frame?.contains(event.target as globalThis.Node | null) ?? false,
     ignoreMutation: () => true,
-    destroy: release,
+    destroy: () => {
+      controller.abort()
+      release()
+    },
   }
 }
 
@@ -151,6 +164,8 @@ export function embed(options: EmbedOptions = {}): NodeDefinition {
       atom: true,
       draggable: false,
       attrs: { url: {}, title: { default: '' } },
+      // The text a refused embed leaves on paste, as a refused link leaves its text.
+      leafText: labelOf,
       parseDOM: [{ tag: 'figure.belisama-embed', priority: 60, getAttrs: attrsFromDOM }],
       toDOM: (node) => [
         'figure',

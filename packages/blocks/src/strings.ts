@@ -5,6 +5,8 @@
 export type BlockStrings = {
   /** Label of the figure's alternative-text field. */
   figureAlt: string
+  /** Shown after that label; hidden from screen readers, which hear `aria-required`. */
+  figureRequired: string
   /** Shown while the alternative text is blank. */
   figureAltRequired: string
   /** Label of the figure's credit field. */
@@ -22,7 +24,8 @@ export type BlockStrings = {
 }
 
 export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
-  figureAlt: 'Alternative text (required)',
+  figureAlt: 'Alternative text',
+  figureRequired: '(required)',
   figureAltRequired: 'Describe the image: the alternative text cannot be empty.',
   figureCredit: 'Credit',
   galleryLabel: 'Image gallery',

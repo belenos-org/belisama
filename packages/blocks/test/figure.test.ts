@@ -67,17 +67,36 @@ describe('FR-F1: round trips', () => {
     expect(editor.getJSON().content?.find((child) => child.type === 'figure')).toEqual(FULL)
   })
 
-  it('FR-F1: a foreign figure, and an image with alternative text, are pasted as figures', () => {
+  it('FR-F1: a foreign figure, and an image alone in its block, are pasted as figures', () => {
     const editor = open(doc(p('')), withFigure())
     editor.view.pasteHTML(
-      '<figure><img src="https://example.org/a.jpg" alt="Sea" width="x"><figcaption>The <em>sea</em></figcaption></figure><p>Text <img src="/b.png" alt="Sky"> more</p>',
+      '<figure><img src="https://example.org/a.jpg" alt="Sea" width="x"><figcaption>The <em>sea</em></figcaption></figure><p><span><img src="/b.png" alt="Sky"></span></p><img src="/c.png" alt="Cloud">',
     )
     const figures = (editor.getJSON().content ?? []).filter((child) => child.type === 'figure')
     expect(figures).toEqual([
       fig({ src: 'https://example.org/a.jpg', alt: 'Sea' }, 'The ', text('sea', { type: 'em' })),
       fig({ src: '/b.png', alt: 'Sky' }),
+      fig({ src: '/c.png', alt: 'Cloud' }),
     ])
-    expect(JSON.stringify(editor.getJSON())).toContain('more')
+  })
+
+  it('FR-F1: an image inside a line of text is not a figure; the line stays whole', () => {
+    const editor = open(doc(p('')), withFigure())
+    editor.view.pasteHTML(
+      '<p>Great news <img class="emoji" src="https://cdn.example.org/party.png" alt="party"> see you</p>',
+    )
+    expect(editor.getJSON()).toEqual(doc(p('Great news see you')))
+  })
+
+  it('FR-F1: a foreign figure holding more than an image and a caption is read as its parts', () => {
+    const editor = open(doc(p('')), withFigure())
+    editor.view.pasteHTML(
+      '<figure><img src="/a.png" alt="A"><p>Important paragraph</p><figcaption>Cap</figcaption></figure>',
+    )
+    const json = JSON.stringify(editor.getJSON())
+    expect(json).toContain('Important paragraph')
+    expect(json).toContain('Cap')
+    expect(json).toContain('"src":"/a.png"')
   })
 })
 
@@ -131,6 +150,19 @@ describe('FR-F3: the node view', () => {
     expect(alt.value).toBe('A cat on a mat')
     expect(credit.value).toBe('Photo: Ana')
     expect(alt.tabIndex).toBe(-1)
+    // The fields sit beside the figure, whose figcaption stays its last child (WHATWG).
+    const shown = editor.view.nodeDOM(0) as HTMLElement
+    expect(shown.className).toContain('belisama-figure-view')
+    const figureDOM = shown.querySelector('figure.belisama-figure') as HTMLElement
+    expect([...figureDOM.children].map((child) => child.tagName)).toEqual(['IMG', 'FIGCAPTION'])
+    expect(shown.querySelector('.belisama-figure-fields')?.parentElement).toBe(shown)
+    expect([alt.className, credit.className]).toEqual([
+      'belisama-figure-alt-field',
+      'belisama-figure-credit-field',
+    ])
+    // "Required" is said once: by aria-required, the visible marker being hidden from readers.
+    const marker = alt.closest('label')?.querySelector('[aria-hidden="true"]')
+    expect(marker?.textContent).toBe(defaultBlockStrings.figureRequired)
   })
 
   it('FR-F3: each commit is one undo step; a blank text is refused and the last valid one restored', () => {
@@ -141,13 +173,24 @@ describe('FR-F3: the node view', () => {
     credit.value = 'Ana'
     press(editor, { key: 'Enter' }, credit)
     expect(attrsOf(editor)).toMatchObject({ alt: 'A grey cat', credit: 'Ana' })
+    const status = editor.view.dom.querySelector('[role="status"]') as HTMLElement
+    expect(status.textContent).toBe('')
     alt.value = '   '
     fire(alt, 'input')
     expect(alt.getAttribute('aria-invalid')).toBe('true')
+    expect(status.textContent).toBe(defaultBlockStrings.figureAltRequired)
+    expect(alt.getAttribute('aria-describedby')).toBe(status.id)
     fire(alt, 'change')
     expect(attrsOf(editor)?.alt).toBe('A grey cat')
     expect(alt.value).toBe('A grey cat')
     expect(alt.hasAttribute('aria-invalid')).toBe(false)
+    // The message stays to explain the restored text, until the next edit.
+    expect(status.textContent).toBe(defaultBlockStrings.figureAltRequired)
+    alt.value = 'A grey cat!'
+    fire(alt, 'input')
+    expect(status.textContent).toBe('')
+    alt.value = 'A grey cat'
+    fire(alt, 'input')
     editor.run('undo')
     expect(attrsOf(editor)).toMatchObject({ alt: 'A grey cat', credit: '' })
     editor.run('undo')
@@ -247,6 +290,20 @@ describe('FR-F4: caption keys', () => {
   })
 })
 
+describe('FR-F4: paste into a caption', () => {
+  it('FR-F4: a figure or paragraphs pasted into a caption become its text; the image and credit are not copied', () => {
+    const SEA = { src: '/sea.jpg', alt: 'The sea' }
+    const editor = open(doc(fig(SEA, 'sea cap'), p('after')), withFigure())
+    caretIn(editor, 'figure', 3)
+    editor.view.pasteHTML(FULL_HTML)
+    caretIn(editor, 'figure', 'end')
+    editor.view.pasteHTML('<p>one</p><p>two</p>')
+    expect(editor.getJSON()).toEqual(
+      doc(fig(SEA, 'seaTom ', text('the', strong), ' cat capone two'), p('after')),
+    )
+  })
+})
+
 describe('FR-F5: Markdown', () => {
   it('FR-F5: an image alone in a paragraph becomes a figure and comes back the same', () => {
     const editor = open(doc(p('x')), withFigure())
@@ -266,6 +323,25 @@ describe('FR-F5: Markdown', () => {
     setMarkdown(editor, getMarkdown(editor))
     expect(editor.getJSON()).toEqual(
       doc(fig({ src: '/cat.png', alt: 'A cat on a mat' }, 'Tom the cat'), fig(CAT, 'One two')),
+    )
+  })
+
+  it('FR-F5: entities, backslashes and line breaks in a source, a caption or an alternative text come back as written', () => {
+    const editor = open(
+      doc(
+        fig({ src: '/a.png?x=1&amp;y=2', alt: 'Tom &amp; Jerry' }, '&amp; *x* \\ `y`'),
+        fig({ src: '/b.png', alt: 'two\nlines' }, 'line1\n\nline2'),
+        fig({ src: '/c\\_d.png', alt: 'C' }),
+      ),
+      withFigure(),
+    )
+    setMarkdown(editor, getMarkdown(editor))
+    expect(editor.getJSON()).toEqual(
+      doc(
+        fig({ src: '/a.png?x=1&amp;y=2', alt: 'Tom &amp; Jerry' }, '&amp; *x* \\ `y`'),
+        fig({ src: '/b.png', alt: 'two lines' }, 'line1 line2'),
+        fig({ src: '/c%5C_d.png', alt: 'C' }),
+      ),
     )
   })
 
@@ -362,9 +438,11 @@ describe('FR-F6, FR-A2: the image picker', () => {
     await settle()
     expect(editor.getJSON()).toEqual(doc(p()))
     choose(editor)
+    const before = editor.view.state.doc
     editor.destroy()
     requests[1]?.answer([CAT])
     await settle()
+    expect(editor.view.state.doc).toBe(before)
     const failing = open(
       doc(p('')),
       withFigure({ pickImages: () => Promise.reject(new Error('no')) }),

@@ -7,8 +7,13 @@
  * Load it after @belisama/core/style.css.
  */
 @layer belisama {
-  .belisama-figure {
+  .belisama-figure,
+  .belisama-figure-view {
     margin: var(--belisama-space) 0;
+  }
+
+  .belisama-figure-view > .belisama-figure {
+    margin: 0;
   }
 
   .belisama-figure img {
@@ -21,6 +26,11 @@
   .belisama-figure-caption {
     margin-top: calc(var(--belisama-space) / 2);
     color: var(--belisama-figure-caption-color, var(--belisama-color-text));
+  }
+
+  /* In the editor, an empty caption stays a target that a finger can reach. */
+  .belisama-figure-view .belisama-figure-caption {
+    min-height: var(--belisama-target-size);
   }
 
   .belisama-figure-credit {
@@ -69,19 +79,15 @@
     color: var(--belisama-figure-error-color, var(--belisama-color-text));
   }
 
-  .belisama-figure-error[hidden] {
-    display: none;
-  }
-
-  /* A gallery is one column on a narrow screen, then as many columns of at least 12rem as fit. */
+  /* A gallery is one column on a narrow screen, then as many columns of at least 10rem as fit. */
   .belisama-gallery {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
     gap: var(--belisama-space);
     margin: var(--belisama-space) 0;
   }
 
-  .belisama-gallery > .belisama-figure {
+  .belisama-gallery > * {
     margin: 0;
   }
 

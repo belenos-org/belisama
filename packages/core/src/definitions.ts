@@ -2,8 +2,17 @@
 // The extension API (ADR 0003, section 3): node and mark definitions, the frozen values from which
 // every schema of core is built, built-ins included.
 import type { InputRule } from 'prosemirror-inputrules'
-import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model'
-import { type Command, Selection, type Transaction } from 'prosemirror-state'
+import type {
+  Mark,
+  MarkSpec,
+  MarkType,
+  Node,
+  NodeSpec,
+  NodeType,
+  ResolvedPos,
+  Schema,
+} from 'prosemirror-model'
+import { type Command, NodeSelection, Selection, type Transaction } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import type { Outcome } from './composition.ts'
 import type { Strings } from './strings.ts'
@@ -244,23 +253,31 @@ export function insertBlock(
   return (state, dispatch) => {
     const node = build(state.schema)
     if (!node || nodeRefusal(node) !== null) return false
-    const { $from } = state.selection
+    const { selection } = state
     let tr: Transaction | undefined
     let pos = -1
-    if (!($from.parent.isTextblock && $from.parent.type.spec.isolating)) {
-      tr = state.tr.replaceSelectionWith(node)
-      tr.doc.descendants((child, at) => {
-        if (child === node) pos = at
-        return pos < 0
-      })
+    if (selection instanceof NodeSelection) {
+      // After the selected node, never in its place: a picker may answer once a node is selected.
+      const $end = state.doc.resolve(selection.to)
+      const index = $end.index()
+      pos = $end.parent.canReplaceWith(index, index, node.type)
+        ? $end.pos
+        : positionAfter($end, $end.depth - 1, node)
     } else {
-      for (let depth = $from.depth; depth > 0 && !tr; depth--) {
-        const index = $from.index(depth - 1) + 1
-        if (!$from.node(depth - 1).canReplaceWith(index, index, node.type)) continue
-        pos = $from.after(depth)
-        tr = state.tr.insert(pos, node)
-        tr.setSelection(Selection.near(tr.doc.resolve(pos + node.nodeSize)))
+      const outer = isolatingSplit(selection.$from, node)
+      if (outer === null) {
+        tr = state.tr.replaceSelectionWith(node)
+        tr.doc.descendants((child, at) => {
+          if (child === node) pos = at
+          return pos < 0
+        })
+      } else {
+        pos = positionAfter(selection.$from, outer, node)
       }
+    }
+    if (!tr && pos >= 0) {
+      tr = state.tr.insert(pos, node)
+      tr.setSelection(Selection.near(tr.doc.resolve(pos + node.nodeSize)))
     }
     if (!tr) return false
     if (caret === 'inside' && pos >= 0) {
@@ -270,4 +287,34 @@ export function insertBlock(
     dispatch?.(tr.scrollIntoView())
     return true
   }
+}
+
+/**
+ * The first position after the ancestor of `$at` at `depth + 1`, or after a further ancestor,
+ * where `node` may go; `-1` when there is none.
+ */
+function positionAfter($at: ResolvedPos, depth: number, node: Node): number {
+  for (let level = depth; level >= 0; level--) {
+    const index = $at.index(level) + 1
+    if ($at.node(level).canReplaceWith(index, index, node.type)) return $at.after(level + 1)
+  }
+  return -1
+}
+
+/**
+ * The depth of the parent of the outermost isolating node that inserting `node` at `$at` would
+ * split (ADR 0004, sections 3 and 5), or `null` when none would be.
+ */
+function isolatingSplit($at: ResolvedPos, node: Node): number | null {
+  const { parent } = $at
+  if (!parent.isTextblock && parent.canReplaceWith($at.index(), $at.index(), node.type)) return null
+  let holder = -1
+  for (let depth = $at.depth - 1; depth >= 0 && holder < 0; depth--) {
+    const index = $at.index(depth) + 1
+    if ($at.node(depth).canReplaceWith(index, index, node.type)) holder = depth
+  }
+  for (let depth = holder + 1; depth <= $at.depth; depth++) {
+    if ($at.node(depth).type.spec.isolating) return depth - 1
+  }
+  return null
 }

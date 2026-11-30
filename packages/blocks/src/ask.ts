@@ -30,9 +30,12 @@ export const askHost =
       answer = Promise.reject(error)
     }
     answer.then((value) => {
-      const command = insert(value)
-      if (command) runCommand(view, name, command)
-      back()
+      try {
+        const command = insert(value)
+        if (command) runCommand(view, name, command)
+      } finally {
+        back() // even when the insertion throws, whose error stays visible as a rejection
+      }
     }, back)
     return true
   }

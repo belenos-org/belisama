@@ -5,8 +5,9 @@
 import { DocumentError, type Editor, type NodeJSON } from '@belisama/core'
 import { renderHTML } from '@belisama/core/html'
 import { getMarkdown, setMarkdown } from '@belisama/core/markdown'
+import { TextSelection } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defaultBlockStrings, quote } from '../src/index.ts'
+import { defaultBlockStrings, embed, figure, gallery, quote } from '../src/index.ts'
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror
 import {
   caretIn,
@@ -15,6 +16,7 @@ import {
   doc,
   open,
   p,
+  positionOf,
   press,
   settle,
   text,
@@ -196,6 +198,57 @@ describe('FR-Q2: inserting and leaving a quote', () => {
     caretIn(kept, 'paragraph', 0)
     press(kept, { key: 'Backspace' })
     expect(JSON.stringify(kept.getJSON())).toContain('Ana')
+  })
+
+  it('FR-Q2: blocks inserted or pasted from the body go after the quote, which stays whole', async () => {
+    const whole = q(body(SOURCE, p('To be or not')), attribution('Hamlet'))
+    const images = async () => [{ src: '/a.png', alt: 'A' }]
+    const extensions = [...quote(), figure({ pickImages: images }), gallery(), embed()]
+    const at = (editor: Editor) => {
+      const { view } = editor
+      const pos = positionOf(editor, 'paragraph') + 1 + 'To be'.length
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)))
+    }
+    const quotes = (editor: Editor) =>
+      (editor.getJSON().content ?? []).filter((child) => child.type === 'quote')
+    for (const [name, args] of [
+      ['insertQuote', []],
+      ['insertFigure', [{ src: '/a.png', alt: 'A' }]],
+      ['insertGallery', [[{ src: '/a.png', alt: 'A' }]]],
+      ['insertEmbed', [{ url: 'https://example.org/v' }]],
+    ] as const) {
+      const editor = open(doc(whole, p('after')), { extensions })
+      at(editor)
+      expect(editor.run(name, ...args), name).toBe('done')
+      expect(quotes(editor)[0], name).toEqual(whole)
+      expect(editor.getJSON().content?.[0], name).toEqual(whole)
+      closeAll()
+    }
+    const twice = q(body(SOURCE, p('To be or not'), p()), attribution('Hamlet'))
+    const picked = open(doc(twice, p('after')), { extensions })
+    caretIn(picked, 'paragraph', 0, 1)
+    type(picked, '/image')
+    press(picked, { key: 'Enter' })
+    await settle()
+    expect(picked.getJSON().content?.[0]).toEqual(twice)
+    expect(picked.getJSON().content?.[1]?.type).toBe('figure')
+    const pasted = open(doc(whole, p('after')), { extensions })
+    at(pasted)
+    pasted.view.pasteHTML(
+      '<figure class="belisama-figure"><img src="/b.png" alt="B"><figcaption>Cap</figcaption></figure>',
+    )
+    expect(quotes(pasted)).toHaveLength(1)
+    expect(quotes(pasted)[0]?.content?.[1]).toEqual(attribution('Hamlet'))
+    expect(JSON.stringify(pasted.getJSON())).not.toContain('"figure"')
+  })
+
+  it('FR-Q2: blocks pasted into the attribution become its text, the quote whole', () => {
+    const editor = open(doc(q(body(null, p('A')), attribution('Hamlet')), p('after')), withQuote())
+    caretIn(editor, 'quote_attribution', 3)
+    editor.view.pasteHTML('<p>one</p><p>two</p>')
+    expect(editor.getJSON()).toEqual(
+      doc(q(body(null, p('A')), attribution('Hamone twolet')), p('after')),
+    )
   })
 
   it('FR-Q2: ">" in Markdown stays a blockquote', () => {
