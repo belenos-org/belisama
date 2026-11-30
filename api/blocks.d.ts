@@ -1,4 +1,43 @@
 // SPDX-License-Identifier: CECILL-C
+// all.d.ts
+import type { EmbedPicker, EmbedPolicy, ImagePicker, NodeDefinition } from '@belisama/core';
+import type { BlockStrings } from './strings.ts';
+export type BlocksOptions = {
+    readonly strings?: Partial<BlockStrings>;
+    readonly pickImages?: ImagePicker;
+    readonly pickEmbed?: EmbedPicker;
+    readonly embedPolicy?: EmbedPolicy;
+};
+/** The definitions of the figure, the gallery, the quote with attribution and the embed. */
+export declare function blocks(options?: BlocksOptions): NodeDefinition[];
+// ask.d.ts
+import type { Command } from 'prosemirror-state';
+/**
+ * A command that asks the host with `request`, then runs `insert(answer)` as the command `name`;
+ * nothing is inserted when `insert` gives `null` (a cancel) or the request fails. Focus returns
+ * to the editor in every case.
+ */
+export declare const askHost: <T>(request: () => T | Promise<T>, insert: (answer: T) => Command | null, name: string) => Command;
+// embed.d.ts
+import { type EmbedPicker, type EmbedPolicy, type NodeDefinition, type Validator } from '@belisama/core';
+import { type Command } from 'prosemirror-state';
+import { type BlockStrings } from './strings.ts';
+export type EmbedOptions = {
+    /** The slash entry's label; English default. */
+    readonly strings?: Partial<BlockStrings>;
+    /** The host's picker of a page; without it, the embed has no slash entry. */
+    readonly pickEmbed?: EmbedPicker;
+    /** The host's element for a checked address, in the editor only; the link alone without it. */
+    readonly embedPolicy?: EmbedPolicy;
+    /** The host's rule, run after the link check and the embed's own: `null` when valid. */
+    readonly validate?: Validator;
+};
+/** Inserts the embed of `{ url, title? }` at the selection, never inside a caption. */
+export declare const insertEmbed: (choice: unknown) => Command;
+/** Replaces the address and title of the selected embed; refused when the result is invalid. */
+export declare const setEmbed: (choice: unknown) => Command;
+/** The embed's node definition (ADR 0004, section 9). */
+export declare function embed(options?: EmbedOptions): NodeDefinition;
 // figure.d.ts
 import { type ImageChoice, type ImagePicker, type NodeDefinition, type Validator } from '@belisama/core';
 import type { Node, Schema } from 'prosemirror-model';
@@ -18,10 +57,7 @@ export declare function figureNode(schema: Schema, image: unknown): Node | null;
 export declare const insertFigure: (image: unknown) => Command;
 /** Sets attributes of the selected figure, or of the figure holding the caret. */
 export declare const setFigure: (attrs: Readonly<Record<string, unknown>>) => Command;
-/**
- * Asks the host's picker for one image once `/query` is removed (the command dispatches at once),
- * then inserts it through the composition guard; focus returns to the editor in any case.
- */
+/** Asks the host's picker for images, then inserts what `insert` makes of a non-empty answer. */
 export declare const pickInto: (pickImages: ImagePicker, multiple: boolean, insert: (images: readonly ImageChoice[]) => Command, name: string) => Command;
 /** The figure's node definition (ADR 0004, section 6). */
 export declare function figure(options?: FigureOptions): NodeDefinition;
@@ -47,6 +83,8 @@ export declare function gallery(options?: GalleryOptions): NodeDefinition;
 // index.d.ts
 /** The npm name of this package. */
 export declare const packageName = "@belisama/blocks";
+export { type BlocksOptions, blocks } from './all.ts';
+export { type EmbedOptions, embed, insertEmbed, setEmbed } from './embed.ts';
 export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts';
 export { type GalleryOptions, gallery, insertGallery } from './gallery.ts';
 export { insertQuote, type QuoteOptions, quote, setQuoteSource } from './quote.ts';
@@ -83,6 +121,8 @@ export type BlockStrings = {
     slashGallery: string;
     /** Label of the slash entry that inserts a quote with attribution. */
     slashQuote: string;
+    /** Label of the slash entry that asks the embed picker for a page. */
+    slashEmbed: string;
 };
 export declare const defaultBlockStrings: Readonly<BlockStrings>;
 /** The host's strings over the defaults. */

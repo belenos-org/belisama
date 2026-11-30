@@ -1,6 +1,6 @@
 # @belisama/blocks
 
-> **Status: pre-alpha, not published.** Milestone M2 is in progress ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)). This README grows with each block; the figure (M2-T5), the gallery (M2-T6) and the quote with attribution (M2-T7) are done.
+> **Status: pre-alpha, not published.** Milestone M2 is in progress ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)). This README grows with each block; the figure (M2-T5), the gallery (M2-T6), the quote with attribution (M2-T7) and the embed (M2-T8) are done.
 
 ## Purpose
 
@@ -62,11 +62,22 @@ A quotation and who said it, on the WHATWG pattern: `figure.belisama-quote > blo
 - **Slash entry.** *Quote with attribution* inserts an empty quote with the caret in its body.
 - **Markdown.** A fenced block, ```` ```belisama:quote ````, holding the quote's canonical JSON: lossless.
 
+## Embed
+
+An embed is a page — a video, a map, a post — that belisama shows as a **link**, everywhere it renders: `figure.belisama-embed > a.belisama-embed-link`, whose text is the title or else the address. belisama never creates an `iframe`, a player or anything that loads.
+
+- **Address.** `url` is required and passes core's link check with the editor's `linkProtocols`, on every path; `title` is text (`''` by default). A host narrows the addresses further with `validate` (for example, its own video host only).
+- **Embed policy** (editor only). With `embedPolicy`, the node view asks the host for an element for the embed's address — a player, a preview card — and shows it above the link; `null` (or a failing policy) leaves the link alone. The policy receives only addresses that passed the checks; it runs again when the address changes, and the element's `destroy` is called whenever it goes (a new address, the node removed, the editor destroyed). The editor leaves the element's events to it. The element is the host's: it must not trap the keyboard (WCAG 2.1.2) and decides what it loads. The HTML renderer always writes the link only.
+- **Embed picker.** With `pickEmbed`, the slash menu has an *Embed* entry. Choosing it removes `/query` at once, asks the picker once, and inserts the chosen page at the selection of that moment, as one undo step; a cancel (`null`) inserts nothing.
+- **Markdown.** A fenced block, ```` ```belisama:embed ````, holding the embed's canonical JSON: lossless.
+- **Paste.** A pasted `figure.belisama-embed` with a link is read back; when the link's text is the address, the title is `''`.
+
 ## API surface
 
 | Name | Kind | Description |
 |---|---|---|
 | `packageName` | constant | `'@belisama/blocks'`. |
+| `blocks(options?)` | function | The definitions of the four blocks, to spread into `extensions`. `BlocksOptions` is `{ strings?, pickImages?, pickEmbed?, embedPolicy? }`; for a host validator, use the block's own factory instead. |
 | `figure(options?)` | function | The figure's node definition, for `extensions`. Commands `insertFigure(image)` and `setFigure(attrs)`; the slash entry `image` when `pickImages` is given. |
 | `FigureOptions` | type | `{ strings?, pickImages?, validate? }`: the block strings, core's `ImagePicker` port, and a host `Validator` run after the block's own checks. |
 | `insertFigure(image)` | function | A command that inserts the figure of an `ImageChoice` at the selection, never inside a caption; refused when the image is invalid. |
@@ -79,9 +90,13 @@ A quotation and who said it, on the WHATWG pattern: `figure.belisama-quote > blo
 | `QuoteOptions` | type | `{ strings?, validate? }`; `validate` receives the body's attributes, `{ cite }`, after the link check. |
 | `insertQuote()` | function | A command that inserts an empty quote at the selection, never inside a caption, with the caret in its body. |
 | `setQuoteSource(cite)` | function | A command that sets the source address of the quote around the selection, or removes it with `null`; refused when the address fails the link check or `validate`. |
-| `BlockStrings`, `defaultBlockStrings` | type, constant | The strings of the blocks (`figureAlt`, `figureAltRequired`, `figureCredit`, `galleryLabel`, `slashImage`, `slashGallery`, `slashQuote`) and their English defaults; each factory takes a partial set. |
+| `embed(options?)` | function | The embed's node definition, for `extensions`. Commands `insertEmbed(choice)` and `setEmbed(choice)`; the slash entry `embed` when `pickEmbed` is given. |
+| `EmbedOptions` | type | `{ strings?, pickEmbed?, embedPolicy?, validate? }`: the block strings, core's `EmbedPicker` and `EmbedPolicy` ports, and a host `Validator` run after the link check and the embed's own. |
+| `insertEmbed(choice)` | function | A command that inserts the embed of an `EmbedChoice` (`{ url, title? }`) at the selection, never inside a caption; refused when it is invalid. |
+| `setEmbed(choice)` | function | A command that replaces the address and title of the selected embed; refused when the result is invalid. |
+| `BlockStrings`, `defaultBlockStrings` | type, constant | The strings of the blocks (`figureAlt`, `figureAltRequired`, `figureCredit`, `galleryLabel`, `slashImage`, `slashGallery`, `slashQuote`, `slashEmbed`) and their English defaults; each factory takes a partial set. |
 
-The port types (`ImageChoice`, `ImagePicker`) are exported by `@belisama/core`.
+The port types (`ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `EmbedPolicy`) are exported by `@belisama/core`.
 
 ## Non-goals
 

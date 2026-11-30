@@ -10,11 +10,11 @@ import {
   type NodeDefinition,
   type NodeViewContext,
   nodeRefusal,
-  runCommand,
   type Validator,
 } from '@belisama/core'
 import type { DOMOutputSpec, Node, Schema } from 'prosemirror-model'
 import { type Command, type EditorState, NodeSelection, TextSelection } from 'prosemirror-state'
+import { askHost } from './ask.ts'
 import { type BlockStrings, stringsOf } from './strings.ts'
 
 export type FigureOptions = {
@@ -112,36 +112,18 @@ const toFields: Command = (state, dispatch, view) => {
   return true
 }
 
-/**
- * Asks the host's picker for one image once `/query` is removed (the command dispatches at once),
- * then inserts it through the composition guard; focus returns to the editor in any case.
- */
-export const pickInto =
-  (
-    pickImages: ImagePicker,
-    multiple: boolean,
-    insert: (images: readonly ImageChoice[]) => Command,
-    name: string,
-  ): Command =>
-  (state, dispatch, view) => {
-    if (!view) return false
-    if (!dispatch) return true
-    dispatch(state.tr)
-    const back = () => {
-      if (!view.isDestroyed) view.focus()
-    }
-    let answer: Promise<readonly ImageChoice[]>
-    try {
-      answer = Promise.resolve(pickImages({ multiple }))
-    } catch {
-      answer = Promise.resolve([])
-    }
-    answer.then((images) => {
-      if (Array.isArray(images) && images.length > 0) runCommand(view, name, insert(images))
-      back()
-    }, back)
-    return true
-  }
+/** Asks the host's picker for images, then inserts what `insert` makes of a non-empty answer. */
+export const pickInto = (
+  pickImages: ImagePicker,
+  multiple: boolean,
+  insert: (images: readonly ImageChoice[]) => Command,
+  name: string,
+): Command =>
+  askHost<readonly ImageChoice[]>(
+    () => pickImages({ multiple }),
+    (images) => (Array.isArray(images) && images.length > 0 ? insert(images) : null),
+    name,
+  )
 
 const dimension = (value: string | null): number | null =>
   value !== null && /^[1-9]\d{0,5}$/.test(value) ? Number(value) : null

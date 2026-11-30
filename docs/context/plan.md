@@ -323,7 +323,7 @@ Automated, on happy-dom under Bun and Node, offline; each has a test whose name 
 | M2-T5 | Figure (FR-F1 to FR-F6, FR-A2, FR-B2, FR-B3, FR-B5) — **done** on 2026-11-30 at 11:54: `figure()` with its node view (alternative-text and credit fields), caption keys, Markdown rewrite and writer, the image-picker slash entry, styles; `insertBlock` added to `core` for nodes built with content; 437 tests under Bun and under Node; blocks 3,178 B | Agent | M2-T2 to M2-T4 |
 | M2-T6 | Gallery (FR-GL1 to FR-GL3) — **done** on 2026-11-30 at 11:59: `gallery()` (`figure*`, `role="group"` with a name, fenced Markdown), `insertGallery`, the *Gallery* slash entry, Backspace and Delete on the only figure remove the gallery, grid styles; 451 tests under Bun and under Node; blocks 3,536 B | Agent | M2-T5 |
 | M2-T7 | Quote with attribution (FR-Q1, FR-Q2) — **done** on 2026-11-30 at 12:06: `quote()` (three definitions: `quote`, `quote_body` with `cite`, `quote_attribution`), `insertQuote`, `setQuoteSource`, keys, scoped parse rules, styles; `core` gained `resources` of kind `'link'` (FR-R4, 64e8d14); 467 tests under Bun and under Node; blocks 4,320 B | Agent | M2-T4 |
-| M2-T8 | Embed (FR-E1 to FR-E3) | Agent | M2-T4 |
+| M2-T8 | Embed (FR-E1 to FR-E3) — **done** on 2026-11-30 at 12:11: `embed()` (a link everywhere; the host's policy element above it in the editor only, re-run on a new address and destroyed when it goes), `insertEmbed`, `setEmbed`, the *Embed* picker entry, `blocks()` for the four blocks, the shared `askHost`; 493 tests under Bun and under Node; blocks 5,126 B | Agent | M2-T4 |
 | M2-T9 | Demo with the blocks; READMEs; gates; independent judge; M2 report | Agent | M2-T5 to M2-T8 |
 | M2-T10 | MC-3 | Maintainer | M2-T9 |
 

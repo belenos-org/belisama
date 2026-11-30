@@ -17,6 +17,8 @@ export type BlockStrings = {
   slashGallery: string
   /** Label of the slash entry that inserts a quote with attribution. */
   slashQuote: string
+  /** Label of the slash entry that asks the embed picker for a page. */
+  slashEmbed: string
 }
 
 export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
@@ -27,6 +29,7 @@ export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
   slashImage: 'Image',
   slashGallery: 'Gallery',
   slashQuote: 'Quote with attribution',
+  slashEmbed: 'Embed',
 })
 
 /** The host's strings over the defaults. */

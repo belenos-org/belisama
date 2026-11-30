@@ -103,4 +103,23 @@
     padding-inline-start: var(--belisama-space);
     color: var(--belisama-quote-attribution-color, var(--belisama-color-text));
   }
+
+  /* An embed: the host's element, if any, then the link, whose long address wraps on a phone. */
+  .belisama-embed {
+    margin: var(--belisama-space) 0;
+  }
+
+  .belisama-embed-frame {
+    max-width: 100%;
+    margin-bottom: calc(var(--belisama-space) / 2);
+    overflow: hidden;
+  }
+
+  .belisama-embed-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--belisama-target-size);
+    overflow-wrap: anywhere;
+    color: var(--belisama-embed-link-color, var(--belisama-color-accent));
+  }
 }
