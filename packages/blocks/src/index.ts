@@ -3,3 +3,6 @@
 
 /** The npm name of this package. */
 export const packageName = '@belisama/blocks'
+
+export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts'
+export { type BlockStrings, defaultBlockStrings } from './strings.ts'

@@ -4,7 +4,7 @@
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
 import { TextSelection } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { Editor, NodeJSON } from '../src/index.ts'
+import { type Editor, insertBlock, type NodeJSON } from '../src/index.ts'
 import { closeAll, doc, find, li, open, p, press, quote, type, ul } from './support/editing.ts'
 import { testCaption } from './support/test-image.ts'
 
@@ -85,6 +85,20 @@ describe('FR-C5: core keys decline in an isolating textblock', () => {
     )
     expect(editor.run('setHeading', 2)).toBe('refused')
     expect(JSON.stringify(editor.getJSON())).toContain('"test_caption"')
+  })
+
+  it('FR-C5: insertBlock builds the node from the schema, refuses an invalid one, and can put the caret inside', () => {
+    const editor = open(doc(p('before'), caption('Caption'), p('after')), { extensions })
+    inCaption(editor, 'end')
+    const { view } = editor
+    const paragraph = insertBlock((schema) => schema.nodes.paragraph?.create() ?? null, 'inside')
+    expect(paragraph(view.state, view.dispatch, view)).toBe(true)
+    expect(editor.getJSON()).toEqual(doc(p('before'), caption('Caption'), p(), p('after')))
+    expect(view.state.selection.$from.parent.type.name).toBe('paragraph')
+    expect(view.state.selection.$from.parent.content.size).toBe(0)
+    const invalid = insertBlock((schema) => schema.nodes.doc?.create() ?? null)
+    expect(invalid(view.state, view.dispatch, view)).toBe(false)
+    expect(insertBlock(() => null)(view.state, view.dispatch, view)).toBe(false)
   })
 
   it('FR-C5: the slash menu does not open in a caption', () => {

@@ -2,11 +2,74 @@
 /*
  * @belisama/blocks: styles of the generic blocks (ADR 0004, section 10). Every rule is inside
  * @layer belisama, so that any unlayered host rule wins; it reads core's tokens and declares none
- * of them. Load it after @belisama/core/style.css.
+ * of them. Component tokens (`--belisama-figure-*`) are not declared either: rules read them with
+ * core's semantic token as the fallback, so a host or a brand sets them where it wants them.
+ * Load it after @belisama/core/style.css.
  */
 @layer belisama {
+  .belisama-figure {
+    margin: var(--belisama-space) 0;
+  }
+
   .belisama-figure img {
+    display: block;
     max-width: 100%;
     height: auto;
+    border-radius: var(--belisama-figure-radius, var(--belisama-radius));
+  }
+
+  .belisama-figure-caption {
+    margin-top: calc(var(--belisama-space) / 2);
+    color: var(--belisama-figure-caption-color, var(--belisama-color-text));
+  }
+
+  .belisama-figure-credit {
+    display: block;
+    color: var(--belisama-figure-credit-color, var(--belisama-color-text));
+  }
+
+  /* The fields wrap under each other on a narrow screen and sit side by side when there is room. */
+  .belisama-figure-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--belisama-space) / 2) var(--belisama-space);
+    margin-top: calc(var(--belisama-space) / 2);
+  }
+
+  .belisama-figure-field {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .belisama-figure-field input {
+    min-height: var(--belisama-target-size);
+    padding: 0 calc(var(--belisama-space) / 2);
+    font: inherit;
+    color: var(--belisama-figure-field-color, var(--belisama-color-text));
+    background: var(--belisama-figure-field-background, var(--belisama-color-surface));
+    border: 1px solid var(--belisama-figure-field-border, var(--belisama-color-border));
+    border-radius: var(--belisama-figure-radius, var(--belisama-radius));
+  }
+
+  .belisama-figure-field input:focus-visible {
+    outline: 2px solid var(--belisama-color-focus);
+    outline-offset: 2px;
+  }
+
+  .belisama-figure-field input[aria-invalid="true"] {
+    border-width: 2px;
+  }
+
+  .belisama-figure-error {
+    flex-basis: 100%;
+    margin: 0;
+    font-weight: bold;
+    color: var(--belisama-figure-error-color, var(--belisama-color-text));
+  }
+
+  .belisama-figure-error[hidden] {
+    display: none;
   }
 }

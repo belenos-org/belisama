@@ -170,6 +170,13 @@ export declare function nodeRefusal(node: Node): string | null;
 export declare function refusalIn(node: Node): string | null;
 /** A command that inserts a `name` node with `attrs` at the selection, refused if they are invalid. */
 export declare function insertNode(name: string, attrs?: Attrs): Command;
+/**
+ * A command that inserts the node `build` makes from the schema at the selection, refused when it
+ * makes none or `nodeRefusal` refuses it. From inside an isolating textblock such as a caption,
+ * the node goes after it, or after the nearest ancestor that can be followed by it (ADR 0004,
+ * sections 3 and 5). The caret goes after the node, or `inside` it, in its first text position.
+ */
+export declare function insertBlock(build: (schema: Schema) => Node | null, caret?: 'after' | 'inside'): Command;
 export {};
 // editor.d.ts
 import { EditorView } from 'prosemirror-view';
@@ -260,7 +267,7 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 // index.d.ts
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
-export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
+export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export type { NodeJSON } from './json.ts';

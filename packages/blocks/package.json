@@ -20,6 +20,8 @@
     "README.md"
   ],
   "dependencies": {
-    "@belisama/core": "workspace:*"
+    "@belisama/core": "workspace:*",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-state": "1.4.4"
   }
 }

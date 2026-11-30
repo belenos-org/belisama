@@ -3,7 +3,7 @@
 // every schema of core is built, built-ins included.
 import type { InputRule } from 'prosemirror-inputrules'
 import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model'
-import { type Command, Selection } from 'prosemirror-state'
+import { type Command, Selection, type Transaction } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import type { Outcome } from './composition.ts'
 import type { Strings } from './strings.ts'
@@ -220,33 +220,53 @@ export function refusalIn(node: Node): string | null {
 
 /** A command that inserts a `name` node with `attrs` at the selection, refused if they are invalid. */
 export function insertNode(name: string, attrs?: Attrs): Command {
-  return (state, dispatch) => {
-    const type = state.schema.nodes[name]
-    let node: Node | null | undefined
+  return insertBlock((schema) => {
     try {
       // An object, never null: given null, ProseMirror fills a required attribute with null.
-      node = type?.createAndFill(attrs ?? {})
+      return schema.nodes[name]?.createAndFill(attrs ?? {}) ?? null
     } catch {
-      return false // an attribute without default is missing
+      return null // an attribute without default is missing
     }
-    if (!node || refusalIn(node) !== null) return false
+  })
+}
+
+/**
+ * A command that inserts the node `build` makes from the schema at the selection, refused when it
+ * makes none or `nodeRefusal` refuses it. From inside an isolating textblock such as a caption,
+ * the node goes after it, or after the nearest ancestor that can be followed by it (ADR 0004,
+ * sections 3 and 5). The caret goes after the node, or `inside` it, in its first text position.
+ */
+export function insertBlock(
+  build: (schema: Schema) => Node | null,
+  caret: 'after' | 'inside' = 'after',
+): Command {
+  return (state, dispatch) => {
+    const node = build(state.schema)
+    if (!node || nodeRefusal(node) !== null) return false
     const { $from } = state.selection
+    let tr: Transaction | undefined
+    let pos = -1
     if (!($from.parent.isTextblock && $from.parent.type.spec.isolating)) {
-      dispatch?.(state.tr.replaceSelectionWith(node).scrollIntoView())
-      return true
+      tr = state.tr.replaceSelectionWith(node)
+      tr.doc.descendants((child, at) => {
+        if (child === node) pos = at
+        return pos < 0
+      })
+    } else {
+      for (let depth = $from.depth; depth > 0 && !tr; depth--) {
+        const index = $from.index(depth - 1) + 1
+        if (!$from.node(depth - 1).canReplaceWith(index, index, node.type)) continue
+        pos = $from.after(depth)
+        tr = state.tr.insert(pos, node)
+        tr.setSelection(Selection.near(tr.doc.resolve(pos + node.nodeSize)))
+      }
     }
-    // Never inside an isolating textblock such as a caption: after it, or after the nearest
-    // ancestor whose parent can hold the node (ADR 0004, sections 3 and 5).
-    for (let depth = $from.depth; depth > 0; depth--) {
-      const index = $from.index(depth - 1) + 1
-      if (!$from.node(depth - 1).canReplaceWith(index, index, node.type)) continue
-      const pos = $from.after(depth)
-      const tr = state.tr.insert(pos, node)
-      dispatch?.(
-        tr.setSelection(Selection.near(tr.doc.resolve(pos + node.nodeSize))).scrollIntoView(),
-      )
-      return true
+    if (!tr) return false
+    if (caret === 'inside' && pos >= 0) {
+      const inside = Selection.findFrom(tr.doc.resolve(pos + 1), 1, true)
+      if (inside) tr.setSelection(inside)
     }
-    return false
+    dispatch?.(tr.scrollIntoView())
+    return true
   }
 }

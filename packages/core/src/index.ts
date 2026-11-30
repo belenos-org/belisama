@@ -10,6 +10,7 @@ export {
   type Definition,
   defineMark,
   defineNode,
+  insertBlock,
   insertNode,
   type MarkDefinition,
   type MarkdownMapping,

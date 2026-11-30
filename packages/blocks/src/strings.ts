@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: CECILL-C
+// The strings port of the blocks (ADR 0004, section 1): every user-facing text of @belisama/blocks,
+// with English defaults; a host gives its own, for example in French, to each factory.
+
+export type BlockStrings = {
+  /** Label of the figure's alternative-text field. */
+  figureAlt: string
+  /** Shown while the alternative text is blank. */
+  figureAltRequired: string
+  /** Label of the figure's credit field. */
+  figureCredit: string
+  /** Label of the slash entry that asks the image picker for one image. */
+  slashImage: string
+}
+
+export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
+  figureAlt: 'Alternative text (required)',
+  figureAltRequired: 'Describe the image: the alternative text cannot be empty.',
+  figureCredit: 'Credit',
+  slashImage: 'Image',
+})
+
+/** The host's strings over the defaults. */
+export const stringsOf = (strings: Partial<BlockStrings> = {}): Readonly<BlockStrings> =>
+  Object.freeze({ ...defaultBlockStrings, ...strings })
