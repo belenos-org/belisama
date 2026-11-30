@@ -14,7 +14,6 @@ import {
   em,
   h,
   hr,
-  type Keys,
   li,
   ol,
   open,
@@ -32,8 +31,8 @@ import { testBlock } from './support/test-block.ts'
 
 afterEach(closeAll)
 
-const word = (needle: string) => (editor: Editor) => select(editor, needle)
-const caret =
+const _word = (needle: string) => (editor: Editor) => select(editor, needle)
+const _caret =
   (needle: string, offset = 0) =>
   (editor: Editor) =>
     select(editor, needle, offset)

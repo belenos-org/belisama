@@ -11,24 +11,8 @@ import {
   DocumentError,
   type NodeJSON,
 } from '../src/index.ts'
-import {
-  br,
-  closeAll,
-  code,
-  doc,
-  em,
-  h,
-  hr,
-  li,
-  link,
-  ol,
-  open,
-  p,
-  quote,
-  strong,
-  text,
-  ul,
-} from './support/editing.ts'
+import { FIXTURES } from './support/documents.ts'
+import { closeAll, doc, h, li, link, ol, open, p, text } from './support/editing.ts'
 import { testBlock, testMark } from './support/test-block.ts'
 
 afterEach(closeAll)
@@ -46,28 +30,6 @@ const NODES = [
   'text',
 ]
 const MARKS = ['link', 'em', 'strong', 'code']
-
-/** One fixture per built-in node and mark, and the test block. */
-const FIXTURES: Record<string, NodeJSON> = {
-  paragraph: doc(p('Plain text')),
-  heading: doc(h(1, 'One'), h(2, 'Two'), h(3, 'Three')),
-  blockquote: doc(quote(p('Quoted'), p('Twice'))),
-  bullet_list: doc(ul(li(p('First')), li(p('Second'), ul(li(p('Nested')))))),
-  ordered_list: doc(ol(li(p('One'))), { ...ol(li(p('Five'))), attrs: { order: 5 } }),
-  horizontal_rule: doc(p('Above'), hr, p('Below')),
-  hard_break: doc(p('Line', br, 'Next line')),
-  strong: doc(p(text('Bold', strong))),
-  em: doc(p(text('Emphasis', em))),
-  code: doc(p(text('inline()', code))),
-  link: doc(
-    p(
-      text('Site', link('https://example.org/', 'Example')),
-      text('mail', link('mailto:a@example.org')),
-    ),
-  ),
-  marks: doc(p(text('all', link('/relative'), em, strong, code))),
-  test_block: doc(p('Before'), { type: 'test_block', attrs: { title: 'Kept', tone: 'loud' } }),
-}
 
 describe('the default schema', () => {
   it('FR-S1: has exactly the built-in nodes and marks', () => {

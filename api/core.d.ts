@@ -189,6 +189,20 @@ export declare class DocumentError extends Error {
 export declare class ConfigurationError extends Error {
     name: string;
 }
+// html.d.ts
+import type { SchemaOptions } from './builtins.ts';
+import type { Definition } from './definitions.ts';
+/** The options of `createEditor` that shape the schema. */
+export type HTMLOptions = SchemaOptions & {
+    /** Node and mark definitions to add after the built-ins, as given to `createEditor`. */
+    readonly extensions?: readonly Definition[];
+};
+/** Turns canonical JSON into HTML; throws a `DocumentError` for a document `setJSON` would refuse. */
+export type HTMLRenderer = (json: unknown) => string;
+/** Builds an htmlRenderer for these options once, for many documents. */
+export declare function htmlRenderer(options?: HTMLOptions): HTMLRenderer;
+/** Renders canonical JSON as HTML with the schema options of `createEditor`. */
+export declare const renderHTML: (json: unknown, options?: HTMLOptions) => string;
 // index.d.ts
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
@@ -241,17 +255,22 @@ import { Plugin } from 'prosemirror-state';
 /** Drops what fails a validator or the render check, keeping its text (paste and Markdown import). */
 export declare function clean(fragment: Fragment, schema: Schema): Fragment;
 export declare function cleanPaste(schema: Schema): Plugin;
+// plugins.d.ts
+import type { Schema } from 'prosemirror-model';
+import { Plugin } from 'prosemirror-state';
+import type { Definition } from './definitions.ts';
+/** Input rules first, then the frame's keys, the definitions' keys and ProseMirror's base keys. */
+export declare function pluginsOf(schema: Schema, definitions: readonly Definition[]): Plugin[];
 // registry.d.ts
 import { Schema } from 'prosemirror-model';
-import { Plugin } from 'prosemirror-state';
 import { type SchemaOptions } from './builtins.ts';
 import { type CommandFactory, type Definition, type NodeViewFactory } from './definitions.ts';
 export type Registry = {
     readonly schema: Schema;
     readonly commands: ReadonlyMap<string, CommandFactory>;
     readonly nodeViews: Readonly<Record<string, NodeViewFactory>>;
-    /** Input rules, keymaps, history and gap cursor, in precedence order. */
-    readonly plugins: readonly Plugin[];
+    /** Every definition, built-ins first, in registration order. */
+    readonly definitions: readonly Definition[];
 };
 /** Checks the definitions and builds what the editor needs; throws a `ConfigurationError`. */
 export declare function register(extensions: readonly Definition[], nodeViews?: Readonly<Record<string, NodeViewFactory>>, options?: SchemaOptions): Registry;

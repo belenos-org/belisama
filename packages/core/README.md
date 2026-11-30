@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste and a separate Markdown entry. HTML output, the slash menu and the styles come with the next tasks. The API below changes with each M1 task.
+> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, and separate Markdown and HTML entries. The slash menu and the styles come with the next tasks. The API below changes with each M1 task.
 
 ## Purpose
 
@@ -161,6 +161,25 @@ Mapping, per definition:
 - A mark or inline node with `markdown: { loss: 'text' }` is written as its text alone.
 
 Import keeps the text of what the schema lacks: code blocks and tables become paragraphs, strikethrough and raw HTML stay literal text, an image becomes its description. Links with a disallowed address keep their text without the link, as on paste. Heading levels outside `headingLevels` go to the nearest allowed level that is not shallower, else to the deepest: the only documented loss of the built-ins.
+
+## HTML for the server: `@belisama/core/html`
+
+A pure renderer: canonical JSON in, an HTML string out, with no DOM. It takes the options of `createEditor` that shape the schema, validates the document exactly as `setJSON` does, and renders each `toDOM` with the rules of ProseMirror's `DOMSerializer`.
+
+```ts
+import { htmlRenderer, renderHTML } from '@belisama/core/html'
+
+const html = renderHTML(savedJSON, { extensions: [note], headingLevels: [2, 3] })
+const render = htmlRenderer({ extensions: [note] }) // build once, render many documents
+```
+
+| Export | Kind | Description |
+|---|---|---|
+| `renderHTML(json, options?)` | function | HTML for one document. Throws a `DocumentError` for a document `setJSON` would refuse, before rendering, and a `ConfigurationError` for invalid options or definitions. |
+| `htmlRenderer(options?)`, `HTMLRenderer` | function, type | Checks the options and definitions once and returns a function from JSON to HTML. |
+| `HTMLOptions` | type | `extensions`, `headingLevels`, `linkProtocols`, as for `createEditor`. |
+
+Text escapes `&`, `<`, `>` and U+00A0; attribute values are double-quoted and escape `&` and `"`, as the DOM's serialisation does. Void elements have no closing tag. `href` and `cite` are checked against the link list once more, even for a node without a validator; a definition that renders an address from an attribute should still validate it, so that the editor and JSON load refuse it too. Node views are not used.
 
 ## Composition and accessibility
 

@@ -7,6 +7,7 @@ import { guardComposition, type Outcome } from './composition.ts'
 import type { Definition, NodeViewFactory } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
+import { pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { defaultStrings, type Strings } from './strings.ts'
 
@@ -56,7 +57,7 @@ export function createEditor(options: EditorOptions): Editor {
     throw new ConfigurationError('give the mount element an id, or pass the idPrefix option')
   }
   const strings: Readonly<Strings> = Object.freeze({ ...defaultStrings, ...options.strings })
-  const { schema, commands, nodeViews, plugins } = register(
+  const { schema, commands, nodeViews, definitions } = register(
     options.extensions ?? [],
     options.nodeViews,
     {
@@ -64,6 +65,7 @@ export function createEditor(options: EditorOptions): Editor {
       ...(options.linkProtocols && { linkProtocols: options.linkProtocols }),
     },
   )
+  const plugins = pluginsOf(schema, definitions)
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })
   const initial = stateFor(
     options.content === undefined ? undefined : documentFromJSON(schema, options.content),
