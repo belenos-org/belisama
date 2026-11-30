@@ -90,7 +90,7 @@ export function createEditor(options: EditorOptions): Editor {
       const factory = commands.get(name) as ((...args: unknown[]) => Command) | undefined
       if (!factory) throw new ConfigurationError(`no command is named ${JSON.stringify(name)}`)
       const command = factory(...args)
-      if (!command(view.state)) return 'refused' // checked again when a queued change runs
+      if (!command(view.state, undefined, view)) return 'refused' // checked again when a queued change runs
       return guard.run(name, () => command(view.state, view.dispatch, view))
     },
     getJSON: () => documentToJSON(view.state.doc),

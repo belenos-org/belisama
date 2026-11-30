@@ -68,8 +68,12 @@ function expectRefused(extensions: readonly Definition[], name: string, reason: 
 }
 
 describe('definitions', () => {
-  it('are frozen values that keep what the host gave', () => {
+  it('are frozen values that keep what the host gave, nested objects included', () => {
     expect(Object.isFrozen(testBlock)).toBe(true)
+    expect(Object.isFrozen(testBlock.spec)).toBe(true)
+    expect(Object.isFrozen(testBlock.spec.attrs)).toBe(true)
+    expect(Object.isFrozen(testBlock.spec.parseDOM)).toBe(true)
+    expect(Object.isFrozen(testBlock.commands)).toBe(true)
     expect(testBlock.kind).toBe('node')
     expect(testBlock.name).toBe('test_block')
     expect(testMark.kind).toBe('mark')
@@ -158,10 +162,59 @@ describe('the test block', () => {
     expect(editor.run('insertStrict', { required: 'yes' })).toBe('done')
   })
 
+  it('FR-X1: refuses an insertion whose filled content fails a validator', () => {
+    const child = defineNode({
+      name: 'child',
+      spec: { atom: true, attrs: { label: { default: '' } }, toDOM: () => ['span'] },
+      markdown: 'fenced',
+      validate: ({ label }) => (label === '' ? 'label is empty' : null),
+    })
+    const box = defineNode({
+      name: 'box',
+      spec: { group: 'block', content: 'child', toDOM: () => ['div', 0] },
+      markdown: 'fenced',
+      commands: { insertBox: () => insertNode('box') },
+    })
+    expect(open({ extensions: [child, box] }).run('insertBox')).toBe('refused')
+  })
+
+  it('checks a command that needs the view with the view', () => {
+    const viewOnly = defineNode({
+      ...minimalNode('view_only'),
+      commands: {
+        needsView: () => (state, dispatch, view) => {
+          if (!view) return false
+          dispatch?.(state.tr.insertText('v'))
+          return true
+        },
+      },
+    })
+    expect(open({ extensions: [viewOnly] }).run('needsView')).toBe('done')
+  })
+
+  it('FR-J3: turns a validator that throws into a document error naming the node', () => {
+    const throwing = defineNode({
+      ...minimalNode('throwing'),
+      validate: () => {
+        throw new TypeError('boom')
+      },
+    })
+    const editor = open({ extensions: [throwing] })
+    expect(() => editor.setJSON(doc({ type: 'throwing' }))).toThrow(DocumentError)
+    expect(() => editor.setJSON(doc({ type: 'throwing' }))).toThrow(/throwing.*boom/)
+  })
+
   it('refuses an unknown command name with a configuration error', () => {
     expect(() => open().run('noSuchCommand')).toThrow(ConfigurationError)
   })
 })
+
+const minimalNode = (name: string) =>
+  defineNode({
+    name,
+    spec: { group: 'block', atom: true, toDOM: () => ['div'] },
+    markdown: 'fenced',
+  })
 
 describe('registration', () => {
   const minimal = (name: string, spec: object = { group: 'block', atom: true }) =>
@@ -187,6 +240,107 @@ describe('registration', () => {
       'broken',
       /nothing_like_this/,
     )
+  })
+
+  it('FR-X2: names the definition that ProseMirror refuses, even with forward references', () => {
+    const extensions = [
+      minimal('a_node', { group: 'block', content: 'c_node+' }),
+      minimal('b_node', { group: 'block', content: 'nothing+' }),
+      minimal('c_node', { atom: true }),
+    ]
+    expect(() =>
+      createEditor({ mount: document.createElement('div'), idPrefix: 'x', extensions }),
+    ).toThrow(/^b_node: .*nothing/)
+  })
+
+  it('FR-X2: refuses a definition that defineNode or defineMark did not make', () => {
+    const widget = {
+      kind: 'widget',
+      name: 'widget',
+      spec: {},
+      markdown: 'fenced',
+    } as unknown as Definition
+    expectRefused([widget], 'widget', /kind/)
+    const specless = { kind: 'node', name: 'specless', markdown: 'fenced' } as unknown as Definition
+    expectRefused([specless], 'specless', /spec/)
+  })
+
+  it('FR-X2: turns a render rule that throws on its sample into a configuration error', () => {
+    const throwing = minimal('throws_on_sample', {
+      group: 'block',
+      atom: true,
+      toDOM: () => {
+        throw new TypeError('no sample')
+      },
+    })
+    expectRefused([throwing], 'throws_on_sample', /no sample/)
+  })
+
+  it('FR-X2: checks every render, so that data cannot reach a refused output', () => {
+    const switching = defineNode({
+      name: 'switching',
+      spec: {
+        group: 'block',
+        atom: true,
+        attrs: { unsafe: { default: false } },
+        toDOM: (node) => (node.attrs.unsafe ? ['div', { onclick: 'x()' }] : ['div']),
+      },
+      markdown: 'fenced',
+      commands: {
+        insertUnsafe: () => (state, dispatch) => {
+          const type = state.schema.nodes.switching
+          if (!type) return false
+          dispatch?.(state.tr.replaceSelectionWith(type.create({ unsafe: true })))
+          return true
+        },
+      },
+    })
+    const editor = open({ extensions: [switching] })
+    const before = editor.getJSON()
+    expect(() => editor.setJSON(doc({ type: 'switching', attrs: { unsafe: true } }))).toThrow(
+      /switching.*onclick/,
+    )
+    expect(editor.getJSON()).toEqual(before)
+    expect(() => editor.run('insertUnsafe')).toThrow(ConfigurationError)
+    expect(editor.view.dom.querySelector('[onclick]')).toBeNull()
+  })
+
+  it('FR-X2: refuses elements and attributes that run code, style or load resources', () => {
+    for (const tag of [
+      'script',
+      'style',
+      'iframe',
+      'object',
+      'embed',
+      'link',
+      'meta',
+      'base',
+      'SCRIPT',
+    ]) {
+      expectRefused(
+        [minimal('bad_tag', { group: 'block', atom: true, toDOM: () => [tag] })],
+        'bad_tag',
+        /tag/,
+      )
+    }
+    for (const attribute of [
+      'src',
+      'srcset',
+      'srcdoc',
+      'poster',
+      'action',
+      'formaction',
+      'background',
+      'data',
+      'SRC',
+    ]) {
+      const toDOM = () => ['div', ['span', { [attribute]: 'https://example.org/x' }]]
+      expectRefused(
+        [minimal('bad_attribute', { group: 'block', atom: true, toDOM })],
+        'bad_attribute',
+        /attribute/,
+      )
+    }
   })
 
   it('FR-X2: refuses a name that is not a plain identifier', () => {

@@ -2,7 +2,7 @@
 // The base schema (M1-T6; ADR 0003, sections 2 and 3): built-in definitions, heading levels and
 // canonical JSON round trips.
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
-import { DOMParser, type MarkSpec, type NodeSpec, Schema } from 'prosemirror-model'
+import { DOMParser, DOMSerializer, type MarkSpec, type NodeSpec, Schema } from 'prosemirror-model'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   baseDefinitions,
@@ -115,14 +115,27 @@ describe('the default schema', () => {
     const { schema } = open().view.state
     expect(Object.keys(schema.nodes)).toEqual(Object.keys(rebuilt.nodes))
     expect(Object.keys(schema.marks)).toEqual(Object.keys(rebuilt.marks))
+    // Equal values; functions compare by source, as `heading` is made anew for its levels. The
+    // registry wraps every toDOM in its render check, so rendering is compared on the fixtures.
+    const same = (value: unknown) => (typeof value === 'function' ? String(value) : value)
     for (const type of [...Object.values(schema.nodes), ...Object.values(schema.marks)]) {
       const twin = rebuilt.nodes[type.name] ?? rebuilt.marks[type.name]
-      const keys = Object.keys(type.spec)
-      expect(keys, type.name).toEqual(Object.keys(twin?.spec ?? {}))
-      // Equal values; functions compare by source, as `heading` is made anew for its levels.
-      const same = (value: unknown) => (typeof value === 'function' ? String(value) : value)
+      const keys = Object.keys(type.spec).filter((key) => key !== 'toDOM')
+      expect(keys, type.name).toEqual(
+        Object.keys(twin?.spec ?? {}).filter((key) => key !== 'toDOM'),
+      )
       for (const key of keys)
         expect(same(type.spec[key]), `${type.name}.${key}`).toEqual(same(twin?.spec[key]))
+    }
+    const html = (target: Schema, json: NodeJSON) => {
+      const host = document.createElement('div')
+      host.append(
+        DOMSerializer.fromSchema(target).serializeFragment(target.nodeFromJSON(json).content),
+      )
+      return host.innerHTML
+    }
+    for (const [name, fixture] of Object.entries(FIXTURES)) {
+      if (name !== 'test_block') expect(html(schema, fixture), name).toBe(html(rebuilt, fixture))
     }
   })
 
@@ -174,6 +187,16 @@ describe('heading levels (ADR 0003, section 2)', () => {
       return DOMParser.fromSchema(schema).parse(html).firstChild?.attrs.level
     })
     expect(levels).toEqual([2, 2, 4, 4, 4, 4])
+  })
+
+  it('read a pasted list start, falling back to 1 when it is empty or not a number', () => {
+    const { schema } = open().view.state
+    const orders = ['', 'abc', '3', '-2', '1.5'].map((start) => {
+      const html = document.createElement('div')
+      html.innerHTML = `<ol start="${start}"><li><p>x</p></li></ol>`
+      return DOMParser.fromSchema(schema).parse(html).firstChild?.attrs.order
+    })
+    expect(orders).toEqual([1, 1, 3, 1, 1])
   })
 
   it('refuse an invalid list with a configuration error', () => {

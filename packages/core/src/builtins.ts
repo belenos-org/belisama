@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // The built-in definitions (ADR 0003, sections 2 and 3), made with the public API only. `doc` and
 // `text` are the fixed frame of every schema, not definitions: their names are reserved.
-import { lift, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
+import { setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
 import { InputRule, textblockTypeInputRule, wrappingInputRule } from 'prosemirror-inputrules'
 import { Fragment, type MarkType, type NodeType } from 'prosemirror-model'
 import {
@@ -14,6 +14,7 @@ import {
   wrapInList,
 } from 'prosemirror-schema-list'
 import { type Command, type EditorState, TextSelection } from 'prosemirror-state'
+import { liftTarget } from 'prosemirror-transform'
 import {
   type Definition,
   defineMark,
@@ -121,10 +122,18 @@ function heading(levels: readonly number[]): NodeDefinition {
   })
 }
 
-const toggleBlockquote: Command = (state, dispatch) =>
-  ancestor(state, ['blockquote'])
-    ? lift(state, dispatch)
-    : onNode('blockquote', (type) => wrapIn(type))(state, dispatch)
+/** Lifts the selected blocks out of their closest quote, or wraps them in a new one. */
+const toggleBlockquote: Command = (state, dispatch) => {
+  const type = state.schema.nodes.blockquote
+  if (!type) return false
+  const { $from, $to } = state.selection
+  const range = $from.blockRange($to, (node) => node.type === type)
+  if (!range) return wrapIn(type)(state, dispatch)
+  const target = liftTarget(range)
+  if (target === null) return false
+  dispatch?.(state.tr.lift(range, target).scrollIntoView())
+  return true
+}
 
 const blockquote = defineNode({
   name: 'blockquote',
@@ -174,8 +183,9 @@ const orderedList = defineNode({
       {
         tag: 'ol',
         getAttrs: (dom) => {
-          const start = Number(dom.getAttribute('start') ?? 1)
-          return { order: Number.isInteger(start) && start >= 0 ? start : 1 }
+          // Browsers count from 1 when start is missing, empty or not a whole number.
+          const start = dom.getAttribute('start')?.trim() ?? ''
+          return { order: /^\d+$/.test(start) ? Number(start) : 1 }
         },
       },
     ],
@@ -263,11 +273,16 @@ function markRule(delimiter: string, type: MarkType): InputRule {
   const d = delimiter.replace(/[*]/g, '\\$&')
   const c = `[^${delimiter[0]}\\s]`
   const pattern = new RegExp(`(?:^|\\s)(${d}(${c}(?:[^${delimiter[0]}]*${c})?)${d})$`)
+  const size = delimiter.length
+  // Deletes the delimiters and marks what lies between, keeping its inline nodes and marks. The
+  // last character of the closing delimiter is being typed: it is not in the document yet.
   return new InputRule(pattern, (state, match, start, end) => {
     const [full, delimited = '', inner = ''] = match
     const from = start + full.indexOf(delimited)
     return state.tr
-      .replaceWith(from, end, state.schema.text(inner, [type.create()]))
+      .delete(from + size + inner.length, end)
+      .delete(from, from + size)
+      .addMark(from, from + inner.length, type.create())
       .removeStoredMark(type)
   })
 }

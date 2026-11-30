@@ -100,20 +100,34 @@ export type MarkDefinition = Common & {
 
 export type Definition = NodeDefinition | MarkDefinition
 
-/** Defines a node type; the definition is checked when an editor registers it. */
-export function defineNode(definition: Omit<NodeDefinition, 'kind'>): NodeDefinition {
-  return Object.freeze({ ...definition, kind: 'node' as const })
+/** Freezes plain objects and arrays, deeply; functions and class instances are left as they are. */
+function deepFreeze<T>(value: T): T {
+  if (
+    Array.isArray(value) ||
+    (typeof value === 'object' &&
+      value !== null &&
+      Object.getPrototypeOf(value) === Object.prototype)
+  ) {
+    for (const child of Object.values(value)) deepFreeze(child)
+    Object.freeze(value)
+  }
+  return value
 }
 
-/** Defines a mark type; the definition is checked when an editor registers it. */
+/** Defines a node type, frozen deeply; the definition is checked when an editor registers it. */
+export function defineNode(definition: Omit<NodeDefinition, 'kind'>): NodeDefinition {
+  return deepFreeze({ ...definition, kind: 'node' as const })
+}
+
+/** Defines a mark type, frozen deeply; the definition is checked when an editor registers it. */
 export function defineMark(definition: Omit<MarkDefinition, 'kind'>): MarkDefinition {
-  return Object.freeze({ ...definition, kind: 'mark' as const })
+  return deepFreeze({ ...definition, kind: 'mark' as const })
 }
 
 /** What the registry attaches to each node or mark spec it builds. */
 export type Meta = {
   readonly validate: Validator | undefined
-  /** Checks the render rule on the first node or mark that reaches it; throws a configuration error. */
+  /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
   readonly checkRender: (subject: Node | Mark) => void
 }
 
@@ -122,15 +136,33 @@ export const META = Symbol('belisama.definition')
 export const metaOf = (spec: NodeSpec | MarkSpec): Meta | undefined =>
   (spec as { [META]?: Meta })[META]
 
-/** The first reason why `node` or one of its marks fails its validator, named; else `null`. */
+/**
+ * The first reason why `node` or one of its marks fails its validator, named; else `null`. A
+ * validator that throws counts as a failure. A refused render throws a configuration error.
+ */
 export function refusalOf(node: Node): string | null {
   for (const subject of [node, ...node.marks]) {
     const meta = metaOf(subject.type.spec)
     meta?.checkRender(subject)
-    const reason = meta?.validate?.(subject.attrs) ?? null
+    let reason: string | null
+    try {
+      reason = meta?.validate?.(subject.attrs) ?? null
+    } catch (error) {
+      reason = `the validator failed: ${(error as Error).message}`
+    }
     if (reason !== null) return `${subject.type.name}: ${reason}`
   }
   return null
+}
+
+/** The first refusal of `node` or of a node inside it; else `null`. */
+export function refusalIn(node: Node): string | null {
+  let reason = refusalOf(node)
+  node.descendants((child) => {
+    reason ??= refusalOf(child)
+    return reason === null
+  })
+  return reason
 }
 
 /** A command that inserts a `name` node with `attrs` at the selection, refused if they are invalid. */
@@ -144,7 +176,7 @@ export function insertNode(name: string, attrs?: Attrs): Command {
     } catch {
       return false // an attribute without default is missing
     }
-    if (!node || refusalOf(node) !== null) return false
+    if (!node || refusalIn(node) !== null) return false
     dispatch?.(state.tr.replaceSelectionWith(node).scrollIntoView())
     return true
   }

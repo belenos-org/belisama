@@ -70,14 +70,14 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`. |
 | `baseDefinitions(options?)`, `SchemaOptions` | function, type | The built-in definitions for the schema options (`headingLevels`), as `createEditor` registers them before the extensions. Throws a `ConfigurationError` for invalid options. |
-| `NodeDefinition`, `MarkDefinition`, `Definition` | type | What `defineNode` and `defineMark` return. `spec.toDOM` must return the array form (`['tag', attributes?, ...children]`), with no DOM node, no `style`, no `on*` handler and no namespaced tag or attribute, so that the same definition can render on a server. |
+| `NodeDefinition`, `MarkDefinition`, `Definition` | type | What `defineNode` and `defineMark` return, frozen deeply. `spec.toDOM` must return the array form (`['tag', attributes?, ...children]`), with no DOM node, no `style` attribute, no `on*` handler, no namespaced tag or attribute, no element that runs code, styles or loads resources (`script`, `style`, `iframe`, `frame`, `frameset`, `object`, `embed`, `applet`, `link`, `meta`, `base`) and no resource attribute (`src`, `srcset`, `srcdoc`, `poster`, `action`, `formaction`, `background`, `data`, `ping`), so that the same definition can render on a server. Every render is checked. |
 | `MarkdownMapping`, `CustomMarkdown` | type | `'fenced'` (block nodes only), `{ loss: 'text' }` (marks and inline nodes only: export keeps the text), `{ commonmark: name }` (one of prosemirror-markdown's default CommonMark mappings: `paragraph`, `heading`, `blockquote`, `bullet_list`, `ordered_list`, `list_item`, `horizontal_rule`, `hard_break` for nodes; `em`, `strong`, `link`, `code` for marks) or a custom mapping (`parse`, `serialize`; exact types come with the Markdown entry). |
 | `Validator`, `Attrs` | type | `(attrs) => string \| null`: `null` when valid, else a short reason. A document that fails a validator is refused whole; a command that would create such a node is refused. |
 | `CommandFactory` | type | `(...args) => Command`: makes a ProseMirror command from the arguments of `editor.run`. |
-| `insertNode(name, attrs?)` | function | A command that inserts a node at the selection; refused when the attributes fail the node's validator or a required attribute is missing. |
+| `insertNode(name, attrs?)` | function | A command that inserts a node at the selection; refused when a required attribute is missing or when the node, or the content it is filled with, fails a validator. |
 | `NodeViewFactory`, `NodeViewContext` | type | A node view in plain DOM. The context holds `node`, `getPos()`, `view`, `strings` and `idPrefix`. |
 | `DocumentError` | class | A document that the schema or a validator refuses, or a non-document. The message names the node or mark. |
-| `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, the name of a built-in (`doc`, `paragraph`, `text`), a missing or unfitting Markdown mapping, a command declared twice, a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the array form. It is thrown before the DOM is touched. A definition whose attributes do not all have defaults has its `toDOM` checked on the first node loaded or inserted instead. |
+| `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
 | `Strings`, `defaultStrings` | type, constant | Every user-facing text (`editorLabel`: the editable area's accessible name), with English defaults. |
 | `packageName` | constant | `'@belisama/core'`. |
 
@@ -85,7 +85,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 
 Nodes: `doc`, `paragraph`, `heading` (attribute `level`, from `headingLevels`), `blockquote`, `bullet_list`, `ordered_list` (attribute `order`, a whole number from 0), `list_item` (a paragraph, then blocks), `horizontal_rule`, `hard_break`, `text`. Marks, from outermost to innermost: `link` (attributes `href`, `title`), `em`, `strong`, `code`. A gap cursor lets the caret stand next to atomic blocks.
 
-A link's `href` must be `http:`, `https:`, `mailto:` or a relative URL, without control characters or surrounding white space; JSON that breaks this is refused. A pasted heading level outside `headingLevels` becomes the nearest allowed level that is not shallower, else the deepest.
+A link's `href` must be `http:`, `https:`, `mailto:` or a relative URL, without control characters or surrounding white space; JSON that breaks this is refused. Protocol-relative addresses (`//host/path`) count as relative: they open in the page's own scheme. A pasted heading level outside `headingLevels` becomes the nearest allowed level that is not shallower, else the deepest.
 
 ### Commands
 
@@ -96,7 +96,7 @@ Run with `editor.run(name, ...args)`. Each returns `done`, `queued` or `refused`
 | `toggleStrong`, `toggleEm`, `toggleCode` | Toggle the mark on the selection. |
 | `setParagraph` | Turn the selected blocks into paragraphs. |
 | `setHeading(level)` | Turn the selected blocks into headings of an allowed `level`. |
-| `toggleBlockquote` | Wrap the selection in a quote, or lift it out of one. |
+| `toggleBlockquote` | Wrap the selection in a quote, or lift it out of its closest quote. |
 | `toggleBulletList`, `toggleOrderedList` | Wrap in that list, lift out of it, or turn the other kind of list into it. |
 | `sinkListItem`, `liftListItem` | Nest the list item under the previous one, or lift it one level. |
 | `insertHorizontalRule` | Insert a rule at the selection. |
@@ -124,9 +124,11 @@ Run with `editor.run(name, ...args)`. Each returns `done`, `queued` or `refused`
 | `Shift-Mod-z`, `Mod-y` | `redo` |
 | `Backspace` | Right after an input rule: undo the rule and keep the typed text. |
 
+Keys that belong to an input-method composition (`isComposing`, or key code 229) are left to the input method: no binding runs.
+
 ### Input rules
 
-Typed at the start of a paragraph: `# ` to `###### ` (allowed levels only) for a heading, `- `, `* ` or `+ ` for a bullet list, `1. ` (any number) for an ordered list, `> ` for a quote, and `---` alone in the paragraph for a horizontal rule. In text: `**text**` or `__text__` for strong, `*text*` or `_text_` for emphasis, and `` `text` `` for inline code.
+Typed at the start of a paragraph: `# ` to `###### ` (allowed levels only) for a heading, `- `, `* ` or `+ ` for a bullet list, `1. ` (any number) for an ordered list, `> ` for a quote, and `---` alone in the paragraph for a horizontal rule. In text: `**text**` or `__text__` for strong, `*text*` or `_text_` for emphasis, and `` `text` `` for inline code; the delimiters are removed and what they enclose keeps its own marks and inline nodes. During a composition, no rule applies.
 
 ## Composition and accessibility
 

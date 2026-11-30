@@ -105,20 +105,25 @@ export type MarkDefinition = Common & {
     readonly inputRules?: (type: MarkType) => readonly InputRule[];
 };
 export type Definition = NodeDefinition | MarkDefinition;
-/** Defines a node type; the definition is checked when an editor registers it. */
+/** Defines a node type, frozen deeply; the definition is checked when an editor registers it. */
 export declare function defineNode(definition: Omit<NodeDefinition, 'kind'>): NodeDefinition;
-/** Defines a mark type; the definition is checked when an editor registers it. */
+/** Defines a mark type, frozen deeply; the definition is checked when an editor registers it. */
 export declare function defineMark(definition: Omit<MarkDefinition, 'kind'>): MarkDefinition;
 /** What the registry attaches to each node or mark spec it builds. */
 export type Meta = {
     readonly validate: Validator | undefined;
-    /** Checks the render rule on the first node or mark that reaches it; throws a configuration error. */
+    /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
     readonly checkRender: (subject: Node | Mark) => void;
 };
 export declare const META: unique symbol;
 export declare const metaOf: (spec: NodeSpec | MarkSpec) => Meta | undefined;
-/** The first reason why `node` or one of its marks fails its validator, named; else `null`. */
+/**
+ * The first reason why `node` or one of its marks fails its validator, named; else `null`. A
+ * validator that throws counts as a failure. A refused render throws a configuration error.
+ */
 export declare function refusalOf(node: Node): string | null;
+/** The first refusal of `node` or of a node inside it; else `null`. */
+export declare function refusalIn(node: Node): string | null;
 /** A command that inserts a `name` node with `attrs` at the selection, refused if they are invalid. */
 export declare function insertNode(name: string, attrs?: Attrs): Command;
 export {};
@@ -207,7 +212,7 @@ export declare function documentFromJSON(schema: Schema, json: unknown): Node;
 export declare const documentToJSON: (doc: Node) => NodeJSON;
 // registry.d.ts
 import { Schema } from 'prosemirror-model';
-import type { Plugin } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import { type SchemaOptions } from './builtins.ts';
 import { type CommandFactory, type Definition, type NodeViewFactory } from './definitions.ts';
 export type Registry = {

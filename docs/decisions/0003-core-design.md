@@ -49,7 +49,7 @@ This ADR covers every M1 design question, one section each. A later change to a 
   - a `NodeSpec` or `MarkSpec` that ProseMirror refuses;
   - a `toDOM` whose result, on a sample made with `createAndFill()` and default attributes, breaks the restriction above. A node that cannot be sampled is checked when it is first rendered.
 - **Nothing private.** `core` uses no hook that a definition cannot use; `blocks` (M2) uses only the exported API (AGENTS.md principle 8). Exact TypeScript names are fixed by the tests of M1-T5 and frozen by the API report (section 10).
-- **Note of 2026-11-30, 01:37** (M1-T5, [decisions](../context/decisions.md)): `doc` and `text` are the fixed frame of every schema, with reserved names, not definitions; `paragraph` is the first built-in definition. `keymap`, `inputRules` and `slash` join the types with the task that wires them (M1-T6, M1-T10). A definition whose attributes do not all have defaults is not sampled: its render rule is checked on the first node or mark of its type that is loaded or inserted.
+- **Note of 2026-11-30, 01:37** (M1-T5, [decisions](../context/decisions.md)): `doc` and `text` are the fixed frame of every schema, with reserved names, not definitions; `paragraph` is the first built-in definition. `keymap`, `inputRules` and `slash` join the types with the task that wires them (M1-T6, M1-T10). A definition whose attributes do not all have defaults is not sampled: its render rule is checked on the first node or mark of its type that is loaded or inserted. **Amended at 02:01**: every render is checked, and the restriction also refuses elements that run code, style or load resources and resource attributes ([decisions](../context/decisions.md)).
 
 ### 4. Markdown mapping of definitions
 
