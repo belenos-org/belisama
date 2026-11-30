@@ -82,7 +82,7 @@ docs/context/    session context
 docs/decisions/  ADRs (context, options, decision, consequences)
 ```
 
-Each package has `src/`, `test/`, a `README.md`, its own `package.json` (ESM only, explicit `exports`, `"sideEffects": false`) and no side effects on import.
+Each package has `src/`, `test/`, a `README.md`, its own `package.json` (ESM only, explicit `exports`, `"sideEffects": false`, or `["**/*.css"]` for a package that ships a stylesheet) and no side effects on import of its JavaScript; a stylesheet is the only file with a side effect (ADR 0003, section 10).
 
 ## Development workflow
 
@@ -127,6 +127,10 @@ Ask the maintainer and wait for an explicit "yes" in the current conversation be
 - rewriting history, force-pushing or deleting tags.
 
 Local commits on `main` are fine. CI never publishes by itself.
+
+## Asking the maintainer a question
+
+(Maintainer's rule of 2026-11-30, 01:00.) Before asking the maintainer anything, identify the subject and the fields of expertise it involves, and ask yourself whether the best experts of those fields would know the answer. If they would, decide as they would, record the decision with its reasoning and sources (dated, in `docs/context/decisions.md` or the relevant ADR), tell the maintainer in the next report, and continue without asking. Ask only for what experts cannot settle in his place: the actions listed above, writing code in `packages/vue`, starting the AI milestone, adding a package, product scope and purpose, and facts or checks that only he holds (for example the manual checklists). A decision taken this way stays open to his veto.
 
 ## Scope guard
 

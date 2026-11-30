@@ -8,8 +8,10 @@ Each term has one meaning. Code, tests, events and documentation use these words
 | **Schema** | The set of node and mark types a document may contain, with their attributes and content rules. | A JSON Schema |
 | **Node** | An element of the document tree: paragraph, heading, list item, figure… | A DOM node |
 | **Mark** | Inline formatting attached to text: emphasis, strong, link, code. | A suggestion mark |
-| **Block** | A node type that a user inserts as a unit (figure, gallery, quote, embed, or a host-defined one), defined with the extension API. | A paragraph-level "block" in the CSS sense |
-| **Extension API** | The public API (`defineBlock` and its companions) through which `blocks` and host applications add node types, commands and menu entries. | A plugin |
+| **Block** | A node type that a user inserts as a unit: the built-in horizontal rule, the figure, gallery, quote and embed of `blocks`, or a host-defined one. Each is a node definition. A paragraph, a heading or a list item is not a block. | A paragraph-level "block" in the CSS sense; ProseMirror's `block` group, which also holds paragraphs |
+| **Node definition** | The value made by `defineNode`: one node type with its specification, Markdown mapping, validator and optional node view, commands and slash entries. Built-in nodes are node definitions too. | A block (only some node definitions are blocks); a node of a document |
+| **Mark definition** | The value made by `defineMark`: one mark type with its specification, Markdown mapping and optional validator and commands. | A mark in a document |
+| **Extension API** | The public API (`defineNode`, `defineMark` and their companions) through which `core`'s built-ins, `blocks` and host applications add node and mark types, commands and menu entries; `createEditor` receives the definitions as `extensions`. | A plugin |
 | **Plugin** | A ProseMirror plugin: state, decorations and event handling, owned by belisama. | An extension |
 | **Command** | A function that checks whether an editing action applies and, if so, dispatches a transaction. | A shell command |
 | **Transaction** | One atomic change to the editor state, possibly made of several steps. One transaction can be undone as one step. | A step |

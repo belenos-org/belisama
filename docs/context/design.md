@@ -78,9 +78,9 @@ Behaviour:
 - During a composition, `commit` is queued and replayed after `compositionend`, at the mapped position.
 - The host decides punctuation, capitalisation and language; belisama inserts what it receives.
 
-## Extension API (proposal)
+## Extension API
 
-A block is a value created by `defineBlock` and registered at editor creation:
+Decided by [ADR 0003](../decisions/0003-core-design.md), section 3 (accepted on 2026-11-30): node and mark definitions made by `defineNode` and `defineMark`, built-ins included, registered at editor creation as `extensions`. A node definition has:
 
 - `name` and the ProseMirror node specification (attributes with defaults, content expression, group, atom or not);
 - parse rules (from HTML) and render rules (to DOM and to HTML);

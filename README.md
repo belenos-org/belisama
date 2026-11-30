@@ -59,7 +59,7 @@ import { artwork } from './blocks/artwork' // a block defined by your applicatio
 const editor = createEditor({
   mount: document.querySelector('#editor')!,
   content: savedDocument,               // canonical JSON, or undefined for an empty document
-  blocks: [figure, quote, artwork],
+  extensions: [figure, quote, artwork], // node definitions (defineNode)
   onChange: (doc) => saveDraft(doc.toJSON()),
 })
 

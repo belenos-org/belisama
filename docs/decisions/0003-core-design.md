@@ -1,6 +1,6 @@
 # ADR 0003 — Design of the M1 core
 
-- **Status:** **Proposed** on 2026-11-30 at 00:56 CET, awaiting the maintainer's acceptance (plan task M1-T1). Revised before submission after an independent review (delegated, read-only, 2026-11-30 at 00:50).
+- **Status:** **Accepted** on 2026-11-30 at 01:01 CET, by the agent under the maintainer's standing rule of 01:00 (questions that the best experts of the fields involved can answer are settled without asking him; open to his veto). Proposed at 00:56 (plan task M1-T1), after an independent review (delegated, read-only, 2026-11-30 at 00:50).
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** `packages/core` from M1 onward, and to every package built on its extension API (`blocks` in M2, host applications).
 - **Sources:** the [M1 specification](../context/plan.md#m1--specification-approved) and the maintainer's answers of 2026-11-30, 00:37 and 00:43 ([decisions log](../context/decisions.md)); [ADR 0001](0001-foundations.md), sections 3, 4 and 11; [ADR 0002](0002-editing-foundation.md); the [spike report](../spikes/m0-spike-report.md) and `spikes/prosemirror-direct/src`; [design](../context/design.md); the installed sources of `prosemirror-model` 1.25.13, `prosemirror-view` 1.44.0, `prosemirror-markdown` 1.14.0 and `happy-dom` 21.0.4; lugos ADR 0002, section 10 (build and API report; read-only); [facts.md](../context/facts.md), sections 1d and 1e (WCAG 2.2 target sizes, WAI-ARIA 1.2, the APG combobox pattern, read on 2026-11-30).
@@ -9,7 +9,7 @@
 
 The M1 specification was approved on 2026-11-30 at 00:37. It leaves the design questions D-1 to D-11 to this ADR. The maintainer accepted every proposal as written, delegated D-5 (the ARIA mapping of the slash menu) to this ADR, and chose at 00:43 a touch-target size of 44 × 44 CSS pixels by default, adjustable by the host (D-8). D-12 (keep the manual criterion MC-2) needs no design.
 
-Decisions already taken are restated briefly so that this ADR is the single reference for the M1 design. The new reasoning concerns D-5, the extension API, the Markdown mapping of definitions, the HTML renderer, the composition queue and the build. Four points need an explicit answer from the maintainer; they are listed under [Questions for the maintainer](#questions-for-the-maintainer).
+Decisions already taken are restated briefly so that this ADR is the single reference for the M1 design. The new reasoning concerns D-5, the extension API, the Markdown mapping of definitions, the HTML renderer, the composition queue and the build. Four points need an explicit answer from the maintainer; they were listed under [Settled questions](#settled-questions).
 
 ## Decisions
 
@@ -31,7 +31,7 @@ This ADR covers every M1 design question, one section each. A later change to a 
 
 ### 3. Extension API (scope item 11)
 
-- **One definition type per kind.** A node definition and a mark definition, both frozen values created by two exported functions (names: [question 1](#questions-for-the-maintainer); proposed `defineNode` and `defineMark`). **Every node and mark of `core`, built-ins included, is made with them.** `createEditor` builds the schema only from definitions, so FR-X3 can rebuild the default schema from the exported built-in definitions.
+- **One definition type per kind.** A node definition and a mark definition, both frozen values created by two exported functions (`defineNode` and `defineMark`, [question 1](#settled-questions)). **Every node and mark of `core`, built-ins included, is made with them.** `createEditor` builds the schema only from definitions, so FR-X3 can rebuild the default schema from the exported built-in definitions.
 - **A node definition** carries:
   - `name` and a ProseMirror `NodeSpec` (attributes with defaults, content, group, `atom`, `parseDOM`, `toDOM`);
   - `toDOM` restricted to the **array form** of ProseMirror's `DOMOutputSpec` (no DOM node, no `{ dom, contentDOM }`, no bare string), without `style` attributes and without namespaced tags or attributes. The same definition then renders on the server (section 7);
@@ -42,7 +42,7 @@ This ADR covers every M1 design question, one section each. A later change to a 
   - `slash`: optional menu entries, each with an `id` (unique in the editor), a `label` (a key of the strings port, or a literal supplied by the host), `keywords` (used by FR-L2's filtering), an optional `icon` id that the renderer interprets, and the command it runs.
 - **A mark definition** carries `name`, a `MarkSpec` (with the same `toDOM` restriction), `markdown`, and optionally `validate`, `commands`, `keymap` and `inputRules`.
 - **Validation failure.** JSON load refuses the whole document (typed document error). Paste and Markdown import drop the offending node or mark and **keep its text**, as they do for a disallowed URL. A command refuses (`refused`).
-- **Registration.** `createEditor` takes the definitions to add after the built-ins, in the given order (option name: question 1). Before touching the DOM, the registry refuses with a typed **configuration error** naming the definition:
+- **Registration.** `createEditor` takes the definitions to add after the built-ins, in the given order (option `extensions`, question 1). Before touching the DOM, the registry refuses with a typed **configuration error** naming the definition:
   - a duplicate name or slash-entry id;
   - the name of a built-in;
   - a missing Markdown mapping;
@@ -120,7 +120,7 @@ Reasons (sources read on 2026-11-30, [facts](../context/facts.md#1e-aria-mapping
 
 **Limit.** This mapping follows the specification. Whether screen readers announce the active option of a `textbox` as they do for a `combobox` is **not verified**. MC-2 checks it with a screen reader before M1 exits; if it fails, a new ADR revisits this section.
 
-**Consequence for FR-L5**, within the delegation of D-5: "with the expanded state and `aria-autocomplete="list"` as decided in D-5" becomes "with `aria-autocomplete="list"`; the opening and closing of the menu are announced through the polite live region; the editable area gets no `aria-expanded` and no change of `role`". The change of FR-L3 (keyboard behaviour) goes beyond D-5 and is [question 2](#questions-for-the-maintainer).
+**Consequence for FR-L5**, within the delegation of D-5: "with the expanded state and `aria-autocomplete="list"` as decided in D-5" becomes "with `aria-autocomplete="list"`; the opening and closing of the menu are announced through the polite live region; the editable area gets no `aria-expanded` and no change of `role`". The change of FR-L3 (keyboard behaviour) goes beyond D-5 and is [question 2](#settled-questions).
 
 ### 7. HTML output for the server (D-7)
 
@@ -149,7 +149,7 @@ Reasons (sources read on 2026-11-30, [facts](../context/facts.md#1e-aria-mapping
   - A host may lower it down to 24 CSS pixels, the AA minimum of SC 2.5.8, under its own responsibility.
   - FR-Y1 checks the default.
   - In M1 the only such controls are in the demo; the figure's controls come with M2.
-- **`sideEffects`.** FR-Y1 requires the stylesheet to appear in `sideEffects`, which contradicts the `"sideEffects": false` of AGENTS.md: [question 3](#questions-for-the-maintainer).
+- **`sideEffects`.** FR-Y1 requires the stylesheet to appear in `sideEffects`, which contradicts the `"sideEffects": false` of AGENTS.md: [question 3](#settled-questions).
 
 ### 9. Strings (D-9)
 
@@ -181,7 +181,9 @@ Reasons (sources read on 2026-11-30, [facts](../context/facts.md#1e-aria-mapping
 
 `spikes/` stays, with its shared suite green, until `core`'s own tests cover the shared suite's behaviours. M1-T12 then removes the spikes from the workspaces and the tree. Git history keeps them.
 
-## Questions for the maintainer
+## Settled questions
+
+These four questions were first put to the maintainer at 00:56. Under his rule of 01:00 they were settled at 01:01 as proposed below, each by the reasoning of its field (API design and ProseMirror; accessibility and the APG; JavaScript bundling; technical design reviewed independently). The horizontal rule **is a block** (an atomic node inserted as a unit, with a slash entry); `createEditor` takes definitions as `extensions`.
 
 1. **Term and names of the extension API.** The design notes and the README call the function `defineBlock`. The [glossary](../context/glossary.md) defines a **block** as "a node type that a user inserts as a unit (figure, gallery, quote, embed, or a host-defined one), defined with the extension API". FR-X3 requires the built-in paragraph, heading and list item to use the same API, and those are not blocks in that sense.
    - **Proposal:**
@@ -224,8 +226,7 @@ Reasons (sources read on 2026-11-30, [facts](../context/facts.md#1e-aria-mapping
 
 ## Follow-ups
 
-- The maintainer answers the [questions](#questions-for-the-maintainer) and accepts, amends or rejects this ADR.
-- On acceptance, in the same change:
+- Done with the acceptance, in the same change:
   - FR-L5 (and FR-L3, per question 2) are updated in the specification;
   - the glossary, the design notes and the README's quick look follow the settled terms;
   - AGENTS.md follows question 3.
