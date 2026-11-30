@@ -8,7 +8,7 @@ import type { Definition } from './definitions.ts'
 import { ConfigurationError, DocumentError } from './errors.ts'
 import { documentFromJSON } from './json.ts'
 import { register } from './registry.ts'
-import { linkCheck } from './urls.ts'
+import { imageCheck, linkCheck } from './urls.ts'
 
 /** The options of `createEditor` that shape the schema. */
 export type HTMLOptions = SchemaOptions & {
@@ -70,6 +70,7 @@ function attributeArrays(attrs: Readonly<Record<string, unknown>>): unknown[] {
 export function htmlRenderer(options: HTMLOptions = {}): HTMLRenderer {
   const { schema } = register(options.extensions ?? [], {}, options)
   const check = linkCheck(options.linkProtocols)
+  const image = imageCheck(options.imageProtocols)
 
   /** The element of an output spec, and the element whose children receive the content, if any. */
   function build(
@@ -94,6 +95,10 @@ export function htmlRenderer(options: HTMLOptions = {}): HTMLRenderer {
         const text = String(value)
         if (LINK_ATTRIBUTES.has(name.toLowerCase()) && !check(text)) {
           throw new DocumentError(`${owner}: ${name} is not an allowed address`)
+        }
+        // Registration allows src only on img and checks it; checked again before it is written.
+        if (name.toLowerCase() === 'src' && (tag !== 'img' || !image(text))) {
+          throw new DocumentError(`${owner}: src is not an allowed image source`)
         }
         open += ` ${name.toLowerCase()}="${escapeAttribute(text)}"`
       }

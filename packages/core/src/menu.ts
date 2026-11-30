@@ -69,7 +69,9 @@ const isCode = (state: EditorState, pos: number) => {
 /** `/` opens the menu at the start of a text block or after white space, outside code (FR-L1). */
 function opensAt(state: EditorState, pos: number): boolean {
   const $pos = state.doc.resolve(pos)
-  if (!$pos.parent.isTextblock || isCode(state, pos)) return false
+  // Not in code, nor in an isolating textblock such as a caption (ADR 0004, section 5).
+  if (!$pos.parent.isTextblock || $pos.parent.type.spec.isolating || isCode(state, pos))
+    return false
   const before = $pos.parent.textBetween(0, $pos.parentOffset, undefined, '\n')
   return before === '' || /\s$/.test(before)
 }

@@ -3,7 +3,7 @@
 // every schema of core is built, built-ins included.
 import type { InputRule } from 'prosemirror-inputrules'
 import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType } from 'prosemirror-model'
-import type { Command } from 'prosemirror-state'
+import { type Command, Selection } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import type { Strings } from './strings.ts'
 
@@ -105,6 +105,11 @@ export type NodeDefinition = Common & {
   readonly inputRules?: (type: NodeType) => readonly InputRule[]
   /** Entries of the slash menu, in this order. */
   readonly slash?: readonly SlashEntry[]
+  /**
+   * Node attributes that hold the URL of a resource the node shows (ADR 0004, section 2). Each
+   * passes the image check on every path, and only such a definition may write `src`, on `img`.
+   */
+  readonly resources?: Readonly<Record<string, 'image'>>
 }
 
 /** A mark type, with the same `toDOM` restriction as a node. */
@@ -169,14 +174,29 @@ export function refusalOf(node: Node): string | null {
 /** Why this node or mark alone fails its validator, named; else `null`. Its marks are not checked. */
 export function ownRefusal(subject: Node | Mark): string | null {
   const meta = metaOf(subject.type.spec)
-  meta?.checkRender(subject)
   let reason: string | null
   try {
     reason = meta?.validate?.(subject.attrs) ?? null
   } catch (error) {
     reason = `the validator failed: ${(error as Error).message}`
   }
-  return reason === null ? null : `${subject.type.name}: ${reason}`
+  if (reason !== null) return `${subject.type.name}: ${reason}`
+  // Only valid attributes reach the render check, whose refusal is a defect of the definition.
+  meta?.checkRender(subject)
+  return null
+}
+
+/**
+ * Why `setJSON` would refuse `node`: its content breaks the schema, or it or a node inside it
+ * fails a resource check or a validator. `null` when it is valid (ADR 0004, section 3).
+ */
+export function nodeRefusal(node: Node): string | null {
+  try {
+    node.check()
+  } catch (error) {
+    return `${node.type.name}: ${(error as Error).message}`
+  }
+  return refusalIn(node)
 }
 
 /** The first refusal of `node` or of a node inside it; else `null`. */
@@ -201,7 +221,23 @@ export function insertNode(name: string, attrs?: Attrs): Command {
       return false // an attribute without default is missing
     }
     if (!node || refusalIn(node) !== null) return false
-    dispatch?.(state.tr.replaceSelectionWith(node).scrollIntoView())
-    return true
+    const { $from } = state.selection
+    if (!($from.parent.isTextblock && $from.parent.type.spec.isolating)) {
+      dispatch?.(state.tr.replaceSelectionWith(node).scrollIntoView())
+      return true
+    }
+    // Never inside an isolating textblock such as a caption: after it, or after the nearest
+    // ancestor whose parent can hold the node (ADR 0004, sections 3 and 5).
+    for (let depth = $from.depth; depth > 0; depth--) {
+      const index = $from.index(depth - 1) + 1
+      if (!$from.node(depth - 1).canReplaceWith(index, index, node.type)) continue
+      const pos = $from.after(depth)
+      const tr = state.tr.insert(pos, node)
+      dispatch?.(
+        tr.setSelection(Selection.near(tr.doc.resolve(pos + node.nodeSize))).scrollIntoView(),
+      )
+      return true
+    }
+    return false
   }
 }

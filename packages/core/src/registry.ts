@@ -11,8 +11,10 @@ import {
   META,
   type Meta,
   type NodeViewFactory,
+  type Validator,
 } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
+import { type ImageCheck, imageCheck } from './urls.ts'
 
 export type Registry = {
   readonly schema: Schema
@@ -60,7 +62,10 @@ const DENIED_TAGS = new Set([
   'animate',
   'set',
 ])
-/** Attributes that load a resource; refused in M1 (ADR 0003, sections 2 and 7). */
+/**
+ * Attributes that load a resource (ADR 0003, sections 2 and 7). Only `src` on `img` is allowed,
+ * and only to a definition that declares resource attributes (ADR 0004, section 2).
+ */
 const RESOURCE_ATTRIBUTES = new Set([
   'src',
   'srcset',
@@ -143,6 +148,7 @@ export function register(
     names.add(name)
     checkMarkdown(definition)
     checkSlash(definition, slashIds)
+    checkResources(definition)
     for (const [command, factory] of Object.entries(definition.commands ?? {})) {
       if (commands.has(command)) throw refuse(name, `the command "${command}" is declared twice`)
       commands.set(command, factory)
@@ -159,13 +165,37 @@ export function register(
     }
     views[name] = factory
   }
-  const metas = definitions.map(metaFor)
-  const schema = buildSchema(definitions, metas)
+  const image = imageCheck(options.imageProtocols)
+  const metas = definitions.map((definition) => metaFor(definition, image))
+  const schema = buildSchema(definitions, metas, image)
   definitions.forEach((definition, index) => {
     const sample = sampleOf(schema, definition)
     if (sample) metas[index]?.checkRender(sample)
   })
   return { schema, commands, nodeViews: views, definitions }
+}
+
+/** `resources` names attributes of the node, each holding an image (ADR 0004, section 2). */
+function checkResources(definition: Definition): void {
+  const resources = (definition as { resources?: unknown }).resources
+  if (resources === undefined) return
+  const attrs = (definition.spec as NodeSpec).attrs ?? {}
+  if (
+    definition.kind !== 'node' ||
+    typeof resources !== 'object' ||
+    resources === null ||
+    Object.keys(resources).length === 0
+  ) {
+    throw refuse(definition.name, 'resources must map node attributes to "image"')
+  }
+  for (const [attribute, kind] of Object.entries(resources)) {
+    if (kind !== 'image') {
+      throw refuse(definition.name, `resources: "${attribute}" must be "image", the only kind`)
+    }
+    if (!(attribute in attrs)) {
+      throw refuse(definition.name, `resources: "${attribute}" is not an attribute of the node`)
+    }
+  }
 }
 
 function checkMarkdown(definition: Definition) {
@@ -212,6 +242,7 @@ function renderChecked(
   toDOM: Render,
   subject: Node | Mark,
   inline: boolean,
+  image: ImageCheck | undefined,
 ): unknown {
   let output: unknown
   try {
@@ -219,24 +250,44 @@ function renderChecked(
   } catch (error) {
     throw refuse(name, `toDOM failed: ${(error as Error).message}`)
   }
-  checkOutput(name, output)
+  checkOutput(name, output, image)
   return output
 }
 
-function metaFor(definition: Definition): Meta {
+/** The image check of a definition that declares resources, else `undefined`. */
+const imageOf = (definition: Definition, image: ImageCheck): ImageCheck | undefined =>
+  (definition as { resources?: unknown }).resources === undefined ? undefined : image
+
+function metaFor(definition: Definition, image: ImageCheck): Meta {
   const toDOM = definition.spec.toDOM as Render | undefined
+  const resources = Object.keys((definition as { resources?: object }).resources ?? {})
+  const own = definition.validate
+  // Resource attributes are checked first, then the definition's own validator.
+  const validate: Validator | undefined =
+    resources.length === 0
+      ? own
+      : (attrs) => {
+          for (const attribute of resources) {
+            if (!image(attrs[attribute])) return `${attribute} is not an allowed image source`
+          }
+          return own ? own(attrs) : null
+        }
   return {
     markdown: definition.markdown,
-    validate: definition.validate,
+    validate,
     checkRender(subject) {
-      if (toDOM) renderChecked(definition.name, toDOM, subject, true)
+      if (toDOM) renderChecked(definition.name, toDOM, subject, true, imageOf(definition, image))
     },
   }
 }
 
-function buildSchema(definitions: readonly Definition[], metas: readonly Meta[]): Schema {
+function buildSchema(
+  definitions: readonly Definition[],
+  metas: readonly Meta[],
+  image: ImageCheck,
+): Schema {
   try {
-    return schemaOf(definitions, metas)
+    return schemaOf(definitions, metas, image)
   } catch (error) {
     if (error instanceof ConfigurationError) throw error
     // Name the first definition that fails alone, the others reduced to their name and group.
@@ -245,6 +296,7 @@ function buildSchema(definitions: readonly Definition[], metas: readonly Meta[])
         schemaOf(
           definitions.map((d, other) => (other === index ? d : stub(d))),
           metas,
+          image,
         )
         return false
       } catch {
@@ -265,7 +317,11 @@ function stub(definition: Definition): Definition {
   return { ...definition, spec } as Definition
 }
 
-function schemaOf(definitions: readonly Definition[], metas: readonly Meta[]): Schema {
+function schemaOf(
+  definitions: readonly Definition[],
+  metas: readonly Meta[],
+  image: ImageCheck,
+): Schema {
   const nodes: Record<string, NodeSpec> = { doc: { content: 'block+' } }
   const marks: Record<string, MarkSpec> = {}
   definitions.forEach((definition, index) => {
@@ -273,7 +329,7 @@ function schemaOf(definitions: readonly Definition[], metas: readonly Meta[]): S
     // Every render is checked: data must not reach an output that registration would refuse.
     const checked = toDOM && {
       toDOM: (subject: Node | Mark, inline: boolean) =>
-        renderChecked(definition.name, toDOM, subject, inline),
+        renderChecked(definition.name, toDOM, subject, inline, imageOf(definition, image)),
     }
     const extra = { [META]: metas[index], ...checked }
     if (definition.kind === 'node')
@@ -297,7 +353,7 @@ function sampleOf(schema: Schema, definition: Definition): Node | Mark | null {
 }
 
 /** The array form of `DOMOutputSpec`, without style, event handler or namespace (ADR 0003, section 3). */
-function checkOutput(name: string, output: unknown) {
+function checkOutput(name: string, output: unknown, image: ImageCheck | undefined) {
   if (!Array.isArray(output)) {
     throw refuse(name, 'toDOM must return an array such as ["div", { class: "x" }, 0]')
   }
@@ -314,7 +370,11 @@ function checkOutput(name: string, output: unknown) {
   const [first] = rest
   const attributes = isAttributes(first) ? first : undefined
   for (const attribute of Object.keys(attributes ?? {})) {
-    if (RESOURCE_ATTRIBUTES.has(attribute.toLowerCase())) {
+    if (attribute === 'src' && tag === 'img' && image) {
+      if (!image(attributes?.[attribute])) {
+        throw refuse(name, 'toDOM writes a src that the image check refuses')
+      }
+    } else if (RESOURCE_ATTRIBUTES.has(attribute.toLowerCase())) {
       throw refuse(name, `toDOM may not set the attribute "${attribute}", which loads a resource`)
     }
     if (attribute.toLowerCase() === 'style') {
@@ -331,7 +391,7 @@ function checkOutput(name: string, output: unknown) {
     }
   }
   for (const child of attributes ? rest.slice(1) : rest) {
-    if (child !== 0 && typeof child !== 'string') checkOutput(name, child)
+    if (child !== 0 && typeof child !== 'string') checkOutput(name, child, image)
   }
 }
 

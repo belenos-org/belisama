@@ -31,6 +31,8 @@ export type EditorOptions = {
   headingLevels?: readonly number[]
   /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
   linkProtocols?: readonly string[]
+  /** Schemes that images may use besides http, https and raster `data:`, for example `['blob']`. */
+  imageProtocols?: readonly string[]
   /** Node views that replace the definitions' own, by node name. */
   nodeViews?: Readonly<Record<string, NodeViewFactory>>
   /** Called with the slash menu's state each time it changes, for the renderer. */
@@ -82,6 +84,7 @@ export function createEditor(options: EditorOptions): Editor {
     {
       ...(options.headingLevels && { headingLevels: options.headingLevels }),
       ...(options.linkProtocols && { linkProtocols: options.linkProtocols }),
+      ...(options.imageProtocols && { imageProtocols: options.imageProtocols }),
     },
   )
   // The live region is made once the content is checked and the view exists (FR-J3).

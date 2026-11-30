@@ -316,7 +316,7 @@ Automated, on happy-dom under Bun and Node, offline; each has a test whose name 
 | Task | Content | Owner | Depends on |
 |---|---|---|---|
 | M2-T1 | This specification and [ADR 0004](../decisions/0004-blocks-design.md), independently reviewed, settled under the rule of 10:36 — **done** on 2026-11-30 at 11:27 | Agent | — |
-| M2-T2 | `core`: resource attributes, the image check, `imageProtocols`, `nodeRefusal`, isolating textblocks under core's keys (FR-R1 to FR-R3, FR-V1, FR-C5) | Agent | M2-T1 |
+| M2-T2 | `core`: resource attributes, the image check, `imageProtocols`, `nodeRefusal`, isolating textblocks under core's keys (FR-R1 to FR-R3, FR-V1, FR-C5) — **done** on 2026-11-30 at 11:34: `resources` on node definitions, `imageCheck` sharing the link check's rules, `src` only on `img` and re-checked by the renderer, `imageProtocols` for the editor and the renderer, `nodeRefusal`; list keys, base Enter, `setParagraph` and `setHeading` decline in isolating textblocks, the slash menu does not open there and `insertNode` inserts after them (ADR 0004, note of 11:34); 386 tests under each runner, main entry 78,836 B, 2,074 lines | Agent | M2-T1 |
 | M2-T3 | `core`: `runCommand`, `NodeViewContext.run`, the Markdown `rewrite`, the port types (FR-A1, FR-K1) | Agent | M2-T2 |
 | M2-T4 | `packages/blocks` tooling: manifest, edges, build, API snapshot, size, coverage, FR-Y1 checker options, README skeleton (FR-B1, FR-B4) | Agent | M2-T1 |
 | M2-T5 | Figure (FR-F1 to FR-F6, FR-A2, FR-B2, FR-B3, FR-B5) | Agent | M2-T2 to M2-T4 |

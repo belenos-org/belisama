@@ -9,6 +9,7 @@ import { keydownHandler } from 'prosemirror-keymap'
 import type { Schema } from 'prosemirror-model'
 import { type Command, Plugin } from 'prosemirror-state'
 import type { Definition } from './definitions.ts'
+import { outsideIsolating } from './isolating.ts'
 import { cleanPaste } from './paste.ts'
 
 const FRAME_KEYS: Readonly<Record<string, Command>> = {
@@ -42,7 +43,9 @@ export function pluginsOf(
     }
   }
   const keys = Object.fromEntries([...bindings].map(([key, list]) => [key, chainCommands(...list)]))
-  const handlers = [FRAME_KEYS, keys, baseKeymap].map((map) => keydownHandler(map))
+  // ProseMirror's Enter would split or lift an isolating textblock, such as a caption.
+  const base = { ...baseKeymap, Enter: outsideIsolating(baseKeymap.Enter as Command) }
+  const handlers = [FRAME_KEYS, keys, base].map((map) => keydownHandler(map))
   // Keys that belong to a composition are left to the input method (FR-I2): prosemirror-view only
   // filters them once it has seen compositionstart.
   const keyboard = new Plugin({

@@ -24,6 +24,7 @@ import {
   type NodeDefinition,
 } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
+import { outsideIsolating } from './isolating.ts'
 import { type LinkCheck, linkCheck } from './urls.ts'
 
 /** The schema options of `createEditor` that shape the built-in definitions. */
@@ -32,6 +33,8 @@ export type SchemaOptions = {
   readonly headingLevels?: readonly number[]
   /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
   readonly linkProtocols?: readonly string[]
+  /** Schemes that images may use besides http, https and raster `data:`, for example `['blob']`. */
+  readonly imageProtocols?: readonly string[]
 }
 
 /** The names that no extension may take besides the built-in definitions: the frame. */
@@ -52,6 +55,10 @@ const onMark =
     return type ? make(type)(state, dispatch, view) : false
   }
 
+/** `setBlockType`, refused when the selection touches an isolating textblock (ADR 0004, §5). */
+const setTextblock = (type: NodeType, attrs?: Record<string, unknown>): Command =>
+  outsideIsolating(setBlockType(type, attrs))
+
 /** The closest ancestor of the selection whose type is one of `names`, with its position. */
 function ancestor(state: EditorState, names: readonly string[]) {
   const { $from } = state.selection
@@ -66,8 +73,8 @@ const paragraph = defineNode({
   name: 'paragraph',
   spec: { content: 'inline*', group: 'block', parseDOM: [{ tag: 'p' }], toDOM: () => ['p', 0] },
   markdown: { commonmark: 'paragraph' },
-  commands: { setParagraph: () => onNode('paragraph', (type) => setBlockType(type)) },
-  keymap: { 'Mod-Alt-0': onNode('paragraph', (type) => setBlockType(type)) },
+  commands: { setParagraph: () => onNode('paragraph', (type) => setTextblock(type)) },
+  keymap: { 'Mod-Alt-0': onNode('paragraph', (type) => setTextblock(type)) },
   slash: [
     {
       id: 'paragraph',
@@ -104,7 +111,7 @@ function heading(levels: readonly number[]): NodeDefinition {
   const setHeading = (level: unknown): Command =>
     onNode('heading', (type) =>
       typeof level === 'number' && levels.includes(level)
-        ? setBlockType(type, { level })
+        ? setTextblock(type, { level })
         : () => false,
     )
   return defineNode({
@@ -260,13 +267,13 @@ const listItem = defineNode({
   spec: { ...listItemSpec, content: 'paragraph block*' },
   markdown: { commonmark: 'list_item' },
   commands: {
-    sinkListItem: () => onNode('list_item', sinkListItem),
-    liftListItem: () => onNode('list_item', liftListItem),
+    sinkListItem: () => outsideIsolating(onNode('list_item', sinkListItem)),
+    liftListItem: () => outsideIsolating(onNode('list_item', liftListItem)),
   },
   keymap: {
-    Enter: onNode('list_item', (type) => splitListItem(type)),
-    Tab: onNode('list_item', sinkListItem),
-    'Shift-Tab': onNode('list_item', liftListItem),
+    Enter: outsideIsolating(onNode('list_item', (type) => splitListItem(type))),
+    Tab: outsideIsolating(onNode('list_item', sinkListItem)),
+    'Shift-Tab': outsideIsolating(onNode('list_item', liftListItem)),
   },
 })
 

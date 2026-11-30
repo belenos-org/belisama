@@ -54,6 +54,8 @@ M2 delivers `@belisama/blocks`: the generic figure, gallery, quote with attribut
 
 `core`'s list and quote keys (`splitListItem` on Enter, `liftEmptyBlock`, joins on Backspace) **decline when the caret's textblock is `isolating`**, so that a block's own keys run. This closes the reviewer's finding (Enter in an empty caption inside a nested list item deleted the figure).
 
+*Note of 2026-11-30, 11:34* (M2-T2): the same holds for `setParagraph` and `setHeading` (ProseMirror's `setBlockType` would turn a figure into a paragraph and lose its image) and for ProseMirror's base Enter; the slash menu does not open in an isolating textblock; `insertNode` from inside one inserts after it, or after the nearest ancestor that can be followed by the node. A validator now runs before the render check, so that a refused attribute gives its reason rather than a configuration error from `toDOM`.
+
 ### 6. Figure
 
 - **Node** `figure`, group `block`, content `inline*` (the caption, with marks), `isolating`, `draggable: false`; attributes `src` (image resource, required), `alt` (required: a string not blank after trimming), `credit` (string, default empty), `width` and `height` (positive integers or `null`, written on the `img` to reserve space).

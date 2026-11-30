@@ -16,6 +16,7 @@ export {
   type NodeDefinition,
   type NodeViewContext,
   type NodeViewFactory,
+  nodeRefusal,
   type SlashEntry,
   type Validator,
 } from './definitions.ts'

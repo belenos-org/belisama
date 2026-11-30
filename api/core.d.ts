@@ -7,6 +7,8 @@ export type SchemaOptions = {
     readonly headingLevels?: readonly number[];
     /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
     readonly linkProtocols?: readonly string[];
+    /** Schemes that images may use besides http, https and raster `data:`, for example `['blob']`. */
+    readonly imageProtocols?: readonly string[];
 };
 /** The names that no extension may take besides the built-in definitions: the frame. */
 export declare const RESERVED: string[];
@@ -36,7 +38,7 @@ export declare function guardComposition(view: EditorView, onSettled?: (settled:
 // definitions.d.ts
 import type { InputRule } from 'prosemirror-inputrules';
 import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType } from 'prosemirror-model';
-import type { Command } from 'prosemirror-state';
+import { type Command } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { Strings } from './strings.ts';
 /** The attributes a validator receives: the node's or mark's, defaults included. */
@@ -114,6 +116,11 @@ export type NodeDefinition = Common & {
     readonly inputRules?: (type: NodeType) => readonly InputRule[];
     /** Entries of the slash menu, in this order. */
     readonly slash?: readonly SlashEntry[];
+    /**
+     * Node attributes that hold the URL of a resource the node shows (ADR 0004, section 2). Each
+     * passes the image check on every path, and only such a definition may write `src`, on `img`.
+     */
+    readonly resources?: Readonly<Record<string, 'image'>>;
 };
 /** A mark type, with the same `toDOM` restriction as a node. */
 export type MarkDefinition = Common & {
@@ -143,6 +150,11 @@ export declare const metaOf: (spec: NodeSpec | MarkSpec) => Meta | undefined;
 export declare function refusalOf(node: Node): string | null;
 /** Why this node or mark alone fails its validator, named; else `null`. Its marks are not checked. */
 export declare function ownRefusal(subject: Node | Mark): string | null;
+/**
+ * Why `setJSON` would refuse `node`: its content breaks the schema, or it or a node inside it
+ * fails a resource check or a validator. `null` when it is valid (ADR 0004, section 3).
+ */
+export declare function nodeRefusal(node: Node): string | null;
 /** The first refusal of `node` or of a node inside it; else `null`. */
 export declare function refusalIn(node: Node): string | null;
 /** A command that inserts a `name` node with `attrs` at the selection, refused if they are invalid. */
@@ -177,6 +189,8 @@ export type EditorOptions = {
     headingLevels?: readonly number[];
     /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
     linkProtocols?: readonly string[];
+    /** Schemes that images may use besides http, https and raster `data:`, for example `['blob']`. */
+    imageProtocols?: readonly string[];
     /** Node views that replace the definitions' own, by node name. */
     nodeViews?: Readonly<Record<string, NodeViewFactory>>;
     /** Called with the slash menu's state each time it changes, for the renderer. */
@@ -235,7 +249,7 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 // index.d.ts
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
-export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, type SlashEntry, type Validator, } from './definitions.ts';
+export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export type { NodeJSON } from './json.ts';
@@ -243,6 +257,12 @@ export type { MenuItem, MenuState } from './menu.ts';
 export { defaultStrings, type Strings } from './strings.ts';
 /** The npm name of this package. */
 export declare const packageName = "@belisama/core";
+// isolating.d.ts
+import type { Command, EditorState } from 'prosemirror-state';
+/** Whether the selection touches a textblock whose type is isolating. */
+export declare function touchesIsolating(state: EditorState): boolean;
+/** `command`, refused when the selection touches an isolating textblock. */
+export declare const outsideIsolating: (command: Command) => Command;
 // json.d.ts
 import type { Node, Schema } from 'prosemirror-model';
 /** The JSON form of a node, as `getJSON` returns it and `setJSON` accepts it. */
@@ -372,5 +392,9 @@ export declare const defaultStrings: Readonly<Strings>;
 // urls.d.ts
 /** Whether a link may point to a URL. */
 export type LinkCheck = (url: unknown) => url is string;
+/** Whether an image may load from a URL. */
+export type ImageCheck = (url: unknown) => url is string;
 /** The link check for the default schemes plus `extra`; throws a `ConfigurationError` for a bad one. */
-export declare function linkCheck(extra?: readonly string[]): LinkCheck;
+export declare const linkCheck: (extra?: readonly string[]) => LinkCheck;
+/** The image check for the default sources plus the schemes of `extra` (`imageProtocols`). */
+export declare const imageCheck: (extra?: readonly string[]) => ImageCheck;
