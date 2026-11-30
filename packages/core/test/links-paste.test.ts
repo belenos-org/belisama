@@ -153,7 +153,7 @@ describe('paste', () => {
     })
     const editor = open(doc(p('Start')), { extensions: [line, span, box] })
     pasteAfterStart(
-      '<h6>line text</h6><p>a <kbd>key</kbd> b</p><section><p>boxed</p></section>',
+      '<dt>line text</dt><p>a <kbd>key</kbd> b</p><section><p>boxed</p></section>',
       editor,
     )
     const saved = JSON.stringify(editor.getJSON())
@@ -161,6 +161,38 @@ describe('paste', () => {
       expect(saved).not.toContain(`"type":"${name}"`)
     for (const kept of ['line text', 'key', 'boxed'])
       expect(editor.view.dom.textContent).toContain(kept)
+  })
+
+  it('FR-P1: falls back to text when cleaning leaves a container with content it refuses', () => {
+    const caption = defineNode({
+      name: 'caption',
+      spec: {
+        content: 'text*',
+        attrs: { lang: { default: 'en' } },
+        parseDOM: [
+          { tag: 'figcaption', getAttrs: (dom) => ({ lang: dom.getAttribute('lang') ?? 'en' }) },
+        ],
+        toDOM: () => ['figcaption', 0],
+      },
+      markdown: 'fenced',
+      validate: ({ lang }) => (lang === 'xx' ? 'unknown language' : null),
+    })
+    const figure = defineNode({
+      name: 'figure_box',
+      spec: {
+        group: 'block',
+        content: 'caption',
+        parseDOM: [{ tag: 'figure' }],
+        toDOM: () => ['figure', 0],
+      },
+      markdown: 'fenced',
+    })
+    const editor = open(doc(p('Start')), { extensions: [caption, figure] })
+    pasteAfterStart('<p>a</p><figure><figcaption lang="xx">c</figcaption></figure><p>b</p>', editor)
+    expect(() => editor.view.state.doc.check()).not.toThrow()
+    expect(editor.setJSON(editor.getJSON())).toBe('done')
+    expect(editor.view.dom.textContent).toContain('c')
+    expect(JSON.stringify(editor.getJSON())).not.toContain('"lang":"xx"')
   })
 
   it('FR-P1: drops a mark whose render the registry refuses, instead of failing', () => {
@@ -228,14 +260,21 @@ describe('links', () => {
     for (const href of [
       'java%09script:alert(1)',
       '%6Aavascript:alert(1)',
-      '/path%0A',
+      '%20javascript:x',
       '%EF%BF%BDjavascript:x',
       '\uFFFDjavascript:x',
     ]) {
       expect(editor.run('setLink', href), href).toBe('refused')
       expect(() => editor.setJSON(doc(p(text('x', link(href))))), href).toThrow(DocumentError)
     }
-    expect(editor.run('setLink', '/my%20file?q=a%26b')).toBe('done')
+    for (const href of [
+      '/my%20file?q=a%26b',
+      'mailto:a@example.org?body=one%0Atwo',
+      'https://example.org/a%20',
+      '/path%0A',
+    ]) {
+      expect(editor.run('setLink', href), href).toBe('done')
+    }
   })
 
   it('FR-C1: setLink sets a title, replaces an earlier link and needs a selection', () => {
@@ -262,6 +301,15 @@ describe('linkProtocols (ADR 0003, section 2)', () => {
     ])
     expect(() => editor.setJSON(doc(p(text('x', link('ftp://example.org')))))).toThrow(
       DocumentError,
+    )
+  })
+
+  it('refuses a list that is not an array', () => {
+    expect(() => open(undefined, { linkProtocols: 'tel' as unknown as string[] })).toThrow(
+      /linkProtocols/,
+    )
+    expect(() => open(undefined, { headingLevels: '123' as unknown as number[] })).toThrow(
+      /headingLevels/,
     )
   })
 

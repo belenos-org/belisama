@@ -29,7 +29,10 @@ const FRAME_COMMANDS: ReadonlyArray<[string, CommandFactory]> = [
 ]
 
 const COMMONMARK_MARKS = ['em', 'strong', 'link', 'code']
-/** Elements that run code, style the page or load resources on their own (AGENTS.md principle 4). */
+/**
+ * Elements that run code, style the page, load resources on their own (AGENTS.md principle 4), hold
+ * raw text or start foreign content.
+ */
 const DENIED_TAGS = new Set([
   'script',
   'style',
@@ -42,6 +45,20 @@ const DENIED_TAGS = new Set([
   'link',
   'meta',
   'base',
+  // Raw text: an attribute value inside them could close them once a browser parses the HTML.
+  'textarea',
+  'title',
+  'noscript',
+  'xmp',
+  'noembed',
+  'noframes',
+  'plaintext',
+  'template',
+  // Foreign content, with its own URL-bearing attributes and animations.
+  'svg',
+  'math',
+  'animate',
+  'set',
 ])
 /** Attributes that load a resource; refused in M1 (ADR 0003, sections 2 and 7). */
 const RESOURCE_ATTRIBUTES = new Set([

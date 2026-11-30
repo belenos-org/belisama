@@ -208,6 +208,64 @@ describe('Markdown', () => {
     expect(getMarkdown(editor)).toBe('```\nlet x = 1\n```\n\n```\nindented()\n```')
   })
 
+  it('FR-M2: never throws nor loses text for a fenced block placed where its node may not go', () => {
+    const other = defineNode({
+      name: 'other',
+      spec: { group: 'other', atom: true, toDOM: () => ['div'] },
+      markdown: 'fenced',
+    })
+    const holder = defineNode({
+      name: 'holder',
+      spec: { group: 'block', content: 'other', toDOM: () => ['div', 0] },
+      markdown: 'fenced',
+    })
+    const editor = open(undefined, { extensions: [testBlock, other, holder] })
+    const fence = (name: string, body: string) => `\`\`\`belisama:${name}\n${body}\n\`\`\`\n`
+    const valid = fence('test_block', '{"attrs":{"title":"Kept","tone":"plain"}}')
+    const nested = fence('other', '{}').replace(/\n(?=.)/g, '\n  ')
+    for (const markdown of [
+      `Before\n\n${fence('other', '{}')}\n${valid}\nAfter`,
+      `- item\n\n  ${nested}\n${valid}`,
+    ]) {
+      expect(setMarkdown(editor, markdown), markdown).toBe('done')
+      const content = editor.view.dom.textContent ?? ''
+      for (const kept of markdown.startsWith('Before') ? ['Before', 'After'] : ['item'])
+        expect(content, markdown).toContain(kept)
+    }
+  })
+
+  it('FR-M1: escapes text that Markdown would read as HTML or an entity, and keeps links with spaces', () => {
+    const tricky = doc(
+      p('<img src=x onerror=alert(1)> &amp; a < b'),
+      p(text('spaced', link('/a b'))),
+    )
+    const markdown = getMarkdown(open(tricky))
+    const [prose, linked] = markdown.split('\n\n')
+    expect(prose).not.toMatch(/(^|[^\\])[<&]/)
+    expect(linked).toBe('[spaced](</a b>)')
+    const other = open()
+    setMarkdown(other, markdown)
+    expect(other.getJSON().content?.[0]).toEqual(p('<img src=x onerror=alert(1)> &amp; a < b'))
+    expect(other.view.dom.querySelector('a')?.textContent).toBe('spaced')
+  })
+
+  it('FR-M1: keeps an ordered list that starts at 0 and text that looks like a list marker', () => {
+    const tricky = doc(
+      { type: 'ordered_list', attrs: { order: 0 }, content: [li(p('Zero'))] },
+      p('1) not a list'),
+      p('2. not a list either'),
+    )
+    const other = open()
+    setMarkdown(other, getMarkdown(open(tricky)))
+    expect(other.getJSON()).toEqual(tricky)
+  })
+
+  it('FR-M1: documented loss: drops the spaces that start or end a text block', () => {
+    const other = open()
+    setMarkdown(other, getMarkdown(open(doc(p('  both ends  ')))))
+    expect(other.getJSON()).toEqual(doc(p('both ends')))
+  })
+
   it('gives a codec for a schema, usable without an editor', () => {
     const { schema } = open(undefined, { extensions: [testBlock] }).view.state
     const codec = markdownCodec(schema)

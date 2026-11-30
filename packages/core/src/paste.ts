@@ -24,19 +24,33 @@ export function clean(fragment: Fragment, schema: Schema): Fragment {
     const marks = node.marks.filter(acceptable)
     if (node.isText) {
       nodes.push(node.mark(marks))
-    } else if (acceptable(node)) {
-      nodes.push(node.type.create(node.attrs, clean(node.content, schema), marks))
-    } else if (node.isTextblock) {
-      const paragraph = schema.nodes.paragraph?.create(null, clean(node.content, schema))
-      if (paragraph) nodes.push(paragraph)
-    } else if (node.isInline) {
-      if (node.textContent !== '') nodes.push(schema.text(node.textContent, marks))
-    } else if (node.textContent !== '') {
-      const paragraph = schema.nodes.paragraph?.create(null, schema.text(node.textContent))
-      if (paragraph) nodes.push(paragraph)
+      return
     }
+    if (acceptable(node)) {
+      const content = clean(node.content, schema)
+      // Content that cleaning changed must still fit its node; else the node keeps its text only.
+      if (content.eq(node.content) || node.type.validContent(content)) {
+        nodes.push(node.type.create(node.attrs, content, marks))
+        return
+      }
+    }
+    nodes.push(...textOf(node, marks, schema))
   })
   return Fragment.from(nodes)
+}
+
+/** What stays of a refused node: text for an inline node, else a paragraph of its text. */
+function textOf(node: Node, marks: readonly Mark[], schema: Schema): Node[] {
+  if (node.textContent === '') return []
+  if (node.isInline) return [schema.text(node.textContent, marks)]
+  const paragraph = schema.nodes.paragraph
+  if (!paragraph) return []
+  const content = node.isTextblock ? clean(node.content, schema) : Fragment.empty
+  return [
+    paragraph.validContent(content) && content.size > 0
+      ? paragraph.create(null, content)
+      : paragraph.create(null, schema.text(node.textContent)),
+  ]
 }
 
 /** How deep a slice may stay open on one side once its content changed. */

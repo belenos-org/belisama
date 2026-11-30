@@ -14,8 +14,10 @@ export type Attrs = Readonly<Record<string, unknown>>
 export type Validator = (attrs: Attrs) => string | null
 
 /**
- * A mapping onto tokens that CommonMark already produces: prosemirror-markdown's parse
- * specification and serializer. Their exact types are fixed by the Markdown entry (M1-T8).
+ * A mapping onto tokens that CommonMark already produces. `parse` maps token names to
+ * prosemirror-markdown parse specifications and `serialize` is its node or mark writer. They
+ * are typed loosely so that the main entry needs no Markdown type; the Markdown entry reads them
+ * with prosemirror-markdown's types.
  */
 export type CustomMarkdown = {
   readonly parse: Readonly<Record<string, unknown>>

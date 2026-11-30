@@ -2,7 +2,7 @@
 // The link allow-list (ADR 0003, section 2; AGENTS.md principle 11): http, https, mailto and
 // relative URLs, plus the schemes a host adds with `linkProtocols`. A URL with a control
 // character, U+FFFD, surrounding white space or another scheme is refused, and so is a URL whose
-// percent-decoded form would be.
+// percent-decoded form has a refused scheme.
 import { ConfigurationError } from './errors.ts'
 
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i
@@ -16,6 +16,11 @@ export type LinkCheck = (url: unknown) => url is string
 
 /** The link check for the default schemes plus `extra`; throws a `ConfigurationError` for a bad one. */
 export function linkCheck(extra: readonly string[] = []): LinkCheck {
+  if (!Array.isArray(extra)) {
+    throw new ConfigurationError(
+      `linkProtocols: give an array of scheme names, not ${JSON.stringify(extra)}`,
+    )
+  }
   const schemes = new Set(LINK_SCHEMES)
   for (const scheme of extra) {
     const name = typeof scheme === 'string' ? scheme.toLowerCase() : ''
@@ -31,15 +36,25 @@ export function linkCheck(extra: readonly string[] = []): LinkCheck {
     }
     schemes.add(name)
   }
-  const allowed = (url: string) => {
-    // U+FFFD is what markdown-it puts in place of a NUL: the address was damaged.
-    if (url === '' || url.trim() !== url || /[\p{Cc}\uFFFD]/u.test(url)) return false
+  const schemeAllowed = (url: string) => {
     const scheme = SCHEME.exec(url)?.[1]
     return scheme === undefined || schemes.has(scheme.toLowerCase())
   }
-  // The percent-decoded form is checked too: markdown-it encodes a tab inside "java\tscript:",
-  // and a consumer that decodes the address must not find a refused scheme in it.
-  return (url): url is string => typeof url === 'string' && allowed(url) && allowed(decoded(url))
+  // U+FFFD is what markdown-it puts in place of a NUL: the address was damaged. The scheme of the
+  // percent-decoded form is checked too, once stripped of what URL parsers strip or skip:
+  // markdown-it encodes a tab inside "java\tscript:" as %09, and a consumer that decodes the
+  // address must not find a refused scheme in it.
+  return (url): url is string =>
+    typeof url === 'string' &&
+    url !== '' &&
+    url.trim() === url &&
+    !/[\p{Cc}\uFFFD]/u.test(url) &&
+    schemeAllowed(url) &&
+    schemeAllowed(
+      decoded(url)
+        .replace(/[\p{Cc}\uFFFD]/gu, '')
+        .trim(),
+    )
 }
 
 function decoded(url: string): string {

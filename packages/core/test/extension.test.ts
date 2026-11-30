@@ -305,7 +305,7 @@ describe('registration', () => {
     expect(editor.view.dom.querySelector('[onclick]')).toBeNull()
   })
 
-  it('FR-X2: refuses elements and attributes that run code, style or load resources', () => {
+  it('FR-X2: refuses elements that run code, style, load resources, hold raw text or foreign content, and resource attributes', () => {
     for (const tag of [
       'script',
       'style',
@@ -316,6 +316,18 @@ describe('registration', () => {
       'meta',
       'base',
       'SCRIPT',
+      'textarea',
+      'title',
+      'noscript',
+      'xmp',
+      'noembed',
+      'noframes',
+      'plaintext',
+      'template',
+      'svg',
+      'math',
+      'animate',
+      'set',
     ]) {
       expectRefused(
         [minimal('bad_tag', { group: 'block', atom: true, toDOM: () => [tag] })],

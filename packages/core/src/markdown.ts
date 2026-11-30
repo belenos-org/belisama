@@ -10,7 +10,7 @@ import {
   type MarkdownSerializerState,
   type ParseSpec,
 } from 'prosemirror-markdown'
-import { Fragment, MarkType, type Node, type Schema } from 'prosemirror-model'
+import { Fragment, type Mark, MarkType, type Node, type Schema } from 'prosemirror-model'
 import type { Outcome } from './composition.ts'
 import { type CustomMarkdown, metaOf, refusalIn } from './definitions.ts'
 import type { Editor } from './editor.ts'
@@ -55,6 +55,21 @@ const TOKENS: Readonly<Record<string, string>> = {
 const FENCE_INFO = /^belisama:([A-Za-z][A-Za-z0-9_]*)$/
 const BLANK_MARK: MarkWriter = { open: '', close: '', mixable: true }
 
+type Close = (state: MarkdownSerializerState, mark: Mark, parent: Node, index: number) => string
+const DEFAULT_LINK = defaultMarkdownSerializer.marks.link as MarkWriter & { close: Close }
+
+/** prosemirror-markdown's link, with an address holding white space written as `<…>`. */
+const LINK: MarkWriter = {
+  ...DEFAULT_LINK,
+  close(state, mark, parent, index) {
+    const written = DEFAULT_LINK.close(state, mark, parent, index)
+    const href = String(mark.attrs.href)
+    if (!/\s/.test(href) || !written.startsWith('](')) return written
+    const title = mark.attrs.title ? ` "${String(mark.attrs.title).replace(/"/g, '\\"')}"` : ''
+    return `](<${href.replace(/[<>]/g, (c) => encodeURIComponent(c))}>${title})`
+  },
+}
+
 /** A copy of a markdown-it token with another type and fields. */
 const as = (token: Token, type: string, extra: Partial<Token> = {}): Token =>
   Object.assign(Object.create(Object.getPrototypeOf(token)), token, { type, ...extra })
@@ -80,6 +95,10 @@ function commonMarkSpec(commonmark: string, name: string, schema: Schema): Parse
   const spec = defaultMarkdownParser.tokens[TOKENS[commonmark] ?? '']
   if (!spec) return undefined
   const target = spec.block ? { block: name } : spec.node ? { node: name } : { mark: name }
+  if (commonmark === 'ordered_list') {
+    // The default reads `+start || 1`, which turns a list starting at 0 into 1.
+    return { ...target, getAttrs: (token) => ({ order: Number(token.attrGet('start') ?? 1) }) }
+  }
   if (commonmark !== 'heading') return { ...spec, ...target }
   // A level outside `headingLevels` goes where a pasted one goes (ADR 0003, section 2).
   const rules = schema.nodes[name]?.spec.parseDOM ?? []
@@ -120,7 +139,11 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
       const token = TOKENS[mapping.commonmark] ?? ''
       const spec = commonMarkSpec(mapping.commonmark, name, schema)
       if (spec && !(token in tokens)) tokens[token] = spec
-      if (isMark) marks[name] = defaultMarkdownSerializer.marks[mapping.commonmark] as MarkWriter
+      if (isMark)
+        marks[name] =
+          mapping.commonmark === 'link'
+            ? LINK
+            : (defaultMarkdownSerializer.marks[mapping.commonmark] as MarkWriter)
       else nodes[name] = defaultMarkdownSerializer.nodes[mapping.commonmark] as NodeWriter
     } else {
       const custom = mapping as CustomMarkdown
@@ -149,6 +172,7 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
   }
 
   const fencedNodes: Node[] = []
+  let fencesOn = true
   /** Images become their description; valid fences become tokens of their node type. */
   const rewrite = (stream: Token[]): Token[] =>
     stream.map((token) => {
@@ -160,21 +184,37 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
         )
         return as(token, token.type, { children })
       }
-      const name = token.type === 'fence' ? FENCE_INFO.exec(token.info.trim())?.[1] : undefined
+      const name =
+        fencesOn && token.type === 'fence' ? FENCE_INFO.exec(token.info.trim())?.[1] : undefined
       const node = name && fenced.has(name) ? fencedNode(name, token.content) : null
       if (!node) return token
       fencedNodes.push(node)
       return as(token, `belisama_fence_${node.type.name}`, { meta: node })
     })
 
-  /** Puts the checked fenced nodes back, in document order, in place of their placeholders. */
-  const restore = (fragment: Fragment): Fragment => {
+  /**
+   * Puts each checked fenced node back in place of its placeholder: the first waiting node of the
+   * same type and attributes. Returns `null` when a placeholder has no such node.
+   */
+  const restore = (fragment: Fragment): Fragment | null => {
     const children: Node[] = []
+    let lost = false
     fragment.forEach((child) => {
-      if (fenced.has(child.type.name)) children.push(fencedNodes.shift() ?? child)
-      else children.push(child.isText ? child : child.copy(restore(child.content)))
+      if (lost) return
+      if (fenced.has(child.type.name)) {
+        const index = fencedNodes.findIndex(
+          (node) => node.type === child.type && node.hasMarkup(child.type, child.attrs),
+        )
+        const [node] = index >= 0 ? fencedNodes.splice(index, 1) : []
+        if (node) children.push(node)
+        else lost = true
+        return
+      }
+      const content = child.isText ? null : restore(child.content)
+      if (content === null && !child.isText) lost = true
+      else children.push(content ? child.copy(content) : child)
     })
-    return Fragment.from(children)
+    return lost ? null : Fragment.from(children)
   }
 
   const tokenizer = defaultMarkdownParser.tokenizer
@@ -182,16 +222,35 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
     parse: (text: string, env: object) => rewrite(tokenizer.parse(text, env) as unknown as Token[]),
   }
   const parser = new MarkdownParser(schema, wrapped as unknown as typeof tokenizer, tokens)
-  const serializer = new MarkdownSerializer(nodes, marks)
+  const serializer = new MarkdownSerializer(nodes, marks, {
+    // `<` and `&` would start raw HTML or an entity; `1)` at the start of a text would start a list.
+    escapeExtraCharacters: /[<>&]|(?<=^\s*\d{1,9})\)/g,
+  })
+
+  /** One parse; `null` when a fenced block did not land where its node may go. */
+  const parseOnce = (markdown: string, fences: boolean): Node | null => {
+    fencesOn = fences
+    fencedNodes.length = 0
+    const restored = restore(parser.parse(markdown).content)
+    if (!restored || fencedNodes.length > 0) return null
+    const doc = schema.topNodeType.createAndFill(null, clean(restored, schema))
+    doc?.check()
+    return doc
+  }
 
   return {
     parse(markdown) {
-      fencedNodes.length = 0
-      const parsed = parser.parse(markdown)
-      const doc = schema.topNodeType.createAndFill(null, clean(restore(parsed.content), schema))
       try {
+        // A fenced block placed where its node may not go makes ProseMirror drop it, or its
+        // parent: parse again with every fence kept as text, so that nothing is lost.
+        let doc: Node | null = null
+        try {
+          doc = parseOnce(markdown, true)
+        } catch {
+          doc = null
+        }
+        doc ??= parseOnce(markdown, false)
         if (!doc) throw new Error('the document is empty')
-        doc.check()
         return doc
       } catch (error) {
         throw new DocumentError(`Markdown: ${(error as Error).message}`, { cause: error })
@@ -201,13 +260,25 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
   }
 }
 
+const codecs = new WeakMap<Schema, MarkdownCodec>()
+
+/** One codec per schema: an editor's schema never changes. */
+function codecOf(schema: Schema): MarkdownCodec {
+  let codec = codecs.get(schema)
+  if (!codec) {
+    codec = markdownCodec(schema)
+    codecs.set(schema, codec)
+  }
+  return codec
+}
+
 /** The editor's document as CommonMark. */
 export const getMarkdown = (editor: Editor): string =>
-  markdownCodec(editor.view.state.schema).serialize(editor.view.state.doc)
+  codecOf(editor.view.state.schema).serialize(editor.view.state.doc)
 
 /**
  * Replaces the editor's document with Markdown, like `setJSON`: not an undoable step, queued
  * during a composition, validated like JSON.
  */
 export const setMarkdown = (editor: Editor, markdown: string): Outcome =>
-  editor.setJSON(markdownCodec(editor.view.state.schema).parse(markdown).toJSON())
+  editor.setJSON(codecOf(editor.view.state.schema).parse(markdown).toJSON())

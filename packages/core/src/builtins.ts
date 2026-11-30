@@ -72,6 +72,7 @@ const paragraph = defineNode({
 
 function checkLevels(levels: readonly number[]) {
   const valid =
+    Array.isArray(levels) &&
     levels.length > 0 &&
     levels.every(
       (level, index) =>
