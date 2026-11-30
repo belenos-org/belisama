@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, and separate Markdown and HTML entries. The styles and the demo come with the next task. The API below changes with each M1 task.
+> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API below changes with each M1 task.
 
 ## Purpose
 
@@ -70,7 +70,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?` and `slash?` (slash-menu entries, see `SlashEntry`). |
 | `SlashEntry` | type | `id` (letters, digits, `-` and `_`, unique in the editor), `label` (a literal, or a function of the `Strings`), `keywords?` (also matched by the query), `icon?` (an id the renderer interprets), `command` (a ProseMirror command, run once `/query` is removed). |
-| `MenuState`, `MenuItem` | type | The slash menu's state: `open`, `query`, `from` (the position of `/`, to place the listbox), `items` (each with `id`, `label`, `icon`, `active` and the option's `attributes`) and the listbox's `attributes`. |
+| `MenuState`, `MenuItem` | type | The slash menu's state: `open`, `query`, `from` (the position of `/`, to place the listbox), `items` (each with `id`, `label`, `icon`, `active` and the option's `attributes`: `id`, `class`, `role`, `aria-selected`) and the listbox's `attributes` (`id`, `class`, `role`, `aria-label`). |
 | `baseDefinitions(options?)`, `SchemaOptions` | function, type | The built-in definitions for the schema options (`headingLevels`, `linkProtocols`), as `createEditor` registers them before the extensions. Throws a `ConfigurationError` for invalid options. |
 | `NodeDefinition`, `MarkDefinition`, `Definition` | type | What `defineNode` and `defineMark` return, frozen deeply. `spec.toDOM` must return the array form (`['tag', attributes?, ...children]`), with no DOM node, no `style` attribute, no `on*` handler, no namespaced tag or attribute, no element that runs code, styles or loads resources (`script`, `style`, `iframe`, `frame`, `frameset`, `object`, `embed`, `applet`, `link`, `meta`, `base`), no element whose content a browser reads as raw text (`textarea`, `title`, `noscript`, `xmp`, `noembed`, `noframes`, `plaintext`, `template`), where an attribute value could close it, no foreign content (`svg`, `math`, `animate`, `set`) and no resource attribute (`src`, `srcset`, `srcdoc`, `poster`, `action`, `formaction`, `background`, `data`, `ping`), so that the same definition can render on a server. Every render is checked. |
 | `MarkdownMapping`, `CustomMarkdown` | type | `'fenced'` (block nodes only), `{ loss: 'text' }` (marks and inline nodes only: export keeps the text), `{ commonmark: name }` (one of prosemirror-markdown's default CommonMark mappings: `paragraph`, `heading`, `blockquote`, `bullet_list`, `ordered_list`, `list_item`, `horizontal_rule`, `hard_break` for nodes; `em`, `strong`, `link`, `code` for marks) or a custom mapping (`parse`: prosemirror-markdown parse specifications by token name; `serialize`: its node or mark writer; typed loosely so that the main entry needs no Markdown type). |
@@ -212,11 +212,31 @@ const editor = createEditor({
 option.addEventListener('click', () => editor.menu.select(item.id))
 ```
 
+## Styles: `@belisama/core/style.css`
+
+```ts
+import '@belisama/core/style.css'
+```
+
+Every rule is inside `@layer belisama`, so any unlayered rule of the host wins. The stylesheet holds the rules prosemirror-view and prosemirror-gapcursor require (copied under their MIT licence, whose notice it carries), and belisama's own:
+
+- `.belisama-editor` (the editable area): never wider than its container; long words and addresses wrap (`overflow-wrap: anywhere`); images and videos shrink to fit. Mobile-first: no width breakpoint and no width above 320 CSS pixels.
+- `.belisama-menu` and `.belisama-menu-option`: the classes that `MenuState.attributes` and `MenuItem.attributes` carry, for a renderer that applies them. Options are at least `--belisama-target-size` high; the active one uses `--belisama-active-background` and `--belisama-active-color`, and an outline in forced-colors mode.
+- `.belisama-live`: the visually hidden live region.
+
+| Custom property | Default | Purpose |
+|---|---|---|
+| `--belisama-target-size` | `44px` | Minimum size of belisama's controls (WCAG 2.2 SC 2.5.5 level). A host may lower it to `24px`, the AA minimum of SC 2.5.8, under its own responsibility. |
+| `--belisama-active-background`, `--belisama-active-color` | `#1d4ed8`, `#ffffff` | The active menu option (contrast 6.7:1). |
+| `--belisama-menu-background`, `--belisama-menu-color`, `--belisama-menu-border` | `Canvas`, `CanvasText`, `GrayText` | The listbox. |
+
+The package lists `**/*.css` in `sideEffects`, so that bundlers keep the stylesheet when it is imported.
+
 ## Composition and accessibility
 
 belisama never changes the document during an input-method composition: invalid input is still refused at once (it throws), and valid changes wait for the composition to end.
 
-The editable area has `role="textbox"`, `aria-multiline="true"` and the label of `strings.editorLabel` as its accessible name. Importing the package has no side effect: no global, no timer, no listener, no DOM change.
+The editable area has the class `belisama-editor`, `role="textbox"`, `aria-multiline="true"` and the label of `strings.editorLabel` as its accessible name. Importing the package has no side effect: no global, no timer, no listener, no DOM change.
 
 ## Non-goals
 

@@ -277,6 +277,8 @@ describe('slash menu', () => {
     expect(listbox?.id).toBe('article-menu')
     expect(listbox?.getAttribute('role')).toBe('listbox')
     expect(listbox?.getAttribute('aria-label')).toBe('Insert menu')
+    expect(listbox?.className).toBe('belisama-menu')
+    expect(area.classList.contains('belisama-editor')).toBe(true)
     expect(area.getAttribute('aria-controls')).toBe('article-menu')
     expect(area.getAttribute('aria-autocomplete')).toBe('list')
     expect(area.getAttribute('aria-activedescendant')).toBe('article-option-paragraph')
@@ -285,6 +287,7 @@ describe('slash menu', () => {
     const options = [...renderer.host.querySelectorAll('li')]
     expect(options.map((o) => o.id)).toEqual(ALL_ENTRIES.map((id) => `article-option-${id}`))
     expect(options.every((o) => o.getAttribute('role') === 'option')).toBe(true)
+    expect(options.every((o) => o.className === 'belisama-menu-option')).toBe(true)
     expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(
       ALL_ENTRIES.map((_, i) => (i === 0 ? 'true' : 'false')),
     )

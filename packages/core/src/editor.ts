@@ -99,7 +99,12 @@ export function createEditor(options: EditorOptions): Editor {
         (node, view, getPos) => factory({ node, getPos: () => getPos(), view, strings, idPrefix }),
       ]),
     ),
-    attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': strings.editorLabel },
+    attributes: {
+      class: 'belisama-editor',
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-label': strings.editorLabel,
+    },
     dispatchTransaction(transaction) {
       view.updateState(view.state.apply(transaction))
       if (transaction.docChanged) options.onChange?.(editor)

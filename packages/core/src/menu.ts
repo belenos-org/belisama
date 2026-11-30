@@ -20,7 +20,7 @@ export type MenuItem = {
   /** The entry's icon id, for the renderer. */
   readonly icon: string | undefined
   readonly active: boolean
-  /** `id`, `role` and `aria-selected`, for the option element. */
+  /** `id`, `class`, `role` and `aria-selected`, for the option element. */
   readonly attributes: Readonly<Record<string, string>>
 }
 
@@ -32,7 +32,7 @@ export type MenuState = {
   readonly from: number | null
   /** The matching entries, in registration order. */
   readonly items: readonly MenuItem[]
-  /** `id`, `role` and `aria-label`, for the listbox element. */
+  /** `id`, `class`, `role` and `aria-label`, for the listbox element. */
   readonly attributes: Readonly<Record<string, string>>
 }
 
@@ -161,11 +161,17 @@ export function slashMenu(options: MenuOptions): Menu {
       active: index === value.active,
       attributes: {
         id: optionId(entry.id),
+        class: 'belisama-menu-option',
         role: 'option',
         'aria-selected': String(index === value.active),
       },
     })),
-    attributes: { id: listboxId, role: 'listbox', 'aria-label': strings.menuLabel },
+    attributes: {
+      id: listboxId,
+      class: 'belisama-menu',
+      role: 'listbox',
+      'aria-label': strings.menuLabel,
+    },
   })
 
   const plugin = new Plugin<Internal>({

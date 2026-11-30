@@ -1,0 +1,199 @@
+/* SPDX-License-Identifier: CECILL-C */
+/*
+ * @belisama/core/style.css (ADR 0003, section 8): every rule is inside `@layer belisama`, so that
+ * any unlayered rule of the host wins. Theming goes through `--belisama-*` custom properties.
+ * Mobile-first: no width breakpoint, no width above 320 CSS pixels, long words wrap.
+ *
+ * The rules marked "ProseMirror" are copied from prosemirror-view 1.44.0
+ * (style/prosemirror.css) and prosemirror-gapcursor 1.4.1 (style/gapcursor.css), under the MIT
+ * licence:
+ *
+   Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+   THE SOFTWARE.
+ */
+@layer belisama {
+  :root {
+    /* Target size of belisama's controls (D-8): 44 CSS pixels; a host may lower it to 24. */
+    --belisama-target-size: 44px;
+    --belisama-active-background: #1d4ed8;
+    --belisama-active-color: #ffffff;
+    --belisama-menu-background: Canvas;
+    --belisama-menu-color: CanvasText;
+    --belisama-menu-border: GrayText;
+  }
+
+  /* ProseMirror: required by prosemirror-view. */
+  .ProseMirror {
+    position: relative;
+  }
+
+  .ProseMirror {
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    /* biome-ignore lint/suspicious/noDuplicateProperties: ProseMirror's fallback for browsers without break-spaces. */
+    white-space: break-spaces;
+    -webkit-font-variant-ligatures: none;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0;
+  }
+
+  .ProseMirror pre {
+    white-space: pre-wrap;
+  }
+
+  .ProseMirror li {
+    position: relative;
+  }
+
+  .ProseMirror-hideselection *::selection {
+    background: transparent;
+  }
+  .ProseMirror-hideselection *::-moz-selection {
+    background: transparent;
+  }
+  .ProseMirror-hideselection {
+    caret-color: transparent;
+  }
+
+  .ProseMirror [draggable][contenteditable="false"] {
+    user-select: text;
+  }
+
+  .ProseMirror-selectednode {
+    outline: 2px solid #8cf;
+  }
+
+  li.ProseMirror-selectednode {
+    outline: none;
+  }
+
+  li.ProseMirror-selectednode:after {
+    content: "";
+    position: absolute;
+    left: -32px;
+    right: -2px;
+    top: -2px;
+    bottom: -2px;
+    border: 2px solid #8cf;
+    pointer-events: none;
+  }
+
+  /* biome-ignore-start lint/complexity/noImportantStyles: ProseMirror protects its separator against generic img rules. */
+  img.ProseMirror-separator {
+    display: inline !important;
+    border: none !important;
+    margin: 0 !important;
+  }
+  /* biome-ignore-end lint/complexity/noImportantStyles: ProseMirror protects its separator against generic img rules. */
+
+  /* ProseMirror: required by prosemirror-gapcursor. */
+  .ProseMirror-gapcursor {
+    display: none;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  .ProseMirror-gapcursor:after {
+    content: "";
+    display: block;
+    position: absolute;
+    top: -2px;
+    width: 20px;
+    border-top: 1px solid black;
+    animation: ProseMirror-cursor-blink 1.1s steps(2, start) infinite;
+  }
+
+  @keyframes ProseMirror-cursor-blink {
+    to {
+      visibility: hidden;
+    }
+  }
+
+  .ProseMirror-focused .ProseMirror-gapcursor {
+    display: block;
+  }
+
+  /* The editable area: it never overflows its container, and long words and addresses wrap. */
+  .belisama-editor {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .belisama-editor :where(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .belisama-editor pre {
+    overflow-wrap: anywhere;
+  }
+
+  /* The live region of the announcements: read by screen readers, not shown. */
+  .belisama-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The slash menu, for renderers that apply the classes of its state. */
+  .belisama-menu {
+    box-sizing: border-box;
+    max-width: min(20rem, calc(100vw - 1rem));
+    max-height: min(18rem, 50vh);
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    list-style: none;
+    background: var(--belisama-menu-background);
+    color: var(--belisama-menu-color);
+    border: 1px solid var(--belisama-menu-border);
+    border-radius: 0.375rem;
+  }
+
+  .belisama-menu-option {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-height: var(--belisama-target-size);
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  .belisama-menu-option[aria-selected="true"] {
+    background: var(--belisama-active-background);
+    color: var(--belisama-active-color);
+  }
+
+  @media (forced-colors: active) {
+    .belisama-menu-option[aria-selected="true"] {
+      outline: 2px solid Highlight;
+    }
+  }
+}

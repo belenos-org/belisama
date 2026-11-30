@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: CECILL-C */
+/* The demo page only (M1-T11): mobile-first, no width breakpoint, controls of the target size. */
+body {
+  margin: 0;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+}
+
+#app {
+  box-sizing: border-box;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.demo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.demo-toolbar button {
+  min-width: var(--belisama-target-size);
+  min-height: var(--belisama-target-size);
+  padding: 0 0.5rem;
+  font: inherit;
+}
+
+.demo-editor .belisama-editor {
+  min-height: 12rem;
+  padding: 0.75rem;
+  border: 1px solid GrayText;
+  border-radius: 0.375rem;
+}
+
+.demo-editor .belisama-editor:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.demo-editor .test-block-view {
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #6b7280;
+  font-style: italic;
+}
+
+.demo-menu-layer {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  left: 0;
+}
+
+.demo-empty {
+  padding: 0.5rem 0.75rem;
+}
+
+.demo-outputs pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.demo-outputs summary {
+  display: list-item;
+  min-height: var(--belisama-target-size);
+  line-height: var(--belisama-target-size);
+  cursor: pointer;
+}

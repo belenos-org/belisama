@@ -5,7 +5,9 @@
   "description": "Schema, commands, plugins, serialisers and the extension API of the belisama editor.",
   "type": "module",
   "license": "CECILL-C",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -18,7 +20,8 @@
     "./html": {
       "types": "./dist/html.d.ts",
       "default": "./dist/html.js"
-    }
+    },
+    "./style.css": "./dist/style.css"
   },
   "files": [
     "dist",
