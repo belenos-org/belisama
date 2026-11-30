@@ -25,6 +25,7 @@
     "spikes": "bun scripts/spike-metrics.ts"
   },
   "devDependencies": {
+    "@belisama/core": "workspace:*",
     "@biomejs/biome": "2.6.9",
     "@changesets/cli": "3.1.0",
     "@types/node": "22.20.7",
