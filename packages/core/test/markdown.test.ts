@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: CECILL-C
+// The Markdown entry (M1-T8; ADR 0003, section 4): CommonMark through prosemirror-markdown, raw
+// HTML off, the built-in mappings, fenced blocks and documented losses.
+import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
+import { afterEach, describe, expect, it } from 'vitest'
+import type { NodeJSON } from '../src/index.ts'
+import { getMarkdown, markdownCodec, setMarkdown } from '../src/markdown.ts'
+import { testWindow } from './support/dom.ts'
+import {
+  br,
+  closeAll,
+  code,
+  doc,
+  em,
+  h,
+  hr,
+  li,
+  link,
+  ol,
+  open,
+  p,
+  quote,
+  select,
+  strong,
+  text,
+  ul,
+} from './support/editing.ts'
+import { UNSAFE_URLS } from './support/fixtures.ts'
+import { testBlock, testMark } from './support/test-block.ts'
+
+afterEach(closeAll)
+
+const block = (title: string, tone = 'plain'): NodeJSON => ({
+  type: 'test_block',
+  attrs: { title, tone },
+})
+
+/** Every built-in node and mark, and the test block. */
+const EVERYTHING = doc(
+  h(1, 'Title'),
+  h(2, 'Section'),
+  h(3, 'Part'),
+  p(
+    'Plain ',
+    text('strong', strong),
+    ' ',
+    text('em', em),
+    ' ',
+    text('f()', code),
+    ' and ',
+    text('a link', link('https://example.org/', 'Example')),
+  ),
+  p('Line', br, 'Next line'),
+  quote(p('Quoted'), p('Twice')),
+  ul(li(p('First')), li(p('Second'), ul(li(p('Nested'))))),
+  { ...ol(li(p('Five')), li(p('Six'))), attrs: { order: 5 } },
+  hr,
+  block('Fenced "quotes" and ```backticks```', 'loud'),
+  p('After'),
+)
+
+describe('Markdown', () => {
+  it('FR-M1: exports then imports every built-in node and mark, and the test block, unchanged', () => {
+    const editor = open(EVERYTHING, { extensions: [testBlock, testMark] })
+    const markdown = getMarkdown(editor)
+    expect(markdown).toContain('```belisama:test_block')
+    const other = open(undefined, { extensions: [testBlock, testMark] })
+    expect(setMarkdown(other, markdown)).toBe('done')
+    expect(other.getJSON()).toEqual(EVERYTHING)
+  })
+
+  it('FR-M1: maps heading levels above the configured maximum to the deepest allowed level', () => {
+    const editor = open(undefined, { headingLevels: [1, 3] })
+    setMarkdown(editor, '# One\n\n## Two\n\n#### Four\n')
+    expect(editor.getJSON()).toEqual(doc(h(1, 'One'), h(3, 'Two'), h(3, 'Four')))
+  })
+
+  it('FR-M1: writes a declared loss as plain text', () => {
+    const editor = open(
+      doc(p(text('lit', { type: 'test_highlight', attrs: { colour: 'green' } }))),
+      {
+        extensions: [testMark],
+      },
+    )
+    expect(getMarkdown(editor)).toBe('lit')
+  })
+
+  it('FR-M2: keeps the text of what the schema lacks, and lets no raw HTML in', () => {
+    const editor = open()
+    const markdown = [
+      '```js',
+      'const x = 1',
+      '```',
+      '',
+      '| a | b |',
+      '|---|---|',
+      '| 1 | 2 |',
+      '',
+      '<script>alert(1)</script>',
+      '',
+      'Some ~~struck~~ text with <b onclick="x()">raw</b> HTML and ![an image](https://example.org/a.png) inside.',
+    ].join('\n')
+    expect(setMarkdown(editor, markdown)).toBe('done')
+    const content = editor.view.dom.textContent ?? ''
+    for (const kept of [
+      'const x = 1',
+      '| a | b |',
+      '~~struck~~',
+      'an image',
+      'inside.',
+      'alert(1)',
+    ]) {
+      expect(content).toContain(kept)
+    }
+    for (const tag of ['script', 'b', 'img', 'table', 'pre', 's', 'del']) {
+      expect(editor.view.dom.querySelector(tag), tag).toBeNull()
+    }
+    expect(JSON.stringify(editor.getJSON())).not.toMatch(/"type":"(?!doc|paragraph|text)\w+"/)
+  })
+
+  it('FR-M2: keeps an invalid or unknown fenced block as a paragraph of its text', () => {
+    const editor = open(undefined, { extensions: [testBlock] })
+    const fence = (info: string, body: string) => `\`\`\`${info}\n${body}\n\`\`\`\n`
+    for (const markdown of [
+      fence('belisama:test_block', '{"attrs":{"title":"","tone":"plain"}}'),
+      fence('belisama:test_block', 'not JSON'),
+      fence('belisama:no_such_block', '{"attrs":{}}'),
+      fence('belisama:paragraph', '{"content":[{"type":"text","text":"x"}]}'),
+    ]) {
+      expect(setMarkdown(editor, markdown), markdown).toBe('done')
+      expect(JSON.stringify(editor.getJSON()), markdown).not.toContain('test_block"')
+      expect(editor.getJSON().content?.[0]?.type, markdown).toBe('paragraph')
+    }
+  })
+
+  it('FR-P2: Markdown import keeps the text of a hostile link without the link', () => {
+    const editor = open()
+    for (const href of [...UNSAFE_URLS, 'ftp://example.org/']) {
+      setMarkdown(editor, `[label](<${href}>) and [two](${href})`)
+      expect(editor.view.dom.querySelector('a'), JSON.stringify(href)).toBeNull()
+      expect(editor.view.dom.textContent, JSON.stringify(href)).toContain('label')
+    }
+    setMarkdown(editor, '[label](https://example.org/)')
+    expect(editor.view.dom.querySelector('a')?.getAttribute('href')).toBe('https://example.org/')
+  })
+
+  it('FR-C4: loading Markdown is not undoable', () => {
+    const editor = open(doc(p('Draft')))
+    select(editor, 'Draft')
+    editor.run('toggleStrong')
+    expect(setMarkdown(editor, 'Loaded')).toBe('done')
+    expect(editor.run('undo')).toBe('refused')
+    expect(editor.getJSON()).toEqual(doc(p('Loaded')))
+  })
+
+  it('FR-I1: loading Markdown during a composition is queued', async () => {
+    const editor = open(doc(p('Draft')))
+    editor.view.dom.dispatchEvent(
+      new testWindow.CompositionEvent('compositionstart', { bubbles: true }) as unknown as Event,
+    )
+    expect(setMarkdown(editor, 'Loaded')).toBe('queued')
+    expect(editor.getJSON()).toEqual(doc(p('Draft')))
+    editor.view.dom.dispatchEvent(
+      new testWindow.CompositionEvent('compositionend', { bubbles: true }) as unknown as Event,
+    )
+    for (let i = 0; i < 3; i++) await Promise.resolve()
+    expect(editor.getJSON()).toEqual(doc(p('Loaded')))
+  })
+
+  it('gives a codec for a schema, usable without an editor', () => {
+    const { schema } = open(undefined, { extensions: [testBlock] }).view.state
+    const codec = markdownCodec(schema)
+    const parsed = codec.parse(
+      '# Hi\n\n```belisama:test_block\n{"attrs":{"title":"T","tone":"loud"}}\n```',
+    )
+    expect(parsed.toJSON()).toEqual(doc(h(1, 'Hi'), block('T', 'loud')))
+    expect(codec.serialize(parsed)).toBe(
+      '# Hi\n\n```belisama:test_block\n{"attrs":{"title":"T","tone":"loud"}}\n```',
+    )
+  })
+})

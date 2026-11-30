@@ -126,6 +126,7 @@ export function defineMark(definition: Omit<MarkDefinition, 'kind'>): MarkDefini
 
 /** What the registry attaches to each node or mark spec it builds. */
 export type Meta = {
+  readonly markdown: MarkdownMapping
   readonly validate: Validator | undefined
   /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
   readonly checkRender: (subject: Node | Mark) => void

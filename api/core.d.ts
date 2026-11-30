@@ -113,6 +113,7 @@ export declare function defineNode(definition: Omit<NodeDefinition, 'kind'>): No
 export declare function defineMark(definition: Omit<MarkDefinition, 'kind'>): MarkDefinition;
 /** What the registry attaches to each node or mark spec it builds. */
 export type Meta = {
+    readonly markdown: MarkdownMapping;
     readonly validate: Validator | undefined;
     /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
     readonly checkRender: (subject: Node | Mark) => void;
@@ -216,9 +217,29 @@ export type NodeJSON = {
 export declare function documentFromJSON(schema: Schema, json: unknown): Node;
 /** A deep copy: ProseMirror's `toJSON` shares the attribute objects of the live document. */
 export declare const documentToJSON: (doc: Node) => NodeJSON;
+// markdown.d.ts
+import { type Node, type Schema } from 'prosemirror-model';
+import type { Outcome } from './composition.ts';
+import type { Editor } from './editor.ts';
+/** Markdown import and export for one schema. */
+export type MarkdownCodec = {
+    /** A checked document; never throws for Markdown input: what the schema lacks keeps its text. */
+    parse(markdown: string): Node;
+    serialize(doc: Node): string;
+};
+export declare function markdownCodec(schema: Schema): MarkdownCodec;
+/** The editor's document as CommonMark. */
+export declare const getMarkdown: (editor: Editor) => string;
+/**
+ * Replaces the editor's document with Markdown, like `setJSON`: not an undoable step, queued
+ * during a composition, validated like JSON.
+ */
+export declare const setMarkdown: (editor: Editor, markdown: string) => Outcome;
 // paste.d.ts
-import { type Schema } from 'prosemirror-model';
+import { Fragment, type Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
+/** Drops what fails a validator or the render check, keeping its text (paste and Markdown import). */
+export declare function clean(fragment: Fragment, schema: Schema): Fragment;
 export declare function cleanPaste(schema: Schema): Plugin;
 // registry.d.ts
 import { Schema } from 'prosemirror-model';

@@ -214,6 +214,7 @@ function renderChecked(
 function metaFor(definition: Definition): Meta {
   const toDOM = definition.spec.toDOM as Render | undefined
   return {
+    markdown: definition.markdown,
     validate: definition.validate,
     checkRender(subject) {
       if (toDOM) renderChecked(definition.name, toDOM, subject, true)

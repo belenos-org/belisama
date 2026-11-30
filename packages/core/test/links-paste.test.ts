@@ -222,6 +222,22 @@ describe('links', () => {
       expect(editor.setJSON(doc(p(text('x', link(href))))), href).toBe('done')
   })
 
+  it('FR-P2: refuses an address whose percent-decoded form is hostile', () => {
+    const editor = open(doc(p('a link')))
+    select(editor, 'link')
+    for (const href of [
+      'java%09script:alert(1)',
+      '%6Aavascript:alert(1)',
+      '/path%0A',
+      '%EF%BF%BDjavascript:x',
+      '\uFFFDjavascript:x',
+    ]) {
+      expect(editor.run('setLink', href), href).toBe('refused')
+      expect(() => editor.setJSON(doc(p(text('x', link(href))))), href).toThrow(DocumentError)
+    }
+    expect(editor.run('setLink', '/my%20file?q=a%26b')).toBe('done')
+  })
+
   it('FR-C1: setLink sets a title, replaces an earlier link and needs a selection', () => {
     const editor = open(doc(p('a link')))
     select(editor, 'link')

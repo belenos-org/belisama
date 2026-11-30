@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history and cleaned paste. Markdown, HTML output, the slash menu and the styles come with the next tasks. The API below changes with each M1 task.
+> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste and a separate Markdown entry. HTML output, the slash menu and the styles come with the next tasks. The API below changes with each M1 task.
 
 ## Purpose
 
@@ -85,7 +85,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 
 Nodes: `doc`, `paragraph`, `heading` (attribute `level`, from `headingLevels`), `blockquote`, `bullet_list`, `ordered_list` (attribute `order`, a whole number from 0), `list_item` (a paragraph, then blocks), `horizontal_rule`, `hard_break`, `text`. Marks, from outermost to innermost: `link` (attributes `href`, `title`), `em`, `strong`, `code`. A gap cursor lets the caret stand next to atomic blocks.
 
-A link's `href` must be `http:`, `https:`, `mailto:` or a relative URL, without control characters or surrounding white space; JSON that breaks this is refused. Protocol-relative addresses (`//host/path`) count as relative: they open in the page's own scheme. The same check applies to `setLink`, paste and JSON load, with the schemes of `linkProtocols` added. A pasted heading level outside `headingLevels` becomes the nearest allowed level that is not shallower, else the deepest.
+A link's `href` must be `http:`, `https:`, `mailto:` or a relative URL, without control characters or surrounding white space; JSON that breaks this is refused, and so is an address containing U+FFFD or whose percent-decoded form would be refused (markdown-it encodes a tab inside `java\tscript:` as `%09`). Protocol-relative addresses (`//host/path`) count as relative: they open in the page's own scheme. The same check applies to `setLink`, paste and JSON load, with the schemes of `linkProtocols` added. A pasted heading level outside `headingLevels` becomes the nearest allowed level that is not shallower, else the deepest.
 
 ### Commands
 
@@ -135,6 +135,32 @@ Typed at the start of a paragraph: `# ` to `###### ` (allowed levels only) for a
 ### Paste
 
 Pasted HTML is parsed through the schema only: elements and attributes that no rule reads (scripts, styles, frames, images while `core` has no image node, event handlers) disappear, and their text stays. Then each node or mark that fails its validator, or whose render the `toDOM` restriction refuses, is dropped and its text kept: a text block becomes a paragraph, an inline node becomes text. Links with a disallowed address keep their text without the link. Word headings, strong and emphasis are kept; the `<b style="font-weight: normal">` wrapper of Google Docs does not make everything strong.
+
+## Markdown: `@belisama/core/markdown`
+
+A separate entry, so that the main one carries no Markdown code: it loads `prosemirror-markdown` and `markdown-it` (CommonMark, raw HTML off).
+
+```ts
+import { getMarkdown, markdownCodec, setMarkdown } from '@belisama/core/markdown'
+
+const text = getMarkdown(editor) // the document as CommonMark
+setMarkdown(editor, text) // like setJSON: 'done' or 'queued', not an undoable step
+const codec = markdownCodec(schema) // parse and serialize without an editor
+```
+
+| Export | Kind | Description |
+|---|---|---|
+| `getMarkdown(editor)` | function | The editor's document as CommonMark, with tight lists. |
+| `setMarkdown(editor, markdown)` | function | Replaces the document through `setJSON`: validated, queued during a composition, not an undoable step. Returns an `Outcome`. |
+| `markdownCodec(schema)`, `MarkdownCodec` | function, type | `parse(markdown)` gives a checked document and never throws for Markdown input; `serialize(doc)` gives CommonMark. |
+
+Mapping, per definition:
+
+- Built-ins use prosemirror-markdown's CommonMark mapping: `#` headings, `>` quotes, `*` and `1.` lists, `---` rules, a backslash before a hard break, `*em*`, `**strong**`, `` `code` `` and `[text](href "title")`.
+- A block defined with `markdown: 'fenced'` is written as a fence with the info string `belisama:<name>` and one line of the node's canonical JSON. On import, a fence of a registered fenced node whose JSON passes the schema and the validators becomes that node; any other fence keeps its text as a paragraph.
+- A mark or inline node with `markdown: { loss: 'text' }` is written as its text alone.
+
+Import keeps the text of what the schema lacks: code blocks and tables become paragraphs, strikethrough and raw HTML stay literal text, an image becomes its description. Links with a disallowed address keep their text without the link, as on paste. Heading levels outside `headingLevels` go to the nearest allowed level that is not shallower, else to the deepest: the only documented loss of the built-ins.
 
 ## Composition and accessibility
 

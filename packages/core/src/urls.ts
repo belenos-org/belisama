@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CECILL-C
 // The link allow-list (ADR 0003, section 2; AGENTS.md principle 11): http, https, mailto and
 // relative URLs, plus the schemes a host adds with `linkProtocols`. A URL with a control
-// character, surrounding white space or another scheme is refused.
+// character, U+FFFD, surrounding white space or another scheme is refused, and so is a URL whose
+// percent-decoded form would be.
 import { ConfigurationError } from './errors.ts'
 
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i
@@ -30,10 +31,21 @@ export function linkCheck(extra: readonly string[] = []): LinkCheck {
     }
     schemes.add(name)
   }
-  return (url): url is string => {
-    if (typeof url !== 'string' || url === '' || url.trim() !== url) return false
-    if (/\p{Cc}/u.test(url)) return false
+  const allowed = (url: string) => {
+    // U+FFFD is what markdown-it puts in place of a NUL: the address was damaged.
+    if (url === '' || url.trim() !== url || /[\p{Cc}\uFFFD]/u.test(url)) return false
     const scheme = SCHEME.exec(url)?.[1]
     return scheme === undefined || schemes.has(scheme.toLowerCase())
+  }
+  // The percent-decoded form is checked too: markdown-it encodes a tab inside "java\tscript:",
+  // and a consumer that decodes the address must not find a refused scheme in it.
+  return (url): url is string => typeof url === 'string' && allowed(url) && allowed(decoded(url))
+}
+
+function decoded(url: string): string {
+  try {
+    return decodeURIComponent(url)
+  } catch {
+    return url // a malformed escape is left as it is, and checked as it is
   }
 }

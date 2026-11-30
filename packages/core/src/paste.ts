@@ -17,7 +17,8 @@ function acceptable(subject: Node | Mark): boolean {
   }
 }
 
-function clean(fragment: Fragment, schema: Schema): Fragment {
+/** Drops what fails a validator or the render check, keeping its text (paste and Markdown import). */
+export function clean(fragment: Fragment, schema: Schema): Fragment {
   const nodes: Node[] = []
   fragment.forEach((node) => {
     const marks = node.marks.filter(acceptable)
