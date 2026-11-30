@@ -7,10 +7,11 @@
 # run never sees a stale dist.
 # `dco` reads the history with the host's git (the slim images have no git).
 #
-# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|spikes|all]   (default: all)
+# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|spikes|demo|all]   (default: all)
 # `lock` re-resolves bun.lock after a manifest change, in the same pinned image; it is not part
 # of `all`, which always installs from the committed lockfile. `spikes` (offline, not part of
-# `all`) measures the M0 spike variants and builds their demo pages into dist/spikes/.
+# `all`) measures the M0 spike variants and builds their demo pages into dist/spikes/. `demo`
+# (offline, not part of `all`) builds core's demo page into dist/demo/ for the manual checks.
 # Set CONTAINER=docker to use docker instead of podman.
 
 set -eu
@@ -69,6 +70,11 @@ spikes() {
   run --network=none "$BUN_IMAGE" bun scripts/spike-metrics.ts
 }
 
+demo() {
+  stage demo
+  run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun scripts/build-demo.ts'
+}
+
 case "${1:-all}" in
   dco) dco ;;
   lock) lock ;;
@@ -77,9 +83,10 @@ case "${1:-all}" in
   test-bun) test_bun ;;
   test-node) test_node ;;
   spikes) spikes ;;
+  demo) demo ;;
   all) dco && install && check && test_bun && test_node ;;
   *)
-    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, spikes or all)" >&2
+    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, spikes, demo or all)" >&2
     exit 2
     ;;
 esac

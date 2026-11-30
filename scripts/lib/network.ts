@@ -85,11 +85,16 @@ async function spikeDirectories(root: string): Promise<string[]> {
     .flatMap((entry) => ['src', 'demo'].map((dir) => join(root, 'spikes', entry.name, dir)))
 }
 
-/** Checks the `src/` of every network-free package, and the spike sources, under `root`. */
+/**
+ * Checks the `src/` and `demo/` of every network-free package, and the spike sources and demo
+ * pages, under `root`. A demo page runs offline (M1-T2), so it follows the same rule.
+ */
 export async function scanNetwork(root: string): Promise<NetworkViolation[]> {
   const violations: NetworkViolation[] = []
   const directories = [
-    ...NETWORK_FREE_PACKAGES.map((name) => join(root, 'packages', name, 'src')),
+    ...NETWORK_FREE_PACKAGES.flatMap((name) =>
+      ['src', 'demo'].map((dir) => join(root, 'packages', name, dir)),
+    ),
     ...(await spikeDirectories(root)),
   ]
   for (const directory of directories) {

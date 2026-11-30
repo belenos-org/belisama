@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: CECILL-C
+// Size, line and bundle-content checks of core (ADR 0002, section 5; M1 specification).
+import { describe, expect, it } from 'vitest'
+import { checkSize, networkApis, type SizeReport } from '../lib/size.ts'
+
+const bundle = (overrides: Partial<SizeReport['bundles'][number]> = {}) => ({
+  name: '.',
+  gzip: 50_000,
+  inputs: ['packages/core/dist/index.js', 'node_modules/prosemirror-model/dist/index.js'],
+  code: 'export const a=1',
+  ...overrides,
+})
+
+describe('checkSize', () => {
+  it('accepts bundles and code within the targets of ADR 0002', () => {
+    const report: SizeReport = {
+      bundles: [bundle({ gzip: 90_000 }), bundle({ name: '. + ./markdown', gzip: 140_000 })],
+      codeLines: 3_000,
+    }
+    expect(checkSize(report)).toEqual([])
+  })
+
+  it('NFR-2: refuses a main entry above 90 KB and a bundle with Markdown above 140 KB', () => {
+    const report: SizeReport = {
+      bundles: [bundle({ gzip: 90_001 }), bundle({ name: '. + ./markdown', gzip: 140_001 })],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '.: 90001 bytes minified and gzip -9, above the target of 90000',
+      '. + ./markdown: 140001 bytes minified and gzip -9, above the target of 140000',
+    ])
+  })
+
+  it('NFR-3: refuses more than 3,000 code lines in core sources', () => {
+    expect(checkSize({ bundles: [], codeLines: 3_001 })).toEqual([
+      'core sources: 3001 code lines, above the target of 3000',
+    ])
+  })
+
+  it('FR-M3: refuses a main bundle that contains a module of prosemirror-markdown or markdown-it', () => {
+    const inputs = [
+      'packages/core/dist/index.js',
+      'node_modules/.bun/prosemirror-markdown@1.14.0/node_modules/prosemirror-markdown/dist/index.js',
+      'node_modules/.bun/markdown-it@15.0.3/node_modules/markdown-it/lib/index.mjs',
+    ]
+    expect(checkSize({ bundles: [bundle({ inputs })], codeLines: 10 })).toEqual([
+      '.: contains prosemirror-markdown, which only ./markdown may load',
+      '.: contains markdown-it, which only ./markdown may load',
+    ])
+  })
+
+  it('FR-M3: lets the Markdown entry load prosemirror-markdown and markdown-it', () => {
+    const inputs = [
+      'node_modules/.bun/prosemirror-markdown@1.14.0/node_modules/prosemirror-markdown/dist/index.js',
+      'node_modules/.bun/markdown-it@15.0.3/node_modules/markdown-it/lib/index.mjs',
+    ]
+    const report = { bundles: [bundle({ name: './markdown', inputs })], codeLines: 10 }
+    expect(checkSize(report)).toEqual([])
+  })
+
+  it('FR-G5: refuses any bundle that names a network API', () => {
+    const code = 'a.fetch(u);new XMLHttpRequest;new WebSocket(u);new EventSource(u);n.sendBeacon(u)'
+    expect(checkSize({ bundles: [bundle({ name: './html', code })], codeLines: 10 })).toEqual([
+      './html: names network APIs: fetch, XMLHttpRequest, WebSocket, EventSource, sendBeacon',
+    ])
+  })
+})
+
+describe('networkApis', () => {
+  it('FR-G5: finds whole names only, not prefetch, fetched or WebSocketish', () => {
+    expect(networkApis('prefetch();fetched=1;WebSocketish;x.dispatch()')).toEqual([])
+    expect(networkApis('globalThis["fetch"](u)')).toEqual(['fetch'])
+  })
+})

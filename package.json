@@ -9,10 +9,11 @@
     "spikes/tiptap-core"
   ],
   "scripts": {
-    "check": "biome ci . && bun run build && bun run typecheck && bun run api && bun run licences && bun run spdx && bun run deps && bun run network && bun run workflow",
+    "check": "biome ci . && bun run build && bun run typecheck && bun run api && bun run size && bun run licences && bun run spdx && bun run deps && bun run network && bun run workflow",
     "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/core/tsconfig.test.json && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json && tsc -p spikes/tsconfig.json",
     "build": "bun scripts/build.ts",
     "api": "bun scripts/check-api.ts",
+    "size": "bun scripts/check-size.ts",
     "test": "bun test",
     "test:node": "vitest run --coverage",
     "ci": "scripts/ci-local.sh",

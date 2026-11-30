@@ -82,7 +82,7 @@ describe('scanNetwork', () => {
   let root = ''
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('checks the sources of core, blocks, vue and the spike variants only', async () => {
+  it('checks the sources and demo pages of core, blocks, vue and the spike variants only', async () => {
     root = mkdtempSync(join(tmpdir(), 'belisama-network-'))
     const put = (path: string, content: string) => {
       mkdirSync(join(root, path, '..'), { recursive: true })
@@ -92,6 +92,7 @@ describe('scanNetwork', () => {
     put('packages/core/src/nested/ok.ts', 'export const ok = 1\n')
     put('packages/blocks/src/planted.ts', "navigator.sendBeacon('/b')\n")
     put('packages/vue/src/Planted.vue', "<script setup>\nnew WebSocket('wss://x')\n</script>\n")
+    put('packages/core/demo/main.ts', 'new XMLHttpRequest()\n')
     put('packages/core/test/a.test.ts', "fetch('/allowed-in-tests-by-this-check')\n")
     put('packages/other/src/a.ts', "fetch('/not-a-network-free-package')\n")
     put('scripts/a.ts', "fetch('/tooling')\n")
@@ -103,6 +104,7 @@ describe('scanNetwork', () => {
 
     expect(violations.map(({ path, line }) => `${path}:${line}`)).toEqual([
       'packages/core/src/planted.ts:1',
+      'packages/core/demo/main.ts:1',
       'packages/blocks/src/planted.ts:1',
       'packages/vue/src/Planted.vue:2',
       'spikes/variant/src/a.ts:1',

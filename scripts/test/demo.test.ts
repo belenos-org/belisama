@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: CECILL-C
+// The demo page of core runs offline: its Content-Security-Policy blocks every remote request
+// (M1-T2), and the page itself names no remote resource.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { checkDemoPage } from '../lib/demo.ts'
+
+const CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+const page = (csp: string | null, body = '<script src="./demo.js"></script>') =>
+  [
+    '<!doctype html>',
+    '<html lang="en"><head>',
+    csp === null ? '' : `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
+    '<link rel="stylesheet" href="./style.css">',
+    `</head><body>${body}</body></html>`,
+  ].join('\n')
+
+describe('checkDemoPage', () => {
+  it('accepts a page whose policy allows only its own files', () => {
+    expect(checkDemoPage(page(CSP))).toEqual([])
+  })
+
+  it('refuses a page without a Content-Security-Policy', () => {
+    expect(checkDemoPage(page(null))).toEqual(['no Content-Security-Policy meta element'])
+  })
+
+  it("refuses a policy whose default is not 'none', or without base-uri and form-action", () => {
+    expect(checkDemoPage(page("default-src 'self'; script-src 'self'"))).toEqual([
+      "default-src must be 'none'",
+      "base-uri must be 'none'",
+      "form-action must be 'none'",
+    ])
+  })
+
+  it('refuses any remote, wildcard or scheme source, and inline scripts', () => {
+    const csp = `${CSP}; connect-src https://api.example.com; font-src *; frame-src https:`
+    expect(checkDemoPage(page(csp))).toEqual([
+      'connect-src allows https://api.example.com',
+      'font-src allows *',
+      'frame-src allows https:',
+    ])
+    const inline = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+    expect(checkDemoPage(page(inline))).toEqual(["script-src allows 'unsafe-inline'"])
+  })
+
+  it('refuses a page that names a remote resource', () => {
+    const body = '<script src="https://cdn.example.com/x.js"></script><img src="//t.example/p.gif">'
+    expect(checkDemoPage(page(CSP, body))).toEqual([
+      'the page names a remote resource: https://cdn.example.com/x.js',
+      'the page names a remote resource: //t.example/p.gif',
+    ])
+  })
+
+  it('accepts the demo page of core (packages/core/demo/index.html)', () => {
+    const html = readFileSync(
+      resolve(import.meta.dirname, '../../packages/core/demo/index.html'),
+      'utf8',
+    )
+    expect(checkDemoPage(html)).toEqual([])
+  })
+})
