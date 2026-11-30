@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   checkDist,
+  cleanDist,
   copyStylesheets,
   listDistFiles,
   stampDist,
@@ -95,5 +96,17 @@ describe('dist files', () => {
     expect(readFileSync(join(root, 'packages/x/dist/style.css'), 'utf8')).toBe(
       '@layer belisama {}\n',
     )
+  })
+
+  it('D-10: empties every package dist before a build, so that no file of a deleted source survives', async () => {
+    root = mkdtempSync(join(tmpdir(), 'belisama-dist-'))
+    put('packages/x/dist/removed.js', 'stale\n')
+    put('packages/x/dist/sub/removed.d.ts', 'stale\n')
+    put('packages/x/src/index.ts', 'export {}\n')
+    put('packages/y/src/index.ts', 'export {}\n')
+
+    expect(await cleanDist(root)).toEqual(['packages/x/dist'])
+    expect(await listDistFiles(root)).toEqual([])
+    expect(readFileSync(join(root, 'packages/x/src/index.ts'), 'utf8')).toBe('export {}\n')
   })
 })

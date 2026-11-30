@@ -21,6 +21,19 @@ export type CompositionGuard = {
   destroy(): void
 }
 
+/**
+ * Events after which ProseMirror may have left a composition: `compositionend`, and the events
+ * on which prosemirror-view ends one without it (a key, an input or a pointer outside of it).
+ */
+const COMPOSITION_EXITS = [
+  'compositionend',
+  'keydown',
+  'beforeinput',
+  'mousedown',
+  'touchstart',
+  'contextmenu',
+]
+
 export function guardComposition(
   view: EditorView,
   onSettled?: (settled: Settled) => void,
@@ -34,18 +47,23 @@ export function guardComposition(
       onSettled?.({ name, outcome })
     }
   }
-  // Registered after ProseMirror's own listener (the view exists already) and run in a
-  // microtask, so `view.composing` is false and the composed text is in the state here.
-  const onEnd = () => queueMicrotask(flush)
-  view.dom.addEventListener('compositionend', onEnd)
+  // Registered after ProseMirror's own listeners (the view exists already) and run in a
+  // microtask, so `view.composing` is up to date and the composed text is in the state here.
+  const onExit = () => {
+    if (queue.length > 0) queueMicrotask(flush)
+  }
+  for (const type of COMPOSITION_EXITS) view.dom.addEventListener(type, onExit)
   return {
     run(name, change) {
-      if (!view.composing) return change() ? 'done' : 'refused'
-      queue.push({ name, change })
-      return 'queued'
+      if (view.composing) {
+        queue.push({ name, change })
+        return 'queued'
+      }
+      flush() // changes queued earlier run first: request order is kept
+      return change() ? 'done' : 'refused'
     },
     destroy() {
-      view.dom.removeEventListener('compositionend', onEnd)
+      for (const type of COMPOSITION_EXITS) view.dom.removeEventListener(type, onExit)
       queue.length = 0
     },
   }

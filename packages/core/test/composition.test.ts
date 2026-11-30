@@ -32,13 +32,19 @@ function compose(target: Editor, phase: 'compositionstart' | 'compositionend'): 
   target.view.dom.dispatchEvent(event as unknown as Event)
 }
 
-/** Counts the transactions dispatched through the view from now on. */
-function countDispatches(target: Editor): { count: number } {
+/** Counts every state change of the view from now on: dispatched transactions and replaced states. */
+function countStateChanges(target: Editor): { count: number } {
   const counter = { count: 0 }
-  const dispatch = target.view.dispatch.bind(target.view)
-  target.view.dispatch = (transaction) => {
+  const { view } = target
+  const dispatch = view.dispatch.bind(view)
+  const updateState = view.updateState.bind(view)
+  view.dispatch = (transaction) => {
     counter.count++
     dispatch(transaction)
+  }
+  view.updateState = (state) => {
+    counter.count++
+    updateState(state)
   }
   return counter
 }
@@ -49,14 +55,14 @@ const settle = async () => {
 }
 
 describe('composition guard', () => {
-  it('FR-I1: queues setJSON during a composition, dispatching nothing and changing nothing', async () => {
+  it('FR-I1: queues setJSON during a composition, changing neither the state nor the document', async () => {
     const editor = open()
-    const dispatches = countDispatches(editor)
+    const changes = countStateChanges(editor)
     compose(editor, 'compositionstart')
     expect(editor.view.composing).toBe(true)
 
     expect(editor.setJSON(paragraphs('Loaded'))).toBe('queued')
-    expect(dispatches.count).toBe(0)
+    expect(changes.count).toBe(0)
     expect(editor.getJSON()).toEqual(paragraphs('Hello'))
 
     compose(editor, 'compositionend')
@@ -96,6 +102,32 @@ describe('composition guard', () => {
     expect(editor.getJSON()).toEqual(paragraphs('Hello'))
   })
 
+  it('FR-I1: keeps request order when a change arrives before the queue has run', async () => {
+    const settled: string[] = []
+    const editor = open({ onSettled: ({ outcome }) => settled.push(outcome) })
+    compose(editor, 'compositionstart')
+    expect(editor.setJSON(paragraphs('First'))).toBe('queued')
+    compose(editor, 'compositionend') // the queue runs in a microtask, not yet
+    expect(editor.setJSON(paragraphs('Second'))).toBe('done')
+    await settle()
+    expect(editor.getJSON()).toEqual(paragraphs('Second'))
+    expect(settled).toEqual(['done'])
+  })
+
+  it('FR-I1: runs the queue when ProseMirror leaves a composition without compositionend', async () => {
+    const settled: string[] = []
+    const editor = open({ onSettled: ({ outcome }) => settled.push(outcome) })
+    compose(editor, 'compositionstart')
+    expect(editor.setJSON(paragraphs('Queued'))).toBe('queued')
+    // prosemirror-view ends a composition on a keydown that is not part of one.
+    const key = new testWindow.KeyboardEvent('keydown', { key: 'a', bubbles: true })
+    editor.view.dom.dispatchEvent(key as unknown as Event)
+    expect(editor.view.composing).toBe(false)
+    await settle()
+    expect(settled).toEqual(['done'])
+    expect(editor.getJSON()).toEqual(paragraphs('Queued'))
+  })
+
   it('runs a change at once, without the queue, when no composition is in progress', () => {
     const settled: string[] = []
     const editor = open({ onSettled: ({ name }) => settled.push(name) })
@@ -117,6 +149,26 @@ describe('composition guard', () => {
 })
 
 describe('guardComposition', () => {
+  it('ADR 0003 §5: runs the queue after ProseMirror has read the composed text', async () => {
+    const editor = open()
+    const seen: string[] = []
+    const guard = guardComposition(editor.view)
+    compose(editor, 'compositionstart')
+    expect(
+      guard.run('read', () => {
+        seen.push(editor.view.state.doc.textContent)
+        return true
+      }),
+    ).toBe('queued')
+    // The input method writes into the DOM; ProseMirror reads it when the composition ends.
+    const text = editor.view.dom.querySelector('p')?.firstChild
+    if (text) text.nodeValue = 'Hello wörld'
+    compose(editor, 'compositionend')
+    await settle()
+    expect(seen).toEqual(['Hello wörld'])
+    guard.destroy()
+  })
+
   it('ADR 0003 §5: reports refused for a change that no longer applies, at once or after the composition', async () => {
     const editor = open()
     const settled: Array<{ name: string; outcome: string }> = []

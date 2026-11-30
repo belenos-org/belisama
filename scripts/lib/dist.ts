@@ -2,7 +2,7 @@
 // Copied from lugos (lugos-fxs.16; ADR 0003, section 10): tsc keeps the SPDX header in emitted JS but drops it from declarations,
 // so the build stamps every emitted JS and declaration file, and a check proves it.
 import type { Dirent } from 'node:fs'
-import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { checkSourceHeader, SPDX_HEADER, type SpdxViolation } from './spdx.ts'
 
@@ -102,4 +102,16 @@ export async function copyStylesheets(root: string): Promise<string[]> {
     }
   }
   return written.sort()
+}
+
+/** Removes every `packages/*\/dist` before a build (ADR 0003, section 10); returns the removed. */
+export async function cleanDist(root: string): Promise<string[]> {
+  const removed: string[] = []
+  for (const name of await listPackages(root)) {
+    const dist = join(root, 'packages', name, 'dist')
+    if ((await listFiles(dist)).length === 0) continue
+    await rm(dist, { recursive: true, force: true })
+    removed.push(`packages/${name}/dist`)
+  }
+  return removed
 }

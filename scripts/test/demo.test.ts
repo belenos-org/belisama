@@ -45,6 +45,24 @@ describe('checkDemoPage', () => {
     expect(checkDemoPage(page(inline))).toEqual(["script-src allows 'unsafe-inline'"])
   })
 
+  it('refuses a policy that is not in the head, before every script and stylesheet', () => {
+    const late = page(null).replace(
+      '</body>',
+      `<meta http-equiv="Content-Security-Policy" content="${CSP}"></body>`,
+    )
+    expect(checkDemoPage(late)).toEqual([
+      'the Content-Security-Policy must be in <head>, before every script and stylesheet',
+    ])
+  })
+
+  it('reads the policy whatever the order of its attributes', () => {
+    const reordered = page(null).replace(
+      '<link',
+      `<meta content="${CSP}" http-equiv="Content-Security-Policy">\n<link`,
+    )
+    expect(checkDemoPage(reordered)).toEqual([])
+  })
+
   it('refuses a page that names a remote resource', () => {
     const body = '<script src="https://cdn.example.com/x.js"></script><img src="//t.example/p.gif">'
     expect(checkDemoPage(page(CSP, body))).toEqual([

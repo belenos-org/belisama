@@ -8,8 +8,10 @@ import {
   ConfigurationError,
   createEditor,
   DocumentError,
+  defaultStrings,
   type Editor,
   type EditorOptions,
+  type Strings,
 } from '../src/index.ts'
 
 const paragraphs = (...texts: string[]) => ({
@@ -51,9 +53,12 @@ describe('createEditor', () => {
   })
 
   it('FR-G2: shows no default string when the host supplies every string', () => {
-    const { view } = open({ strings: { editorLabel: 'Texte' } })
-    expect(view.dom.getAttribute('aria-label')).toBe('Texte')
-    expect(mount.outerHTML).not.toContain('Rich-text editor')
+    const strings = Object.fromEntries(
+      Object.keys(defaultStrings).map((key) => [key, `[${key}]`]),
+    ) as unknown as Strings
+    const { view } = open({ strings })
+    expect(view.dom.getAttribute('aria-label')).toBe('[editorLabel]')
+    for (const value of Object.values(defaultStrings)) expect(mount.outerHTML).not.toContain(value)
   })
 
   it('uses English default strings when the host supplies none', () => {

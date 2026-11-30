@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: CECILL-C
 // Usage: bun scripts/build.ts [--check]   or   node scripts/build.ts [--check]
-// Builds every package with `tsc -b tsconfig.build.json`, stamps the SPDX header on the emitted
-// files that lack it (copied from lugos, ADR 0003 section 10), then fails naming any emitted file still without it.
+// Empties every package dist, builds every package with `tsc -b tsconfig.build.json`, stamps the
+// SPDX header on the emitted files that lack it (tsc drops it from declarations; copied from
+// lugos, ADR 0003 section 10), then fails naming any emitted file still without it.
 // `--check` skips the build and only checks. Only node:* APIs, so it runs under Bun and Node.
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import { checkDist, copyStylesheets, stampDist } from './lib/dist.ts'
+import { checkDist, cleanDist, copyStylesheets, stampDist } from './lib/dist.ts'
 
 const root = process.cwd()
 
 if (!process.argv.includes('--check')) {
+  await cleanDist(root) // a file of a deleted source must not survive in dist or in the API report
   const tsc = join(root, 'node_modules/typescript/bin/tsc')
   const build = spawnSync(process.execPath, [tsc, '-b', 'tsconfig.build.json'], {
     cwd: root,
