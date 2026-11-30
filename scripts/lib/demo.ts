@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CECILL-C
-// The offline demo page of core (M1-T2): its Content-Security-Policy must block every remote
+// The offline demo page (M1-T2; `demo/` since M2-T9): its Content-Security-Policy must block every remote
 // request, and the page must name no remote resource. Pure function, tested on fixtures.
 
 const META = /<meta\b[^>]*>/gi

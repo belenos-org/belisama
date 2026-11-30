@@ -10,7 +10,7 @@
 # Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|demo|all]   (default: all)
 # `lock` re-resolves bun.lock after a manifest change, in the same pinned image; it is not part
 # of `all`, which always installs from the committed lockfile. `demo` (offline, not part of
-# `all`) builds core's demo page into dist/demo/ for the manual checks. The M0 spikes and their
+# `all`) builds the demo page (demo/) into dist/demo/ for the manual checks. The M0 spikes and their
 # `spikes` stage were removed at M1-T12 (D-11); Git history keeps them.
 # Set CONTAINER=docker to use docker instead of podman.
 

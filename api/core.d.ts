@@ -230,6 +230,11 @@ export type Editor = {
      * during a composition. Throws a `ConfigurationError` for an unknown command.
      */
     run(name: string, ...args: unknown[]): Outcome;
+    /**
+     * Whether `run(name, ...args)` would apply now, without changing anything: for the enabled
+     * state of a toolbar button. Throws a `ConfigurationError` for an unknown command.
+     */
+    can(name: string, ...args: unknown[]): boolean;
     /** The headless slash menu. */
     readonly menu: {
         state(): MenuState;

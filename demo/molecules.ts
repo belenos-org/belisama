@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // Molecules of the demo: a group of toolbar buttons, a form field with its error, and the row of a
 // slash-menu option. Each is made of the atoms in atoms.ts.
-import type { MenuItem } from '../src/index.ts'
+import type { MenuItem } from '@belisama/core'
 import { icon, label, select, textInput } from './atoms.ts'
 
 /** Buttons that belong together in the toolbar (`role="group"`, named). */

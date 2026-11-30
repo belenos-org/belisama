@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CECILL-C
-// The demo page of core runs offline: its Content-Security-Policy blocks every remote request
+// The demo page runs offline: its Content-Security-Policy blocks every remote request
 // (M1-T2), and the page itself names no remote resource.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -71,11 +71,8 @@ describe('checkDemoPage', () => {
     ])
   })
 
-  it('accepts the demo page of core (packages/core/demo/index.html)', () => {
-    const html = readFileSync(
-      resolve(import.meta.dirname, '../../packages/core/demo/index.html'),
-      'utf8',
-    )
+  it('accepts the demo page (demo/index.html)', () => {
+    const html = readFileSync(resolve(import.meta.dirname, '../../demo/index.html'), 'utf8')
     expect(checkDemoPage(html)).toEqual([])
   })
 })

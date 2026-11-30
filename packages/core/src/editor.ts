@@ -55,6 +55,11 @@ export type Editor = {
    * during a composition. Throws a `ConfigurationError` for an unknown command.
    */
   run(name: string, ...args: unknown[]): Outcome
+  /**
+   * Whether `run(name, ...args)` would apply now, without changing anything: for the enabled
+   * state of a toolbar button. Throws a `ConfigurationError` for an unknown command.
+   */
+  can(name: string, ...args: unknown[]): boolean
   /** The headless slash menu. */
   readonly menu: {
     state(): MenuState
@@ -137,6 +142,12 @@ export function createEditor(options: EditorOptions): Editor {
     return guard.run(name, () => runAlone(view, command))
   }
 
+  const commandOf = (name: string, args: unknown[]): Command => {
+    const factory = commands.get(name) as ((...args: unknown[]) => Command) | undefined
+    if (!factory) throw new ConfigurationError(`no command is named ${JSON.stringify(name)}`)
+    return factory(...args)
+  }
+
   const editor: Editor = {
     view,
     idPrefix,
@@ -149,12 +160,11 @@ export function createEditor(options: EditorOptions): Editor {
       close: () => menu.close(view),
     },
     run(name, ...args) {
-      const factory = commands.get(name) as ((...args: unknown[]) => Command) | undefined
-      if (!factory) throw new ConfigurationError(`no command is named ${JSON.stringify(name)}`)
-      const command = factory(...args)
+      const command = commandOf(name, args)
       if (!command(view.state, undefined, view)) return 'refused' // checked again when a queued change runs
       return guard.run(name, () => command(view.state, view.dispatch, view))
     },
+    can: (name, ...args) => commandOf(name, args)(view.state, undefined, view),
     getJSON: () => documentToJSON(view.state.doc),
     setJSON(json) {
       const doc = documentFromJSON(schema, json) // invalid input is refused at once

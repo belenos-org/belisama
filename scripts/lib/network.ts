@@ -78,15 +78,14 @@ async function sourceFiles(directory: string): Promise<string[]> {
 }
 
 /**
- * Checks the `src/` and `demo/` of every network-free package under `root`. A demo page runs
- * offline (M1-T2), so it follows the same rule.
+ * Checks the `src/` of every network-free package under `root`, and the demo (`demo/`), which
+ * runs offline (M1-T2) and so follows the same rule.
  */
 export async function scanNetwork(root: string): Promise<NetworkViolation[]> {
   const violations: NetworkViolation[] = []
   const directories = [
-    ...NETWORK_FREE_PACKAGES.flatMap((name) =>
-      ['src', 'demo'].map((dir) => join(root, 'packages', name, dir)),
-    ),
+    ...NETWORK_FREE_PACKAGES.map((name) => join(root, 'packages', name, 'src')),
+    join(root, 'demo'),
   ]
   for (const directory of directories) {
     for (const file of await sourceFiles(directory)) {

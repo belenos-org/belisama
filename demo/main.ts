@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: CECILL-C
-// The demo page of core, for the manual criteria MC-1 and MC-2 (M1 specification), built by
-// atomic design (maintainer's decision of 2026-11-30, 10:17): atoms.ts, molecules.ts and
-// organisms.ts, assembled here into the page template. The editor has the test block; the
-// document is shown as JSON, Markdown and server HTML. Plain DOM (D-6: the menu renderer stays in
-// the demo). Offline: no request leaves the page.
-import { renderHTML } from '../src/html.ts'
-import { createEditor, type Editor, type NodeJSON } from '../src/index.ts'
-import { getMarkdown } from '../src/markdown.ts'
-import { testBlock } from '../test/support/test-block.ts'
+// The demo page, for the manual criteria MC-1 and MC-2 (M1) and MC-3 (M2), built by atomic design
+// (maintainer's decision of 2026-11-30, 10:17): atoms.ts, molecules.ts and organisms.ts, assembled
+// here into the page template. It is a host of core and blocks through their public entries only
+// (M2-T9): the sample block, the four blocks with fake pickers and a placeholder embed policy
+// (media.ts); the document is shown as JSON, Markdown and server HTML. Plain DOM (D-6: the menu
+// renderer stays in the demo). Offline: no request leaves the page.
+import { blocks } from '@belisama/blocks'
+import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
+import { renderHTML } from '@belisama/core/html'
+import { getMarkdown } from '@belisama/core/markdown'
 import { button } from './atoms.ts'
+import {
+  fakeEmbedPicker,
+  fakeImagePicker,
+  placeholderPolicy,
+  type Sample,
+  samples,
+} from './media.ts'
 import { selectField } from './molecules.ts'
 import { editorToolbar, linkPanel, slashMenu } from './organisms.ts'
+import { sampleBlock } from './sample-block.ts'
 
 const LONG_URL =
   'https://example.org/a/very/long/address/that/must/wrap/on/a/narrow/screen/without/scrolling/sideways?with=a&long=query&string=included'
@@ -21,6 +30,25 @@ const text = (value: string, marks?: NodeJSON['marks']): NodeJSON => ({
   ...(marks && { marks }),
 })
 const paragraph = (...content: NodeJSON[]): NodeJSON => ({ type: 'paragraph', content })
+
+const pictures = samples()
+const figure = (sample: Sample): NodeJSON => {
+  const { src, alt, caption, credit, width, height } = sample
+  return {
+    type: 'figure',
+    attrs: { src, alt, credit, width, height },
+    ...(caption && { content: [text(caption)] }),
+  }
+}
+const [sea, forest, dunes] = pictures
+const extensions = [
+  sampleBlock,
+  ...blocks({
+    pickImages: fakeImagePicker(pictures),
+    pickEmbed: fakeEmbedPicker,
+    embedPolicy: placeholderPolicy,
+  }),
+]
 
 const CONTENT: NodeJSON = {
   type: 'doc',
@@ -50,6 +78,31 @@ const CONTENT: NodeJSON = {
     },
     { type: 'blockquote', content: [paragraph(text('A quote.'))] },
     { type: 'test_block', attrs: { title: 'The test block', tone: 'plain' } },
+    paragraph(
+      text('The blocks: type '),
+      text('/image', [{ type: 'code' }]),
+      text(', '),
+      text('/gallery', [{ type: 'code' }]),
+      text(', '),
+      text('/quote', [{ type: 'code' }]),
+      text(' or '),
+      text('/embed', [{ type: 'code' }]),
+      text('. Tab from a caption reaches its fields; Escape comes back.'),
+    ),
+    ...(sea ? [figure(sea)] : []),
+    { type: 'gallery', content: [forest, dunes].flatMap((one) => (one ? [figure(one)] : [])) },
+    {
+      type: 'quote',
+      content: [
+        {
+          type: 'quote_body',
+          attrs: { cite: 'https://example.org/speech' },
+          content: [paragraph(text('Free software is a matter of liberty, not price.'))],
+        },
+        { type: 'quote_attribution', content: [text('— A familiar saying')] },
+      ],
+    },
+    { type: 'embed', attrs: { url: 'https://example.org/videos/1', title: 'A talk (a link)' } },
     paragraph(),
   ].map((node) => (node.content?.length === 0 ? { type: node.type } : node)),
 }
@@ -117,7 +170,7 @@ function showOutputs(current: Editor): void {
         ? JSON.stringify(json, null, 2)
         : name === 'Markdown'
           ? getMarkdown(current)
-          : renderHTML(json, { extensions: [testBlock] })
+          : renderHTML(json, { extensions })
   }
 }
 
@@ -145,7 +198,7 @@ let toolbar: ReturnType<typeof editorToolbar> | undefined
 editor = createEditor({
   mount,
   content: CONTENT,
-  extensions: [testBlock],
+  extensions,
   strings: { editorLabel: 'Article body' },
   onMenu: slashMenu(layer, () => editor),
   onSettled: ({ name, outcome }) => {

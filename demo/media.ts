@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: CECILL-C
+// The demo's host side of the blocks' ports (ADR 0004, section 1): a fake image picker and a fake
+// embed picker, both native modal dialogs, and an embed policy that shows a placeholder. Images
+// are drawn on a canvas and given as data: URLs; nothing is uploaded or fetched.
+import type {
+  EmbedChoice,
+  EmbedPicker,
+  EmbedPolicy,
+  ImageChoice,
+  ImagePicker,
+} from '@belisama/core'
+import { button } from './atoms.ts'
+
+/** A sample picture: a coloured panel with its name, as a PNG data: URL. */
+function picture(name: string, from: string, to: string): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 400
+  const context = canvas.getContext('2d')
+  if (!context) return 'data:image/png;base64,'
+  const gradient = context.createLinearGradient(0, 0, 640, 400)
+  gradient.addColorStop(0, from)
+  gradient.addColorStop(1, to)
+  context.fillStyle = gradient
+  context.fillRect(0, 0, 640, 400)
+  context.fillStyle = '#ffffff'
+  context.font = 'bold 48px sans-serif'
+  context.fillText(name, 40, 360)
+  return canvas.toDataURL('image/png')
+}
+
+export type Sample = ImageChoice & { readonly name: string }
+
+/** The pictures the fake picker offers, drawn once. */
+export function samples(): Sample[] {
+  return [
+    { name: 'Sea', alt: 'A calm blue sea under a pale sky', from: '#1d4e89', to: '#7fb7e6' },
+    { name: 'Forest', alt: 'A green forest in morning light', from: '#1f5130', to: '#8cc084' },
+    { name: 'Dunes', alt: 'Orange sand dunes at sunset', from: '#8a3b12', to: '#f0a04b' },
+  ].map(({ name, alt, from, to }) => ({
+    name,
+    src: picture(name, from, to),
+    alt,
+    caption: name,
+    credit: 'Demo picture',
+    width: 640,
+    height: 400,
+  }))
+}
+
+/** A native modal dialog with a title, a body and Insert and Cancel buttons. */
+function dialog(
+  title: string,
+  body: HTMLElement[],
+): {
+  element: HTMLDialogElement
+  ask: () => Promise<boolean>
+} {
+  const element = document.createElement('dialog')
+  element.className = 'picker'
+  const heading = document.createElement('h2')
+  heading.textContent = title
+  heading.id = `picker-${title.toLowerCase().replace(/\W+/g, '-')}`
+  element.setAttribute('aria-labelledby', heading.id)
+  const form = document.createElement('form')
+  form.method = 'dialog'
+  const actions = document.createElement('div')
+  actions.className = 'picker-actions'
+  const insert = button({ label: 'Insert', variant: 'primary' })
+  insert.type = 'submit'
+  insert.value = 'insert'
+  const cancel = button({ label: 'Cancel', variant: 'plain' })
+  cancel.type = 'submit'
+  cancel.value = 'cancel'
+  actions.append(insert, cancel) // Enter submits with the first: Insert
+  form.append(heading, ...body, actions)
+  element.append(form)
+  document.body.append(element)
+  const ask = () =>
+    new Promise<boolean>((resolve) => {
+      element.returnValue = ''
+      element.addEventListener('close', () => resolve(element.returnValue === 'insert'), {
+        once: true,
+      })
+      element.showModal()
+    })
+  return { element, ask }
+}
+
+/** The fake image picker: one radio or several checkboxes, one per sample picture. */
+export function fakeImagePicker(pictures: readonly Sample[]): ImagePicker {
+  return async ({ multiple }) => {
+    const list = document.createElement('fieldset')
+    list.className = 'picker-list'
+    const legend = document.createElement('legend')
+    legend.textContent = multiple ? 'Pictures' : 'Picture'
+    list.append(legend)
+    const inputs = pictures.map((sample, index) => {
+      const label = document.createElement('label')
+      label.className = 'picker-option'
+      const input = document.createElement('input')
+      input.type = multiple ? 'checkbox' : 'radio'
+      input.name = 'picture'
+      input.checked = index === 0
+      const thumb = document.createElement('img')
+      thumb.src = sample.src
+      thumb.alt = ''
+      label.append(input, thumb, sample.name)
+      list.append(label)
+      return input
+    })
+    const { element, ask } = dialog(multiple ? 'Choose pictures' : 'Choose a picture', [list])
+    const inserted = await ask()
+    element.remove()
+    if (!inserted) return []
+    return pictures.filter((_, index) => inputs[index]?.checked)
+  }
+}
+
+/** The fake embed picker: an address and a title. */
+export const fakeEmbedPicker: EmbedPicker = async () => {
+  const field = (text: string, type: string, value: string) => {
+    const label = document.createElement('label')
+    label.className = 'picker-field'
+    const input = document.createElement('input')
+    input.type = type
+    input.value = value
+    label.append(text, input)
+    return { label, input }
+  }
+  const url = field('Address', 'url', 'https://example.org/videos/belisama')
+  const title = field('Title', 'text', 'A talk about free editors')
+  const { element, ask } = dialog('Embed a page', [url.label, title.label])
+  const inserted = await ask()
+  element.remove()
+  if (!inserted || url.input.value.trim() === '') return null
+  const choice: EmbedChoice = { url: url.input.value.trim(), title: title.input.value.trim() }
+  return choice
+}
+
+/** The demo's embed policy: a placeholder where a host would show its player; it loads nothing. */
+export const placeholderPolicy: EmbedPolicy = (url) => {
+  const dom = document.createElement('div')
+  dom.className = 'player-placeholder'
+  dom.textContent = `A host's player for ${new URL(url, document.baseURI).hostname} would show here.`
+  return { dom }
+}

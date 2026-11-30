@@ -2,9 +2,10 @@
 // Organisms of the demo: the formatting toolbar (WAI-ARIA APG toolbar pattern: one tab stop,
 // arrow keys between buttons), the link panel (a disclosure) and the slash-menu renderer. They
 // drive the editor through its public API only.
-import { redoDepth, undoDepth } from 'prosemirror-history'
-import type { EditorState } from 'prosemirror-state'
-import type { Editor, MenuState } from '../src/index.ts'
+import type { Editor, MenuState } from '@belisama/core'
+
+type EditorState = Editor['view']['state']
+
 import { button, kbd, toggleButton } from './atoms.ts'
 import { formField, menuOption, toolbarGroup } from './molecules.ts'
 
@@ -59,11 +60,11 @@ export function editorToolbar(editor: Editor, link: LinkPanel): Toolbar {
       [
         control(button({ label: 'Undo', icon: 'undo', keys: 'Mod-z' }), {
           run: run('undo'),
-          enabled: (s) => undoDepth(s) > 0,
+          enabled: () => editor.can('undo'),
         }),
         control(button({ label: 'Redo', icon: 'redo', keys: 'Shift-Mod-z' }), {
           run: run('redo'),
-          enabled: (s) => redoDepth(s) > 0,
+          enabled: () => editor.can('redo'),
         }),
       ],
     ],

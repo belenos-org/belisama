@@ -3,9 +3,9 @@
 // and redo, then where it does not, with no transaction.
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
 import { afterEach, describe, expect, it } from 'vitest'
-import { baseDefinitions } from '../src/index.ts'
+import { baseDefinitions, ConfigurationError } from '../src/index.ts'
 import { APPLIES, REFUSED, type Refusal } from './support/command-cases.ts'
-import { caretAtStart, closeAll, countDispatches, open } from './support/editing.ts'
+import { caretAtStart, closeAll, countDispatches, doc, open, p, select } from './support/editing.ts'
 
 afterEach(closeAll)
 
@@ -48,5 +48,25 @@ describe('commands', () => {
     expect([...refused].sort()).toEqual(
       [...registered.filter((name) => name !== 'insertHorizontalRule'), 'undo', 'redo'].sort(),
     )
+  })
+})
+
+describe('FR-A3: editor.can', () => {
+  it('FR-A3: tells whether run would apply now, without changing the document or the history', () => {
+    const editor = open(doc(p('Hello')))
+    let changes = 0
+    const watched = open(doc(p('Hello')), { onChange: () => changes++ })
+    expect(editor.can('undo')).toBe(false)
+    expect(editor.can('toggleStrong')).toBe(true)
+    select(editor, 'Hello')
+    expect(editor.can('setHeading', 2)).toBe(true)
+    expect(editor.getJSON()).toEqual(doc(p('Hello')))
+    expect(editor.run('setHeading', 2)).toBe('done')
+    expect(editor.can('undo')).toBe(true)
+    expect(editor.can('redo')).toBe(false)
+    expect(editor.can('setHeading', 99)).toBe(false)
+    expect(() => editor.can('noSuchCommand')).toThrow(ConfigurationError)
+    expect(watched.can('toggleStrong')).toBe(true)
+    expect(changes).toBe(0)
   })
 })
