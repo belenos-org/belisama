@@ -105,7 +105,7 @@ body {
   background: color-mix(in srgb, var(--belisama-color-text) 8%, transparent);
 }
 
-.button[aria-pressed="true"] {
+.button:is([aria-pressed="true"], [data-current="true"]) {
   background: color-mix(in srgb, var(--belisama-color-accent) 14%, var(--belisama-color-surface));
   color: var(--belisama-color-accent);
 }
@@ -145,7 +145,8 @@ summary:focus-visible {
 }
 
 /* The tooltip: a visual echo of the accessible name and shortcut. */
-.button[data-tooltip]:is(:hover, :focus-visible)::after {
+/* It stays while the pointer is over it (hoverable) and Escape hides it (dismissible). */
+.button[data-tooltip]:is(:hover, :focus-visible):not(.tooltip-dismissed)::after {
   content: attr(data-tooltip);
   position: absolute;
   top: calc(100% + var(--space-1));
@@ -159,7 +160,6 @@ summary:focus-visible {
   font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
-  pointer-events: none;
 }
 
 .separator {
@@ -228,6 +228,10 @@ summary:focus-visible {
   font-size: 0.875rem;
 }
 
+.field-error:empty {
+  display: none;
+}
+
 /* Organisms */
 .toolbar {
   display: flex;
@@ -259,7 +263,7 @@ summary:focus-visible {
 .surface .belisama-editor {
   min-height: 18rem;
   padding: var(--space-6) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border: 1px solid var(--belisama-color-border);
   border-radius: 0 0 calc(var(--belisama-radius) * 2.2) calc(var(--belisama-radius) * 2.2);
   background: var(--belisama-color-surface);
   font: 1.0625rem / 1.7 var(--demo-font-text);

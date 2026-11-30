@@ -190,7 +190,8 @@ export function editorToolbar(editor: Editor, link: LinkPanel): Toolbar {
       // aria-disabled, not disabled: the button stays reachable in the toolbar (APG).
       if (c.enabled) c.element.setAttribute('aria-disabled', String(!c.enabled(state)))
     }
-    link.trigger.setAttribute('aria-pressed', String(markActive(state, 'link')))
+    // A disclosure button has no pressed state: "in a link" is shown, not announced as a state.
+    link.trigger.dataset.current = String(markActive(state, 'link'))
   }
   return { element, update }
 }
@@ -218,7 +219,7 @@ export function linkPanel(getEditor: () => Editor | undefined): LinkPanel {
   actions.append(apply, remove, cancel)
   element.append(field.element, actions)
 
-  const trigger = toggleButton({ label: 'Link', icon: 'link' })
+  const trigger = button({ label: 'Link', icon: 'link' })
   trigger.setAttribute('aria-expanded', 'false')
   trigger.setAttribute('aria-controls', element.id)
 
@@ -245,6 +246,7 @@ export function linkPanel(getEditor: () => Editor | undefined): LinkPanel {
     const outcome = getEditor()?.run('setLink', field.input.value.trim())
     if (outcome === 'refused') {
       field.error('Select some text first, and give an http, https, mailto or relative address.')
+      field.input.focus()
     } else close()
   })
   remove.addEventListener('click', () => {
@@ -269,22 +271,21 @@ export function slashMenu(layer: HTMLElement, getEditor: () => Editor | undefine
     if (!state.open || !editor || state.from === null) return
     const panel = document.createElement('div')
     panel.className = 'menu-panel'
+    // The listbox is always rendered, even empty, since the editable area references it.
+    const listbox = document.createElement('ul')
+    for (const [name, value] of Object.entries(state.attributes)) listbox.setAttribute(name, value)
+    for (const item of state.items) {
+      const option = menuOption(item)
+      option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
+      option.addEventListener('click', () => getEditor()?.menu.select(item.id))
+      listbox.append(option)
+    }
+    panel.append(listbox)
     if (state.items.length === 0) {
       const empty = document.createElement('p')
       empty.className = 'menu-empty'
       empty.textContent = 'No result'
       panel.append(empty)
-    } else {
-      const listbox = document.createElement('ul')
-      for (const [name, value] of Object.entries(state.attributes))
-        listbox.setAttribute(name, value)
-      for (const item of state.items) {
-        const option = menuOption(item)
-        option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
-        option.addEventListener('click', () => getEditor()?.menu.select(item.id))
-        listbox.append(option)
-      }
-      panel.append(listbox)
     }
     const hint = document.createElement('p')
     hint.className = 'menu-hint'

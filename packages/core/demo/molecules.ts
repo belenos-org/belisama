@@ -29,13 +29,13 @@ export function formField(id: string, text: string, placeholder = ''): FormField
   const message = document.createElement('p')
   message.id = `${id}-error`
   message.className = 'field-error'
-  message.hidden = true
+  // Always in the page, so that the alert role announces each message as it appears.
+  message.setAttribute('role', 'alert')
   element.append(label(text, id), input, message)
   return {
     element,
     input,
     error(value) {
-      message.hidden = value === null
       message.textContent = value ?? ''
       if (value === null) {
         input.removeAttribute('aria-invalid')

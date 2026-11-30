@@ -138,6 +138,10 @@ Read from the npm registry (`registry.npmjs.org`, latest dist-tag) and unpkg on 
 | `@nuxt/ui` | 4.13.1 (2026-11-23) | MIT | Built on `reka-ui` and Tailwind CSS; depends on Nuxt modules and on `@tiptap/*` (its own editor component). |
 | `primevue` | 5.0.6 (2026-11-27) | `SEE LICENSE IN LICENSE.md` | **Commercial since version 5**: its LICENSE.md (unpkg) describes "a family of commercial UI libraries by PrimeTek Informatics", a free Community License only below revenue, staff and funding limits, a paid Commercial License, and "A valid license key is required"; it depends on `@primeui/license-manager`. Refused by AGENTS.md principle 2 (`SEE LICENSE IN`, licence key). |
 
+## 1h. CSS `light-dark()` support, verified for the stylesheet's fallback (2026-11-30, 11:05 CET)
+
+Read from MDN's browser-compat-data (`css/types/color.json`, branch `main`, `css.types.color.light-dark`) on 2026-11-30: standard track, not experimental; added in Chrome 123, Firefox 120 and Safari 17.5. `core`'s stylesheet keeps the light colours in an `@supports not (color: light-dark(#000, #fff))` block for older browsers.
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].

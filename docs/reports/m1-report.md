@@ -14,8 +14,8 @@ Measured by `scripts/ci-local.sh all` (pinned containers, every stage after `ins
 
 | Gate | Target | Measured |
 |---|---|---|
-| Tests, Bun 1.4.5 | all green | 336 pass, 0 fail (28 files) |
-| Tests, Node 22 with Vitest 5.1.2 | all green, same files | 336 pass, 0 fail (28 files) |
+| Tests, Bun 1.4.5 | all green | 336 pass, 0 fail (28 files) at `abbbbff`; 361 after the judge's corrections (25 more FR-Y1 cases) |
+| Tests, Node 22 with Vitest 5.1.2 | all green, same files | 336 pass, 0 fail (28 files) at `abbbbff`; 361 after the judge's corrections |
 | NFR-1 coverage of `core` (v8) | ≥ 90 % lines, ≥ 85 % branches | 98.19 % lines, 92.67 % branches (96.56 % statements, 97.2 % functions) |
 | NFR-2 size, main entry with its ProseMirror modules (minified, gzip -9) | ≤ 90,000 B | 78,184 B |
 | NFR-2 size, main entry with `./markdown` | ≤ 140,000 B | 125,553 B (`./markdown` alone 58,107 B) |
@@ -29,11 +29,11 @@ Per-file coverage of `core` (lines / branches): `builtins` 97.54 / 89.24, `compo
 
 ## Functional criteria and their tests
 
-Each ID has at least one test whose name starts with it; the count is the number of such names (a parameterised name counts once). Test files are in `packages/core/test/` unless marked `scripts/`.
+Each ID has at least one test whose name starts with it; the count is the number of such names (a parameterised name counts once), and the files are those holding them. Test files are in `packages/core/test/` unless marked `scripts/`.
 
 | ID | Tests | Files |
 |---|---|---|
-| FR-S1 | 2 | `schema`, `keyboard` |
+| FR-S1 | 3 | `schema`, `keyboard` |
 | FR-C1 | 4 | `commands`, `links-paste` |
 | FR-C2 | 4 | `keyboard` |
 | FR-C3 | 4 | `keyboard` |
@@ -50,7 +50,7 @@ Each ID has at least one test whose name starts with it; the count is the number
 | FR-M4 | 2 | `extension` |
 | FR-I1 | 8 | `composition`, `ime`, `markdown`, `menu` |
 | FR-I2 | 4 | `ime`, `menu` |
-| FR-X1 | 7 | `extension` (command, node view, JSON), `menu` (slash entry), `markdown` (round trip), `html` (fixture), `links-paste` (pasted as HTML and copied back) |
+| FR-X1 | 7 | `extension` (command, node view, JSON), `menu` (slash entry), `links-paste` (pasted as HTML and copied back); the test block's Markdown and HTML paths are tested under FR-M1 (`markdown`) and FR-H1 (`html`) |
 | FR-X2 | 18 | `extension`, `menu`, `schema` |
 | FR-X3 | 1 | `schema` |
 | FR-L1 | 4 | `menu` |
@@ -61,7 +61,7 @@ Each ID has at least one test whose name starts with it; the count is the number
 | FR-H1 | 2 | `html` |
 | FR-H2 | 4 | `html` |
 | FR-H3 | 1 | `scripts/html-entry` (child process, no DOM global) |
-| FR-Y1 | 4 named, 29 in the file | `scripts/style` (planted violations of the static check) |
+| FR-Y1 | 4 named (5 after the judge), 29 in the file (54 after) | `scripts/style` (planted violations of the static check) |
 | FR-G1 | 2 | `scripts/entries` (child-process import probe) |
 | FR-G2 | 2 | `editor`, `menu` |
 | FR-G3 | 1 | `editor` |
@@ -110,7 +110,7 @@ The M0 spikes and their shared suite (95 tests per variant) were removed after c
 | canonical JSON: round trip, six invalid documents, five non-documents | FR-J1, FR-J3 (`schema`, `editor`) |
 | Markdown: round trip, escaping, titles, levels 4–6, every node, no raw HTML or unsafe link | FR-M1, FR-M2, FR-P2 (`markdown`) |
 
-The figure's cases (alternative text required, image-source allow-list, caption, Enter after the caption) are carried to the M2 requirements; the M2 ADR also decides the `img src` rule, which the `toDOM` restriction of ADR 0003 §7 refuses today.
+One change of meaning: the spike's "`heading1` toggles on and off" became `setHeading(level)`, which is refused on a heading of that level (FR-C1), as the M1 specification sets. The figure's cases (alternative text required, image-source allow-list, caption, Enter after the caption) are carried to the [M2 row of the plan](../context/plan.md#milestones-and-exit-criteria); the M2 ADR also decides the `img src` rule, which the `toDOM` restriction of ADR 0003 §7 refuses today.
 
 ## Documented losses and limits
 
@@ -121,7 +121,7 @@ The figure's cases (alternative text required, image-source allow-list, caption,
 
 ## Independent reviews
 
-Four judge rounds, each by a delegated agent on a read-only copy, each "accept with findings", no blocker; every finding was corrected and tested:
+Four judge rounds before this task, each by a delegated agent on a read-only copy, each "accept with findings", no blocker; every finding was corrected and tested:
 
 | Round | Range | Findings | Corrected in |
 |---|---|---|---|
@@ -130,11 +130,11 @@ Four judge rounds, each by a delegated agent on a read-only copy, each "accept w
 | 2b | M1-T7 to M1-T9 | 2 major (raw-text containers in server HTML; paste breaking the schema), 7 minor | `785d0aa` (decision 02:43) |
 | 3 | `785d0aa`, M1-T10, M1-T11 | 2 major (`setJSON` with an open menu; block markers after a hard break), 6 minor | `28541c4` (decision 09:54) |
 
-A last round on `28541c4..HEAD` (theming, demo rebuild, this task) follows this report; its outcome is recorded in the plan.
+A fifth round on `28541c4..abbbbff` (theming, demo rebuild, this task) accepted them with findings: 6 minor (holes in FR-Y1's static check, statuses that claimed too much, traceability details, demo tooltips, boundary and ARIA details) and 6 nits, answered on 2026-11-30 at 11:07 (decision of 11:07).
 
 ## Decisions taken by the agent, open to veto
 
-All are in the [decisions log](../context/decisions.md) with their reasoning and sources: 01:01 (ADR 0003 questions), 01:37 (M1-T5), 01:47 (M1-T6), 02:01 (judge of M1-T5/T6), 02:13 (M1-T8: link check of decoded forms), 02:43 (judge of M1-T7 to T9), 09:34 (slash menu), 09:40 (styles and demo), 09:54 (judge round 3), 10:41 (theming contract) and the M1-T12 row (spikes removal, clean install, MC-1 retargeted, figure checks to M2).
+All are in the [decisions log](../context/decisions.md) with their reasoning and sources: 01:01 (ADR 0003 questions), 01:37 (M1-T5), 01:47 (M1-T6), 02:01 (judge of M1-T5/T6), 02:13 (M1-T8: link check of decoded forms), 02:43 (judge of M1-T7 to T9), 09:34 (slash menu), 09:40 (styles and demo), 09:54 (judge round 3), 10:41 (theming contract), 10:55 (M1-T12) and 11:07 (judge of M1-T12); the 10:55 row covers the removal of the spikes, the clean install, MC-1 on the M1 demo and the figure checks moved to M2.
 
 ## Commits
 

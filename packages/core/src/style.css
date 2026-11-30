@@ -52,6 +52,22 @@
     --belisama-target-size: 44px;
   }
 
+  /* Browsers without light-dark() (before Chrome 123, Firefox 120 and Safari 17.5) keep the light
+   * colours; a custom property with an unsupported function would otherwise be invalid where read. */
+  @supports not (color: light-dark(#000, #fff)) {
+    :root {
+      --belisama-color-text: #1c1b19;
+      --belisama-color-muted: #5f5b54;
+      --belisama-color-surface: #ffffff;
+      --belisama-color-raised: #ffffff;
+      --belisama-color-border: #8a857c;
+      --belisama-color-accent: #1d4ed8;
+      --belisama-color-on-accent: #ffffff;
+      --belisama-color-focus: #1d4ed8;
+      --belisama-color-selection: #1d4ed8;
+    }
+  }
+
   /* ProseMirror: required by prosemirror-view. */
   .ProseMirror {
     position: relative;

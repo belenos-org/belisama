@@ -4,7 +4,7 @@
 
 `belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Later, in an optional AI milestone, suggestions — whether they come from a person or from a model — will be shown as a readable diff and applied or ignored in one step.
 
-> **Status: pre-alpha (milestone M1, the non-AI core, done; the maintainer's manual checks remain).** `@belisama/core` is written and tested: see [its README](packages/core/README.md) for the real API. `@belisama/blocks` (M2) and `@belisama/vue` (M3) are not written yet. This README describes the intended feature set; nothing is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
+> **Status: pre-alpha (milestone M1, the non-AI core: automated part done; its exit waits for the maintainer's manual checks and acceptance).** `@belisama/core` is written and tested: see [its README](packages/core/README.md) for the real API. `@belisama/blocks` (M2) and `@belisama/vue` (M3) are not written yet. This README describes the intended feature set; nothing is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
 
 ---
 

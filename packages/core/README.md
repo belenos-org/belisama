@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1 is done ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md), [M1 report](../../docs/reports/m1-report.md)); the maintainer's manual checks remain. The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API may still change before a first release.
+> **Status: pre-alpha, not published.** Milestone M1: automated part done ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md), [M1 report](../../docs/reports/m1-report.md)); its exit waits for the maintainer's manual checks and acceptance (M1-T13). The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API may still change before a first release.
 
 ## Purpose
 
@@ -235,8 +235,8 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | Semantic token | Default (light, dark) | Used for |
 |---|---|---|
 | `--belisama-color-text` | `#1c1b19`, `#ecebe7` | Text of belisama's controls; the gap cursor |
-| `--belisama-color-muted` | `#5f5b54`, `#a9a59c` | Secondary text |
-| `--belisama-color-surface` | `#ffffff`, `#1f1f1d` | The editing surface |
+| `--belisama-color-muted` | `#5f5b54`, `#a9a59c` | Secondary text of a host's kit (not read by core) |
+| `--belisama-color-surface` | `#ffffff`, `#1f1f1d` | The editing surface of a host's kit (not read by core) |
 | `--belisama-color-raised` | `#ffffff`, `#2a2a27` | Popups such as the slash menu |
 | `--belisama-color-border` | `#8a857c`, `#77736b` | Boundaries of controls (at least 3:1 on the surface, WCAG 2.2 SC 1.4.11) |
 | `--belisama-color-accent`, `--belisama-color-on-accent` | `#1d4ed8` on `#ffffff`; `#8fb0ff` on `#0b1530` | The active menu option |
@@ -263,7 +263,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 }
 ```
 
-Give tokens plain values, or values from your own brand tokens. Do not define a belisama token from another belisama token on `:root` (`--belisama-color-focus: var(--belisama-color-accent)`): a custom property is resolved where it is declared, so a brand set on an inner element would not reach it. The stylesheet follows this rule itself, and FR-Y1's check enforces it. Typography and colours of the edited content are not set by belisama: they belong to the host. Texts and their language come from the strings port, so a brand can also have its own wording. The demo page (`scripts/ci-local.sh demo`) switches between three brands and the light, dark or system scheme; every combination passes WCAG 2.2 AA for text, controls and focus.
+Give tokens plain values, or values from your own brand tokens. Do not define a belisama token from another belisama token on `:root` (`--belisama-color-focus: var(--belisama-color-accent)`): a custom property is resolved where it is declared, so a brand set on an inner element would not reach it. The stylesheet follows this rule itself, and FR-Y1's check enforces it. Typography and colours of the edited content are not set by belisama: they belong to the host. Texts and their language come from the strings port, so a brand can also have its own wording. The demo page (`scripts/ci-local.sh demo`) switches between three brands and the light, dark or system scheme; the agent computed the contrast of text, controls, focus, selection and boundaries of every combination at WCAG 2.2 AA or better; the full AA check of the page waits for the maintainer's manual checks.
 
 The package lists `**/*.css` in `sideEffects`, so that bundlers keep the stylesheet when it is imported.
 

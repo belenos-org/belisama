@@ -48,6 +48,7 @@ lock() {
 install() {
   stage install
   # From a clean tree, as a CI does: bun does not prune its store, and the licence check reads it.
+  # If the download fails, node_modules stays empty: run `install` again.
   run '' "$BUN_IMAGE" sh -c 'rm -rf node_modules packages/*/node_modules && bun install --frozen-lockfile'
 }
 

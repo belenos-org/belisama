@@ -2,7 +2,7 @@
 
 Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering contract for every contributor, human or AI agent. This page covers the practical steps.
 
-> belisama is pre-alpha. The workspace, the checks and `scripts/ci-local.sh` are in place since milestone M0 ([plan](docs/context/plan.md)); the editor itself arrives with M1, after the M0 spike.
+> belisama is pre-alpha. The workspace, the checks and `scripts/ci-local.sh` are in place since milestone M0; the editor core, `@belisama/core`, came with M1 ([plan](docs/context/plan.md)).
 
 ## Licence and sign-off (DCO)
 

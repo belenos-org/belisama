@@ -59,6 +59,16 @@ describe('FR-Y1: the stylesheet', () => {
     }
   })
 
+  it('FR-Y1: each light-dark() colour keeps its light value where light-dark() is unsupported', () => {
+    const fallback =
+      /@supports not \(color: light-dark\(#000, #fff\)\) \{\s*:root \{([^}]*)\}/.exec(
+        STYLESHEET,
+      )?.[1]
+    const colours = [...STYLESHEET.matchAll(/(--belisama-[\w-]+): light-dark\((#[0-9a-f]+),/g)]
+    expect(colours.length).toBeGreaterThan(0)
+    for (const [, token, light] of colours) expect(fallback).toContain(`${token}: ${light};`)
+  })
+
   it('accepts the small valid stylesheet', () => {
     expect(checkStylesheet(VALID, REQUIRED_SMALL)).toEqual([])
   })
@@ -122,7 +132,100 @@ describe('FR-Y1: the stylesheet', () => {
       ),
       'never declared',
     ],
+    // Judge of 28541c4..abbbbff (F1): bypasses of the first version of the check.
+    [
+      'a width read from a wide token',
+      VALID.replace(
+        '--belisama-target-size: 44px;',
+        '--belisama-target-size: 44px; --belisama-w: 999px;',
+      ).replace('position: relative;', 'position: relative; width: var(--belisama-w);'),
+      'width',
+    ],
+    ...[
+      'min-width: 120%',
+      'flex-basis: 640px',
+      'flex: 0 0 640px',
+      'grid-template-columns: 640px 1fr',
+      'column-width: 640px',
+      'margin-left: 640px',
+      'padding-inline: 400px',
+      'left: 400px',
+      'MIN-WIDTH: 640px',
+      'margin: 0 calc(20 * 20rem)',
+    ].map((declaration): [string, string, string] => [
+      `the horizontal size ${declaration}`,
+      VALID.replace('position: relative;', `position: relative; ${declaration};`),
+      'may exceed',
+    ]),
+    ...['MIN-HEIGHT: 30px', 'min-block-size: 20px'].map((declaration): [string, string, string] => [
+      `the fixed minimum ${declaration}`,
+      VALID.replace('min-height: var(--belisama-target-size);', `${declaration};`),
+      'must be var(--belisama-target-size)',
+    ]),
+    ...['height: 30px', 'max-height: 20px', 'block-size: 1.5rem'].map(
+      (declaration): [string, string, string] => [
+        `a control smaller than its target: ${declaration}`,
+        VALID.replace(
+          'min-height: var(--belisama-target-size);',
+          `min-height: var(--belisama-target-size); ${declaration};`,
+        ),
+        'below the target size',
+      ],
+    ),
+    [
+      'a token defined from another, in capitals',
+      VALID.replace(
+        '--belisama-target-size: 44px;',
+        '--belisama-target-size: 44px; --belisama-a: VAR(--belisama-b);',
+      ),
+      'resolved where it is declared',
+    ],
+    [
+      'a token in capitals used without a default and never declared',
+      VALID.replace('position: relative;', 'position: relative; color: var(--belisama-Nope);'),
+      'never declared',
+    ],
+    [
+      'a component token falling back to a plain value',
+      VALID.replace(
+        'position: relative;',
+        'position: relative; color: var(--belisama-menu-color, red);',
+      ),
+      'falls back',
+    ],
+    [
+      'an aspect-ratio query',
+      VALID.replace(':root', '@media (min-aspect-ratio: 16/9) { .y { color: red } } :root'),
+      'breakpoint',
+    ],
+    [
+      'a remote resource',
+      VALID.replace(
+        'position: relative;',
+        'position: relative; background: url(https://example.org/a.png);',
+      ),
+      'url()',
+    ],
+    [
+      'a remote font',
+      VALID.replace(
+        ':root',
+        '@font-face { font-family: x; src: url("//example.org/x.woff2"); } :root',
+      ),
+      'url()',
+    ],
   ]
+  it('reads braces inside strings as text', () => {
+    const css = VALID.replace('position: relative;', 'position: relative; content: "}";')
+    expect(checkStylesheet(css, REQUIRED_SMALL)).toEqual([])
+  })
+  it('accepts horizontal sizes within the limits, from declared tokens and functions', () => {
+    const css = VALID.replace(
+      'position: relative;',
+      'position: relative; width: 100%; left: -32px; margin: 0 auto; padding: var(--belisama-target-size) calc(var(--belisama-target-size) * 3); max-width: min(20rem, calc(100vw - 1rem)); flex: 1 1 0;',
+    )
+    expect(checkStylesheet(css, REQUIRED_SMALL)).toEqual([])
+  })
   for (const [name, css, expected] of planted) {
     it(`reports ${name}`, () => {
       const violations = checkStylesheet(css, REQUIRED_SMALL)

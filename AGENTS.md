@@ -21,7 +21,7 @@ Its first building block is a small, fully free TypeScript editing library built
 
 ## Status
 
-The project is pre-alpha. The README describes the intended features. The current milestone is M0 ([plan](docs/context/plan.md)): foundations plus a one-week spike on the non-AI rich-text editor. [ADR 0001](docs/decisions/0001-foundations.md) was **accepted** by the maintainer on 2026-11-29 at 22:37.
+The project is pre-alpha. The README describes the intended features. The current milestone and its state are in [docs/context/README.md](docs/context/README.md) and the [plan](docs/context/plan.md). [ADR 0001](docs/decisions/0001-foundations.md) was **accepted** by the maintainer on 2026-11-29 at 22:37.
 
 **Order of work** (maintainer's decision of 2026-11-29, 22:13): the non-AI editor first — M0 foundations and spike, M1 `core`, M2 `blocks`, M3 `vue`, M4 hardening — then a later, optional AI milestone (M5): suggestions in diff, dictation and the AI package. Do not start AI work before M5 and its ADR.
 

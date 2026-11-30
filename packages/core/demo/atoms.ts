@@ -37,7 +37,25 @@ export function icon(name: string): SVGSVGElement {
 }
 
 /** `Mod` as the platform names it, for display and for `aria-keyshortcuts`. */
-const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent)
+const platform =
+  (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ??
+  navigator.userAgent
+const MAC = /mac|iP(hone|ad|od)/i.test(platform)
+
+/**
+ * Escape hides the tooltips on show (WCAG 2.2, SC 1.4.13: dismissible) until the pointer leaves
+ * the button or it loses focus. One listener for the page, installed with the first tooltip.
+ */
+let dismissing = false
+function dismissibleTooltips(): void {
+  if (dismissing) return
+  dismissing = true
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    for (const shown of document.querySelectorAll('[data-tooltip]:is(:hover, :focus-visible)'))
+      shown.classList.add('tooltip-dismissed')
+  })
+}
 export const shortcut = (keys: string) => ({
   shown: keys.replace('Mod', MAC ? '⌘' : 'Ctrl').replace('Alt', MAC ? '⌥' : 'Alt'),
   aria: keys.replace('Mod', MAC ? 'Meta' : 'Control').replace(/-/g, '+'),
@@ -79,6 +97,12 @@ export function button(options: ButtonOptions): HTMLButtonElement {
     created.dataset.tooltip = `${options.label} (${keys.shown})`
   } else if ((options.icon || options.short) && !options.showLabel) {
     created.dataset.tooltip = options.label
+  }
+  if (created.dataset.tooltip) {
+    dismissibleTooltips()
+    const reset = () => created.classList.remove('tooltip-dismissed')
+    created.addEventListener('pointerleave', reset)
+    created.addEventListener('blur', reset)
   }
   return created
 }
