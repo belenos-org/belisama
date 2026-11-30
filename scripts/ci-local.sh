@@ -3,6 +3,8 @@
 #
 # Single definition of the belisama quality gates (ADR 0001, section 9).
 # Every stage runs in a pinned container. Only `install` and `lock` have network access.
+# Every stage that checks or tests the code builds first (ADR 0003, section 10), so that a clean
+# run never sees a stale dist.
 # `dco` reads the history with the host's git (the slim images have no git).
 #
 # Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|spikes|all]   (default: all)
@@ -54,12 +56,12 @@ check() {
 
 test_bun() {
   stage test-bun
-  run --network=none "$BUN_IMAGE" bun test
+  run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun test'
 }
 
 test_node() {
   stage test-node
-  run --network=none "$NODE_IMAGE" node node_modules/vitest/vitest.mjs run --coverage
+  run --network=none "$NODE_IMAGE" sh -c 'node scripts/build.ts && node node_modules/vitest/vitest.mjs run --coverage'
 }
 
 spikes() {
