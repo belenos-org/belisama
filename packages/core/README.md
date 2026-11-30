@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules and history. Paste, Markdown, HTML output, the slash menu and the styles come with the next tasks. The API below changes with each M1 task.
+> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history and cleaned paste. Markdown, HTML output, the slash menu and the styles come with the next tasks. The API below changes with each M1 task.
 
 ## Purpose
 
@@ -63,13 +63,13 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | Export | Kind | Description |
 |---|---|---|
 | `createEditor(options)` | function | Mounts an editor in `options.mount` and returns an `Editor`. Throws a `DocumentError` for invalid `content` and a `ConfigurationError` when neither `idPrefix` nor the mount element's `id` is given; in both cases the DOM is untouched. |
-| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued during a composition). |
+| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued during a composition). |
 | `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `run(name, ...args)` (runs a definition's command: `refused` at once when it does not apply, `queued` during a composition; throws a `ConfigurationError` for an unknown name), `destroy()`. |
 | `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress: the change runs, in request order, after `compositionend`. |
 | `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). |
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`. |
-| `baseDefinitions(options?)`, `SchemaOptions` | function, type | The built-in definitions for the schema options (`headingLevels`), as `createEditor` registers them before the extensions. Throws a `ConfigurationError` for invalid options. |
+| `baseDefinitions(options?)`, `SchemaOptions` | function, type | The built-in definitions for the schema options (`headingLevels`, `linkProtocols`), as `createEditor` registers them before the extensions. Throws a `ConfigurationError` for invalid options. |
 | `NodeDefinition`, `MarkDefinition`, `Definition` | type | What `defineNode` and `defineMark` return, frozen deeply. `spec.toDOM` must return the array form (`['tag', attributes?, ...children]`), with no DOM node, no `style` attribute, no `on*` handler, no namespaced tag or attribute, no element that runs code, styles or loads resources (`script`, `style`, `iframe`, `frame`, `frameset`, `object`, `embed`, `applet`, `link`, `meta`, `base`) and no resource attribute (`src`, `srcset`, `srcdoc`, `poster`, `action`, `formaction`, `background`, `data`, `ping`), so that the same definition can render on a server. Every render is checked. |
 | `MarkdownMapping`, `CustomMarkdown` | type | `'fenced'` (block nodes only), `{ loss: 'text' }` (marks and inline nodes only: export keeps the text), `{ commonmark: name }` (one of prosemirror-markdown's default CommonMark mappings: `paragraph`, `heading`, `blockquote`, `bullet_list`, `ordered_list`, `list_item`, `horizontal_rule`, `hard_break` for nodes; `em`, `strong`, `link`, `code` for marks) or a custom mapping (`parse`, `serialize`; exact types come with the Markdown entry). |
 | `Validator`, `Attrs` | type | `(attrs) => string \| null`: `null` when valid, else a short reason. A document that fails a validator is refused whole; a command that would create such a node is refused. |
@@ -85,7 +85,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 
 Nodes: `doc`, `paragraph`, `heading` (attribute `level`, from `headingLevels`), `blockquote`, `bullet_list`, `ordered_list` (attribute `order`, a whole number from 0), `list_item` (a paragraph, then blocks), `horizontal_rule`, `hard_break`, `text`. Marks, from outermost to innermost: `link` (attributes `href`, `title`), `em`, `strong`, `code`. A gap cursor lets the caret stand next to atomic blocks.
 
-A link's `href` must be `http:`, `https:`, `mailto:` or a relative URL, without control characters or surrounding white space; JSON that breaks this is refused. Protocol-relative addresses (`//host/path`) count as relative: they open in the page's own scheme. A pasted heading level outside `headingLevels` becomes the nearest allowed level that is not shallower, else the deepest.
+A link's `href` must be `http:`, `https:`, `mailto:` or a relative URL, without control characters or surrounding white space; JSON that breaks this is refused. Protocol-relative addresses (`//host/path`) count as relative: they open in the page's own scheme. The same check applies to `setLink`, paste and JSON load, with the schemes of `linkProtocols` added. A pasted heading level outside `headingLevels` becomes the nearest allowed level that is not shallower, else the deepest.
 
 ### Commands
 
@@ -101,6 +101,8 @@ Run with `editor.run(name, ...args)`. Each returns `done`, `queued` or `refused`
 | `sinkListItem`, `liftListItem` | Nest the list item under the previous one, or lift it one level. |
 | `insertHorizontalRule` | Insert a rule at the selection. |
 | `insertHardBreak` | Insert a line break inside the text block. |
+| `setLink(href, title?)` | Link the selected text, replacing any link it had. Refused without a selection, for a disallowed address or a title that is not a string. |
+| `unsetLink` | Remove the links from the selected text; refused when it holds none. |
 | `undo`, `redo` | Walk the history. Loading a document with `setJSON` is not a step: it starts a new history. |
 
 ### Keymap
@@ -129,6 +131,10 @@ Keys that belong to an input-method composition (`isComposing`, or key code 229)
 ### Input rules
 
 Typed at the start of a paragraph: `# ` to `###### ` (allowed levels only) for a heading, `- `, `* ` or `+ ` for a bullet list, `1. ` (any number) for an ordered list, `> ` for a quote, and `---` alone in the paragraph for a horizontal rule. In text: `**text**` or `__text__` for strong, `*text*` or `_text_` for emphasis, and `` `text` `` for inline code; the delimiters are removed and what they enclose keeps its own marks and inline nodes. During a composition, no rule applies.
+
+### Paste
+
+Pasted HTML is parsed through the schema only: elements and attributes that no rule reads (scripts, styles, frames, images while `core` has no image node, event handlers) disappear, and their text stays. Then each node or mark that fails its validator, or whose render the `toDOM` restriction refuses, is dropped and its text kept: a text block becomes a paragraph, an inline node becomes text. Links with a disallowed address keep their text without the link. Word headings, strong and emphasis are kept; the `<b style="font-weight: normal">` wrapper of Google Docs does not make everything strong.
 
 ## Composition and accessibility
 

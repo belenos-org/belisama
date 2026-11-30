@@ -142,17 +142,23 @@ export const metaOf = (spec: NodeSpec | MarkSpec): Meta | undefined =>
  */
 export function refusalOf(node: Node): string | null {
   for (const subject of [node, ...node.marks]) {
-    const meta = metaOf(subject.type.spec)
-    meta?.checkRender(subject)
-    let reason: string | null
-    try {
-      reason = meta?.validate?.(subject.attrs) ?? null
-    } catch (error) {
-      reason = `the validator failed: ${(error as Error).message}`
-    }
-    if (reason !== null) return `${subject.type.name}: ${reason}`
+    const reason = ownRefusal(subject)
+    if (reason !== null) return reason
   }
   return null
+}
+
+/** Why this node or mark alone fails its validator, named; else `null`. Its marks are not checked. */
+export function ownRefusal(subject: Node | Mark): string | null {
+  const meta = metaOf(subject.type.spec)
+  meta?.checkRender(subject)
+  let reason: string | null
+  try {
+    reason = meta?.validate?.(subject.attrs) ?? null
+  } catch (error) {
+    reason = `the validator failed: ${(error as Error).message}`
+  }
+  return reason === null ? null : `${subject.type.name}: ${reason}`
 }
 
 /** The first refusal of `node` or of a node inside it; else `null`. */

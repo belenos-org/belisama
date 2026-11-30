@@ -115,9 +115,13 @@ describe('the default schema', () => {
     const { schema } = open().view.state
     expect(Object.keys(schema.nodes)).toEqual(Object.keys(rebuilt.nodes))
     expect(Object.keys(schema.marks)).toEqual(Object.keys(rebuilt.marks))
-    // Equal values; functions compare by source, as `heading` is made anew for its levels. The
+    // Equal values; functions compare by source, as `heading` and `link` are made anew for their
+    // options. The
     // registry wraps every toDOM in its render check, so rendering is compared on the fixtures.
-    const same = (value: unknown) => (typeof value === 'function' ? String(value) : value)
+    const same = (value: unknown) =>
+      JSON.stringify(value, (_, inner: unknown) =>
+        typeof inner === 'function' ? String(inner) : inner,
+      )
     for (const type of [...Object.values(schema.nodes), ...Object.values(schema.marks)]) {
       const twin = rebuilt.nodes[type.name] ?? rebuilt.marks[type.name]
       const keys = Object.keys(type.spec).filter((key) => key !== 'toDOM')

@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: CECILL-C
+// Links and cleaned paste (M1-T7; ADR 0003, sections 2 and 3): one allow-list for every path that
+// accepts a link, and pasted HTML reduced to the schema and its validators.
+import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  ConfigurationError,
+  DocumentError,
+  defineMark,
+  defineNode,
+  type Editor,
+} from '../src/index.ts'
+import { closeAll, doc, link, open, p, select, text } from './support/editing.ts'
+import { ALLOWED_URLS, BUILT_IN_PASTE, HOSTILE_PASTE, UNSAFE_URLS } from './support/fixtures.ts'
+import { testBlock, testMark } from './support/test-block.ts'
+
+afterEach(closeAll)
+
+const FORBIDDEN_TAGS =
+  /^(script|style|iframe|object|embed|svg|math|form|input|link|meta|base|img)$/i
+/** Node types that would carry such elements; `link` is a mark here, not the HTML element. */
+const FORBIDDEN_TYPES = /^(script|style|iframe|object|embed|svg|math|form|input|img|image)$/i
+const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'data'])
+
+/** True for a URL that runs code or loads a document. */
+const isUnsafeUrl = (url: string) =>
+  /^(?:javascript|vbscript|file|data):/i.test(url.replace(/[\p{Cc} ]/gu, ''))
+
+/** Unsafe elements, event-handler attributes and URLs in the editor's DOM. */
+function unsafeMarkup(root: Element): string[] {
+  const found: string[] = []
+  for (const element of root.querySelectorAll('*')) {
+    const tag = element.tagName.toLowerCase()
+    if (FORBIDDEN_TAGS.test(tag)) found.push(tag)
+    for (const { name, value } of element.attributes) {
+      if (/^on/i.test(name)) found.push(`${tag}[${name}]`)
+      if (URL_ATTRIBUTES.has(name) && isUnsafeUrl(value)) found.push(`${tag}[${name}=${value}]`)
+    }
+  }
+  return found
+}
+
+/** Unsafe `href` values, and forbidden node types, anywhere in a JSON document. */
+function unsafeJSON(value: unknown, key = ''): string[] {
+  if (typeof value === 'string') {
+    if (URL_ATTRIBUTES.has(key) && isUnsafeUrl(value)) return [value]
+    return key === 'type' && FORBIDDEN_TYPES.test(value) ? [value] : []
+  }
+  if (value === null || typeof value !== 'object') return []
+  return Object.entries(value).flatMap(([k, v]) => unsafeJSON(v, Array.isArray(value) ? key : k))
+}
+
+/** Pastes `html` after the word `Start`. */
+function pasteAfterStart(html: string, editor = open(doc(p('Start')))): Editor {
+  select(editor, 'Start', 5)
+  editor.view.pasteHTML(html)
+  return editor
+}
+
+const hrefs = (editor: Editor) =>
+  [...editor.view.dom.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+
+describe('paste', () => {
+  it('FR-P1: reduces each hostile fixture to the schema, keeping the text around', () => {
+    for (const [name, html] of Object.entries({ ...HOSTILE_PASTE, ...BUILT_IN_PASTE })) {
+      const editor = pasteAfterStart(html)
+      expect(unsafeMarkup(editor.view.dom), name).toEqual([])
+      expect(unsafeJSON(editor.getJSON()), name).toEqual([])
+      expect(editor.view.dom.textContent, name).toContain('Start')
+    }
+  })
+
+  it('FR-P1: keeps inline code, hard breaks and horizontal rules', () => {
+    const types = (html: string) => JSON.stringify(pasteAfterStart(html).getJSON())
+    expect(types(BUILT_IN_PASTE['inline code'] ?? '')).toContain('{"type":"code"}')
+    expect(types(BUILT_IN_PASTE['hard break'] ?? '')).toContain('"hard_break"')
+    expect(types(BUILT_IN_PASTE['horizontal rule'] ?? '')).toContain('"horizontal_rule"')
+  })
+
+  it('FR-P1: keeps the headings, strong and emphasis of a word-processor document', () => {
+    const editor = open()
+    editor.view.pasteHTML(HOSTILE_PASTE['word processor'] ?? '')
+    expect(editor.view.dom.querySelector('h1')?.textContent).toBe('Report')
+    expect(editor.view.dom.querySelector('strong')?.textContent).toBe('Bold')
+    expect(editor.view.dom.querySelector('em')?.textContent).toBe('italic')
+  })
+
+  it('FR-P1: keeps the bold of a Google Docs fragment without making everything bold', () => {
+    const editor = pasteAfterStart(HOSTILE_PASTE['google docs'] ?? '')
+    expect([...editor.view.dom.querySelectorAll('strong')].map((s) => s.textContent)).toEqual([
+      'bold',
+    ])
+  })
+
+  it('FR-P1: drops images and keeps the text around them', () => {
+    const editor = pasteAfterStart(
+      '<p>before <img src="https://example.org/a.png" alt="A"> after</p>',
+    )
+    expect(editor.view.dom.querySelector('img')).toBeNull()
+    expect(editor.view.dom.textContent).toContain('before')
+    expect(editor.view.dom.textContent).toContain('after')
+  })
+
+  it('FR-P1: drops a node or mark that fails its validator and keeps its text', () => {
+    const editor = open(doc(p('Start')), { extensions: [testBlock, testMark] })
+    pasteAfterStart(
+      '<div class="test-block" data-title="" data-tone="plain">Untitled</div>' +
+        '<p><mark data-colour="red">red</mark> and <mark data-colour="green">green</mark></p>',
+      editor,
+    )
+    const saved = JSON.stringify(editor.getJSON())
+    expect(saved).not.toContain('test_block')
+    expect(saved).toContain('"colour":"green"')
+    expect(saved).not.toContain('"colour":"red"')
+    expect(editor.view.dom.textContent).toContain('red and green')
+  })
+
+  it('FR-P1: keeps the text of an invalid text block, inline node or container', () => {
+    const refused = () => 'refused in this test'
+    const line = defineNode({
+      name: 'note_line',
+      spec: {
+        group: 'block',
+        content: 'inline*',
+        parseDOM: [{ tag: 'h6' }],
+        toDOM: () => ['h6', 0],
+      },
+      markdown: 'fenced',
+      validate: refused,
+    })
+    const span = defineNode({
+      name: 'tagged',
+      spec: {
+        group: 'inline',
+        inline: true,
+        content: 'text*',
+        parseDOM: [{ tag: 'kbd' }],
+        toDOM: () => ['kbd', 0],
+      },
+      markdown: { loss: 'text' },
+      validate: refused,
+    })
+    const box = defineNode({
+      name: 'box',
+      spec: {
+        group: 'block',
+        content: 'paragraph+',
+        parseDOM: [{ tag: 'section' }],
+        toDOM: () => ['section', 0],
+      },
+      markdown: 'fenced',
+      validate: refused,
+    })
+    const editor = open(doc(p('Start')), { extensions: [line, span, box] })
+    pasteAfterStart(
+      '<h6>line text</h6><p>a <kbd>key</kbd> b</p><section><p>boxed</p></section>',
+      editor,
+    )
+    const saved = JSON.stringify(editor.getJSON())
+    for (const name of ['note_line', 'tagged', 'box'])
+      expect(saved).not.toContain(`"type":"${name}"`)
+    for (const kept of ['line text', 'key', 'boxed'])
+      expect(editor.view.dom.textContent).toContain(kept)
+  })
+
+  it('FR-P1: drops a mark whose render the registry refuses, instead of failing', () => {
+    const switching = defineMark({
+      name: 'switching',
+      spec: {
+        attrs: { unsafe: { default: false } },
+        parseDOM: [{ tag: 'u', getAttrs: (dom) => ({ unsafe: dom.hasAttribute('data-unsafe') }) }],
+        toDOM: (mark) => (mark.attrs.unsafe ? ['u', { onclick: 'x()' }, 0] : ['u', 0]),
+      },
+      markdown: { loss: 'text' },
+    })
+    const editor = pasteAfterStart(
+      '<p><u data-unsafe>kept text</u></p>',
+      open(doc(p('Start')), { extensions: [switching] }),
+    )
+    expect(editor.view.dom.textContent).toContain('kept text')
+    expect(JSON.stringify(editor.getJSON())).not.toContain('switching')
+  })
+})
+
+describe('links', () => {
+  it('FR-P2: setLink accepts the allowed forms and refuses the hostile ones', () => {
+    for (const href of ALLOWED_URLS) {
+      const editor = open(doc(p('a link')))
+      select(editor, 'link')
+      expect(editor.run('setLink', href), href).toBe('done')
+      expect(editor.getJSON(), href).toEqual(doc(p('a ', text('link', link(href)))))
+    }
+    for (const href of UNSAFE_URLS) {
+      const editor = open(doc(p('a link')))
+      select(editor, 'link')
+      expect(editor.run('setLink', href), JSON.stringify(href)).toBe('refused')
+    }
+  })
+
+  it('FR-P2: paste keeps the text of a hostile link without the link', () => {
+    for (const href of UNSAFE_URLS) {
+      const anchor = document.createElement('a')
+      anchor.setAttribute('href', href)
+      anchor.textContent = 'label'
+      const editor = pasteAfterStart(`<p>${anchor.outerHTML}</p>`)
+      expect(hrefs(editor), JSON.stringify(href)).toEqual([])
+      expect(editor.view.dom.textContent, JSON.stringify(href)).toContain('label')
+    }
+    for (const href of ALLOWED_URLS) {
+      expect(hrefs(pasteAfterStart(`<p><a href="${href}">label</a></p>`)), href).toEqual([href])
+    }
+  })
+
+  it('FR-P2: JSON load refuses a hostile link with the typed error', () => {
+    const editor = open()
+    for (const href of UNSAFE_URLS) {
+      expect(() => editor.setJSON(doc(p(text('x', link(href))))), JSON.stringify(href)).toThrow(
+        DocumentError,
+      )
+    }
+    for (const href of ALLOWED_URLS)
+      expect(editor.setJSON(doc(p(text('x', link(href))))), href).toBe('done')
+  })
+
+  it('FR-C1: setLink sets a title, replaces an earlier link and needs a selection', () => {
+    const editor = open(doc(p('a link')))
+    select(editor, 'link')
+    expect(editor.run('setLink', 'https://example.org/', 'Example')).toBe('done')
+    expect(editor.run('setLink', '/other')).toBe('done')
+    expect(editor.getJSON()).toEqual(doc(p('a ', text('link', link('/other')))))
+    expect(editor.run('setLink', '/x', 42)).toBe('refused')
+    select(editor, 'link', 1)
+    expect(editor.run('setLink', '/x')).toBe('refused')
+  })
+})
+
+describe('linkProtocols (ADR 0003, section 2)', () => {
+  it('adds schemes to every path that accepts a link', () => {
+    const editor = open(doc(p('call')), { linkProtocols: ['tel', 'XMPP'] })
+    select(editor, 'call')
+    expect(editor.run('setLink', 'tel:+33100000000')).toBe('done')
+    expect(editor.setJSON(doc(p(text('chat', link('xmpp:someone@example.org')))))).toBe('done')
+    const pasted = open(doc(p('Start')), { linkProtocols: ['tel'] })
+    expect(hrefs(pasteAfterStart('<p><a href="tel:+33100000000">call</a></p>', pasted))).toEqual([
+      'tel:+33100000000',
+    ])
+    expect(() => editor.setJSON(doc(p(text('x', link('ftp://example.org')))))).toThrow(
+      DocumentError,
+    )
+  })
+
+  it('refuses a scheme that runs code or reads files, and a malformed scheme', () => {
+    for (const scheme of [
+      'javascript',
+      'JavaScript',
+      'vbscript',
+      'data',
+      'file',
+      'not a scheme',
+      'tel:',
+      '',
+    ]) {
+      expect(() => open(undefined, { linkProtocols: [scheme] }), scheme).toThrow(ConfigurationError)
+      expect(() => open(undefined, { linkProtocols: [scheme] }), scheme).toThrow(/linkProtocols/)
+    }
+  })
+})

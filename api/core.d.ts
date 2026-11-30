@@ -5,6 +5,8 @@ import { type Definition } from './definitions.ts';
 export type SchemaOptions = {
     /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
     readonly headingLevels?: readonly number[];
+    /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
+    readonly linkProtocols?: readonly string[];
 };
 /** The names that no extension may take besides the built-in definitions: the frame. */
 export declare const RESERVED: string[];
@@ -122,6 +124,8 @@ export declare const metaOf: (spec: NodeSpec | MarkSpec) => Meta | undefined;
  * validator that throws counts as a failure. A refused render throws a configuration error.
  */
 export declare function refusalOf(node: Node): string | null;
+/** Why this node or mark alone fails its validator, named; else `null`. Its marks are not checked. */
+export declare function ownRefusal(subject: Node | Mark): string | null;
 /** The first refusal of `node` or of a node inside it; else `null`. */
 export declare function refusalIn(node: Node): string | null;
 /** A command that inserts a `name` node with `attrs` at the selection, refused if they are invalid. */
@@ -153,6 +157,8 @@ export type EditorOptions = {
     extensions?: readonly Definition[];
     /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
     headingLevels?: readonly number[];
+    /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
+    linkProtocols?: readonly string[];
     /** Node views that replace the definitions' own, by node name. */
     nodeViews?: Readonly<Record<string, NodeViewFactory>>;
 };
@@ -210,6 +216,10 @@ export type NodeJSON = {
 export declare function documentFromJSON(schema: Schema, json: unknown): Node;
 /** A deep copy: ProseMirror's `toJSON` shares the attribute objects of the live document. */
 export declare const documentToJSON: (doc: Node) => NodeJSON;
+// paste.d.ts
+import { type Schema } from 'prosemirror-model';
+import { Plugin } from 'prosemirror-state';
+export declare function cleanPaste(schema: Schema): Plugin;
 // registry.d.ts
 import { Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
@@ -232,5 +242,7 @@ export type Strings = {
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;
 // urls.d.ts
-/** Whether `url` may be the address of a link. */
-export declare function isSafeLinkHref(url: unknown): url is string;
+/** Whether a link may point to a URL. */
+export type LinkCheck = (url: unknown) => url is string;
+/** The link check for the default schemes plus `extra`; throws a `ConfigurationError` for a bad one. */
+export declare function linkCheck(extra?: readonly string[]): LinkCheck;

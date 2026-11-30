@@ -18,6 +18,7 @@ import {
   type NodeViewFactory,
 } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
+import { cleanPaste } from './paste.ts'
 
 export type Registry = {
   readonly schema: Schema
@@ -152,7 +153,7 @@ function pluginsOf(schema: Schema, definitions: readonly Definition[]): Plugin[]
         handlers.some((handler) => handler(view, event)),
     },
   })
-  return [inputRules({ rules }), keyboard, history(), gapCursor()]
+  return [inputRules({ rules }), keyboard, cleanPaste(schema), history(), gapCursor()]
 }
 
 function checkMarkdown(definition: Definition) {

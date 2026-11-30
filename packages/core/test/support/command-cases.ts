@@ -11,6 +11,7 @@ import {
   hr,
   type Keys,
   li,
+  link,
   ol,
   p,
   quote,
@@ -98,6 +99,19 @@ export const APPLIES: Case[] = [
     at: caret('LineNext', 4),
     after: doc(p('Line', br, 'Next')),
   },
+  {
+    command: 'setLink',
+    args: ['https://example.org/'],
+    before: doc(p('a link')),
+    at: word('link'),
+    after: doc(p('a ', text('link', link('https://example.org/')))),
+  },
+  {
+    command: 'unsetLink',
+    before: doc(p('a ', text('link', link('/x')))),
+    at: word('link'),
+    after: doc(p('a link')),
+  },
 ]
 
 export const REFUSED: Refusal[] = [
@@ -114,6 +128,14 @@ export const REFUSED: Refusal[] = [
   { command: 'sinkListItem', before: doc(ul(li(p('First item')))) },
   { command: 'liftListItem', before: doc(p('Not in a list')) },
   { command: 'insertHardBreak', before: doc(p('x'), hr), at: onRule },
+  {
+    command: 'setLink',
+    args: ['https://example.org/'],
+    before: doc(p('no selection')),
+    at: caret('selection', 2),
+  },
+  { command: 'setLink', args: ['javascript:alert(1)'], before: doc(p('a link')), at: word('link') },
+  { command: 'unsetLink', before: doc(p('no link here')), at: word('link') },
   { command: 'undo', before: doc(p('Nothing to undo')) },
   { command: 'redo', before: doc(p('Nothing to redo')) },
 ]

@@ -24,12 +24,14 @@ import {
   type NodeDefinition,
 } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
-import { isSafeLinkHref } from './urls.ts'
+import { type LinkCheck, linkCheck } from './urls.ts'
 
 /** The schema options of `createEditor` that shape the built-in definitions. */
 export type SchemaOptions = {
   /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
   readonly headingLevels?: readonly number[]
+  /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
+  readonly linkProtocols?: readonly string[]
 }
 
 /** The names that no extension may take besides the built-in definitions: the frame. */
@@ -287,28 +289,65 @@ function markRule(delimiter: string, type: MarkType): InputRule {
   })
 }
 
-const link = defineMark({
-  name: 'link',
-  spec: {
-    attrs: { href: {}, title: { default: null } },
-    inclusive: false,
-    parseDOM: [
-      {
-        tag: 'a[href]',
-        getAttrs: (dom) => {
-          const href = dom.getAttribute('href')
-          return isSafeLinkHref(href) ? { href, title: dom.getAttribute('title') } : false
+/** Whether a mark of `type` may go somewhere between `from` and `to`. */
+function markFits(state: EditorState, from: number, to: number, type: MarkType): boolean {
+  let fits = false
+  state.doc.nodesBetween(from, to, (node) => {
+    fits ||= node.inlineContent && node.type.allowsMarkType(type)
+    return !fits
+  })
+  return fits
+}
+
+function link(check: LinkCheck): MarkDefinition {
+  /** Links the selected text to `href`, replacing any link it had; refused for a disallowed address. */
+  const setLink = (href: unknown, title: unknown = null): Command =>
+    onMark('link', (type) => (state, dispatch) => {
+      const { from, to, empty } = state.selection
+      if (empty || !check(href) || !(title === null || typeof title === 'string')) return false
+      if (!markFits(state, from, to, type)) return false
+      dispatch?.(
+        state.tr
+          .removeMark(from, to, type)
+          .addMark(from, to, type.create({ href, title }))
+          .scrollIntoView(),
+      )
+      return true
+    })
+  /** Removes the links from the selected text; refused when it holds none. */
+  const unsetLink = onMark('link', (type) => (state, dispatch) => {
+    const { from, to } = state.selection
+    if (!state.doc.rangeHasMark(from, to, type)) return false
+    dispatch?.(state.tr.removeMark(from, to, type).scrollIntoView())
+    return true
+  })
+  return defineMark({
+    name: 'link',
+    spec: {
+      attrs: { href: {}, title: { default: null } },
+      inclusive: false,
+      parseDOM: [
+        {
+          tag: 'a[href]',
+          getAttrs: (dom) => {
+            const href = dom.getAttribute('href')
+            return check(href) ? { href, title: dom.getAttribute('title') } : false
+          },
         },
-      },
-    ],
-    toDOM: (mark) => ['a', { href: mark.attrs.href, title: mark.attrs.title }, 0],
-  },
-  markdown: { commonmark: 'link' },
-  validate: ({ href, title }) => {
-    if (!isSafeLinkHref(href)) return 'href is not an allowed address'
-    return title === null || typeof title === 'string' ? null : 'title must be a string or null'
-  },
-})
+      ],
+      toDOM: (mark) => ['a', { href: mark.attrs.href, title: mark.attrs.title }, 0],
+    },
+    markdown: { commonmark: 'link' },
+    validate: ({ href, title }) => {
+      if (!check(href)) return 'href is not an allowed address'
+      return title === null || typeof title === 'string' ? null : 'title must be a string or null'
+    },
+    commands: {
+      setLink: (href: string, title?: string | null) => setLink(href, title),
+      unsetLink: () => unsetLink,
+    },
+  })
+}
 
 const em = defineMark({
   name: 'em',
@@ -374,6 +413,6 @@ export function baseDefinitions(options: SchemaOptions = {}): readonly Definitio
     horizontalRule,
     hardBreak,
   ]
-  const marks: MarkDefinition[] = [link, em, strong, code]
+  const marks: MarkDefinition[] = [link(linkCheck(options.linkProtocols)), em, strong, code]
   return Object.freeze([...nodes, ...marks])
 }

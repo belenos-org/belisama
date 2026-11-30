@@ -27,6 +27,8 @@ export type EditorOptions = {
   extensions?: readonly Definition[]
   /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
   headingLevels?: readonly number[]
+  /** Schemes that links may use besides http, https and mailto, for example `['tel']`. */
+  linkProtocols?: readonly string[]
   /** Node views that replace the definitions' own, by node name. */
   nodeViews?: Readonly<Record<string, NodeViewFactory>>
 }
@@ -59,6 +61,7 @@ export function createEditor(options: EditorOptions): Editor {
     options.nodeViews,
     {
       ...(options.headingLevels && { headingLevels: options.headingLevels }),
+      ...(options.linkProtocols && { linkProtocols: options.linkProtocols }),
     },
   )
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })
