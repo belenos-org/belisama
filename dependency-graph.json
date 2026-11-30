@@ -1,9 +1,22 @@
 {
-  "$comment": "Allowed dependency edges (ADR 0001, section 8), mirrored by the README diagram. 'belisama' lists allowed @belisama/* packages, 'external' allowed third-party packages (dependencies, peers and optional dependencies) and 'peer' third-party packages allowed only as peer dependencies. core may only list approved prosemirror-* modules; the list stays empty until the M0 spike (ADR 0002) decides. core, blocks and vue never depend on @lugos/* or an AI SDK. A package missing here fails the check: adding one, including the later AI package, needs an ADR.",
+  "$comment": "Allowed dependency edges (ADR 0001, section 8), mirrored by the README diagram. 'belisama' lists allowed @belisama/* packages, 'external' allowed third-party packages (dependencies, peers and optional dependencies) and 'peer' third-party packages allowed only as peer dependencies. core may only list the prosemirror-* modules approved by ADR 0002 (section 2); each package.json declares, at exact versions, only those its sources import (FR-G4). core, blocks and vue never depend on @lugos/* or an AI SDK. A package missing here fails the check: adding one, including the later AI package, needs an ADR.",
   "packages": {
     "@belisama/core": {
       "belisama": [],
-      "external": []
+      "external": [
+        "prosemirror-commands",
+        "prosemirror-gapcursor",
+        "prosemirror-history",
+        "prosemirror-inputrules",
+        "prosemirror-keymap",
+        "prosemirror-markdown",
+        "prosemirror-model",
+        "prosemirror-schema-basic",
+        "prosemirror-schema-list",
+        "prosemirror-state",
+        "prosemirror-transform",
+        "prosemirror-view"
+      ]
     },
     "@belisama/blocks": {
       "belisama": ["@belisama/core"],

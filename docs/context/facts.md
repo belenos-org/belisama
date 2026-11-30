@@ -130,7 +130,7 @@ Read with `curl -sL` (and `html2text`) on 2026-11-30 between 00:44 and 00:46 CET
 
 ## Unverified (check before relying on it)
 
-- The licence of a second installed version of a package: the licence check reads one entry per name (section 1c). Every other installed package is checked by `scripts/check-licences.ts`.
+- ~~The licence of a second installed version of a package: the licence check reads one entry per name (section 1c).~~ Fixed on 2026-11-30 (M1-T2, FR-G4): `scripts/check-licences.ts` now reads every `name@version` directory of Bun's store (`node_modules/.bun`, peer variants `+<hash>` included) instead of `bun pm licenses`; it checks 132 installed packages, including both versions of `entities`.
 - ~~Whether a recent `markdown-it` drops `argparse`, and that `argparse` is used only by its command-line `bin`.~~ Checked on 2026-11-29 at 23:01 (section 1c): 15.0.3 still depends on it, only its `bin` uses it.
 - The behaviour of `prosemirror-changeset` on real suggestion payloads, and of composition events on Android and iOS. happy-dom ran the spike's suite but is not a browser (it lacked `CSSStyleSheet.rules`).
 - ~~Whether `@tiptap/core` alone reaches the spike criteria with less code.~~ Measured by the spike: 23.9 % less code than ProseMirror directly, below the 30 % of the decision rule ([spike report](../spikes/m0-spike-report.md)).

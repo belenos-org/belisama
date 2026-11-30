@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: CECILL-C
 // The licence allow-list, the named argparse exception, the @tiptap-pro deny-list and the
 // registry rules (ADR 0001, section 7).
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   checkBunfig,
   checkLicences,
   checkNpmrc,
   entriesFromBunLock,
-  entriesFromBunReport,
+  entriesFromStore,
   isLicenceAllowed,
   NAMED_EXCEPTIONS,
 } from '../lib/licences.ts'
@@ -245,16 +248,85 @@ describe('registry configuration', () => {
 })
 
 describe('inputs', () => {
-  it('reads the licence of each package from `bun pm licenses --json`', () => {
-    const report = {
-      MIT: [{ name: 'a', versions: ['1.0.0'], license: 'MIT' }],
-      'MIT OR Apache-2.0': [{ name: 'b', versions: ['2.0.0'], license: 'MIT OR Apache-2.0' }],
-      UNKNOWN: [{ name: 'c', versions: ['3.0.0'] }],
+  // FR-G4: `bun pm licenses` lists one entry per name and hid a second installed version.
+  const stores: string[] = []
+  afterEach(() => {
+    for (const store of stores.splice(0)) rmSync(store, { recursive: true, force: true })
+  })
+
+  /** A fake Bun store (node_modules/.bun): one `name@version` directory per installed package. */
+  const plantStore = (packages: Array<{ name: string; version: string; license?: unknown }>) => {
+    const store = mkdtempSync(join(tmpdir(), 'belisama-store-'))
+    stores.push(store)
+    mkdirSync(join(store, 'node_modules'))
+    for (const { name, version, license } of packages) {
+      const directory = join(store, `${name.replace('/', '+')}@${version}`, 'node_modules', name)
+      mkdirSync(directory, { recursive: true })
+      writeFileSync(join(directory, 'package.json'), JSON.stringify({ name, version, license }))
     }
-    expect(entriesFromBunReport(report)).toEqual([
-      { name: 'a', license: 'MIT' },
-      { name: 'b', license: 'MIT OR Apache-2.0' },
-      { name: 'c', license: 'UNKNOWN' },
+    return store
+  }
+
+  it('FR-G4: reads every installed name@version of the store, scoped names included', () => {
+    const store = plantStore([
+      { name: 'entities', version: '7.0.1', license: 'BSD-2-Clause' },
+      { name: 'entities', version: '8.1.0', license: 'BSD-2-Clause' },
+      { name: '@types/ws', version: '8.18.2', license: 'MIT' },
+      { name: 'happy-dom', version: '21.0.4', license: 'MIT' },
+    ])
+    // A dependency is a symbolic link inside its dependant's directory: not a second entry.
+    symlinkSync(
+      join(store, 'entities@7.0.1', 'node_modules', 'entities'),
+      join(store, 'happy-dom@21.0.4', 'node_modules', 'entities'),
+    )
+    expect(entriesFromStore(store)).toEqual([
+      { name: '@types/ws', version: '8.18.2', license: 'MIT' },
+      { name: 'entities', version: '7.0.1', license: 'BSD-2-Clause' },
+      { name: 'entities', version: '8.1.0', license: 'BSD-2-Clause' },
+      { name: 'happy-dom', version: '21.0.4', license: 'MIT' },
+    ])
+  })
+
+  it('FR-G4: reads a peer variant (`name@version+<hash>`) once, as its name@version', () => {
+    const store = plantStore([{ name: 'vitest', version: '5.1.2', license: 'MIT' }])
+    for (const hash of ['50fe5aebfcacfe22', 'bfd970c548702161']) {
+      const directory = join(store, `vitest@5.1.2+${hash}`, 'node_modules', 'vitest')
+      mkdirSync(directory, { recursive: true })
+      writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({
+          name: 'vitest',
+          version: '5.1.2',
+          license: hash === 'bfd970c548702161' ? 'GPL-3.0-only' : 'MIT',
+        }),
+      )
+    }
+    expect(entriesFromStore(store)).toEqual([
+      { name: 'vitest', version: '5.1.2', license: 'MIT' },
+      { name: 'vitest', version: '5.1.2', license: 'GPL-3.0-only' },
+    ])
+  })
+
+  it('FR-G4: refuses a planted second installed version whose licence is not allowed', () => {
+    const store = plantStore([
+      { name: 'entities', version: '7.0.1', license: 'BSD-2-Clause' },
+      { name: 'entities', version: '9.0.0', license: 'GPL-3.0-only' },
+    ])
+    expect(checkLicences(entriesFromStore(store), [])).toEqual([
+      { name: 'entities@9.0.0', reason: 'licence "GPL-3.0-only" is not in the allow-list' },
+    ])
+  })
+
+  it('FR-G4: refuses a store entry whose manifest is missing or names another version', () => {
+    const store = plantStore([{ name: 'a', version: '1.0.0', license: 'MIT' }])
+    mkdirSync(join(store, 'b@2.0.0', 'node_modules', 'b'), { recursive: true })
+    writeFileSync(
+      join(store, 'a@1.0.0', 'node_modules', 'a', 'package.json'),
+      JSON.stringify({ name: 'a', version: '1.0.1', license: 'MIT' }),
+    )
+    expect(checkLicences(entriesFromStore(store), [])).toEqual([
+      { name: 'a@1.0.0', reason: 'licence undefined is not in the allow-list' },
+      { name: 'b@2.0.0', reason: 'licence undefined is not in the allow-list' },
     ])
   })
 

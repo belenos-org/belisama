@@ -36,6 +36,8 @@ export const AI_FREE_PACKAGES: ReadonlySet<string> = new Set([
 /** The only package whose external edges must be approved ProseMirror modules. */
 const PROSEMIRROR_ONLY = '@belisama/core'
 const PROSEMIRROR_MODULE = /^prosemirror-[a-z]+(?:-[a-z]+)*$/
+/** An exact semantic version, with an optional pre-release: no range, tag or wildcard. */
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 const AI_PACKAGES = new Set([
   'ai',
@@ -171,11 +173,20 @@ export function checkGraph(graph: Graph, packages: readonly WorkspacePackage[]):
           report(`dependency on ${dependency} is not an allowed edge`)
         } else if (peers.includes(dependency) && field !== 'peerDependencies') {
           report(`${dependency} must be a peer dependency, not in ${field}`)
+        } else if (
+          field !== 'peerDependencies' &&
+          !dependency.startsWith(SCOPE) &&
+          !EXACT_VERSION.test(manifest[field]?.[dependency] ?? '')
+        ) {
+          // FR-G4: third-party runtime edges are pinned; peers stay ranges by nature.
+          const range = manifest[field]?.[dependency] ?? ''
+          report(`${dependency} must be pinned to an exact version, not ${JSON.stringify(range)}`)
         }
       }
     }
 
     const declared = new Set(RUNTIME_FIELDS.flatMap((field) => Object.keys(manifest[field] ?? {})))
+    const importedBySource = new Set<string>()
 
     for (const { path, content } of files) {
       for (const specifier of specifiersOf(path, content)) {
@@ -201,12 +212,23 @@ export function checkGraph(graph: Graph, packages: readonly WorkspacePackage[]):
         } else if (path.startsWith('src/')) {
           // Published code may only import allowed, declared third-party packages.
           // Tests may use the workspace's development tools.
+          importedBySource.add(target)
           if (!isAllowedEdge(target)) {
             report(`${path} imports ${specifier}, which is not an allowed edge`)
           } else if (!declared.has(target)) {
             report(`${path} imports ${specifier}, which package.json does not declare`)
           }
         }
+      }
+    }
+
+    // FR-G4: a package's third-party edges are exactly what its published sources import.
+    for (const field of ['dependencies', 'optionalDependencies'] as const) {
+      for (const dependency of Object.keys(manifest[field] ?? {})) {
+        if (dependency.startsWith(SCOPE) || importedBySource.has(dependency)) continue
+        // Refused edges and misplaced peers are already reported above.
+        if (!isAllowedEdge(dependency) || peers.includes(dependency)) continue
+        report(`${field} has ${dependency}, which no file of src/ imports`)
       }
     }
   }

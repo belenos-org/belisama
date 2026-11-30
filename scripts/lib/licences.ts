@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: CECILL-C
 // Licence allow-list, named exception, package-name deny-list and registry rules
 // (ADR 0001, section 7). Adapted from lugos.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 export const ALLOWED_LICENCES: ReadonlySet<string> = new Set(
   ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'CECILL-B', 'CECILL-C'].map(
@@ -33,7 +35,8 @@ export const isDeniedName = (name: string): boolean => name.startsWith('@tiptap-
 export const DEFAULT_REGISTRY = 'https://registry.npmjs.org/'
 const isDefaultRegistry = (url: string): boolean => url.replace(/\/*$/, '/') === DEFAULT_REGISTRY
 
-export type LicenceEntry = { name: string; license: unknown }
+/** One installed package; `version` is absent only in hand-written entries. */
+export type LicenceEntry = { name: string; version?: string; license: unknown }
 export type LockEntry = { name: string; registry: string }
 export type LicenceViolation = { name: string; reason: string }
 
@@ -90,13 +93,14 @@ export function checkLicences(
 ): LicenceViolation[] {
   const violations: LicenceViolation[] = []
   const installed = new Set<string>()
-  for (const { name, license } of entries) {
+  for (const { name, version, license } of entries) {
     installed.add(name)
+    const label = version === undefined ? name : `${name}@${version}`
     if (isDeniedName(name)) {
-      violations.push({ name, reason: 'package name is on the deny-list' })
+      violations.push({ name: label, reason: 'package name is on the deny-list' })
     } else if (!isLicenceAllowed(license) && !isNamedException(name, license)) {
       violations.push({
-        name,
+        name: label,
         reason: `licence ${JSON.stringify(license)} is not in the allow-list`,
       })
     }
@@ -112,13 +116,40 @@ export function checkLicences(
   return violations
 }
 
-type BunLicenceReport = Record<string, ReadonlyArray<{ name: string; license?: unknown }>>
+const PEER_VARIANT = /\+[0-9a-f]{16}$/
 
-/** Flattens `bun pm licenses --json`, which groups packages by licence string. */
-export const entriesFromBunReport = (report: BunLicenceReport): LicenceEntry[] =>
-  Object.entries(report).flatMap(([group, packages]) =>
-    packages.map(({ name, license }) => ({ name, license: license ?? group })),
-  )
+/**
+ * Every installed `name@version` of Bun's isolated store (`node_modules/.bun`), with the licence
+ * declared by its own manifest (FR-G4). Each store directory is `<name>@<version>`, with the `/`
+ * of a scoped name written `+`; its dependencies are symbolic links and are not read twice.
+ * A missing manifest, or one that names another package or version, gives an undefined licence,
+ * which the check refuses. Peer variants of one name@version are read once per declared licence.
+ */
+export function entriesFromStore(store: string): LicenceEntry[] {
+  const entries: LicenceEntry[] = []
+  const seen = new Set<string>()
+  for (const directory of readdirSync(store).sort()) {
+    const at = directory.lastIndexOf('@')
+    if (at <= 0) continue
+    const name = directory.slice(0, at).replace('+', '/')
+    // A peer variant is `<name>@<version>+<16 hex digits>`; it is the same name@version.
+    const version = directory.slice(at + 1).replace(PEER_VARIANT, '')
+    let license: unknown
+    try {
+      const manifest = JSON.parse(
+        readFileSync(join(store, directory, 'node_modules', name, 'package.json'), 'utf8'),
+      ) as { name?: unknown; version?: unknown; license?: unknown }
+      if (manifest.name === name && manifest.version === version) license = manifest.license
+    } catch {
+      // Unreadable manifest: the licence stays undefined and is refused.
+    }
+    const key = `${name}@${version} ${JSON.stringify(license)}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    entries.push({ name, version, license })
+  }
+  return entries
+}
 
 /**
  * Every resolved package of bun.lock, including optional packages for other platforms, with the

@@ -42,7 +42,27 @@ const vue = (overrides: Partial<WorkspacePackage> = {}): WorkspacePackage => ({
 })
 
 describe('the repository graph', () => {
-  it('is valid: core with no edge yet, blocks and vue on core, vue as a peer, no ai package', () => {
+  it('FR-G4: allows core exactly the prosemirror-* modules of ADR 0002, section 2', () => {
+    const repository = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../../dependency-graph.json'), 'utf8'),
+    ) as Graph
+    expect(repository.packages['@belisama/core']?.external).toEqual([
+      'prosemirror-commands',
+      'prosemirror-gapcursor',
+      'prosemirror-history',
+      'prosemirror-inputrules',
+      'prosemirror-keymap',
+      'prosemirror-markdown',
+      'prosemirror-model',
+      'prosemirror-schema-basic',
+      'prosemirror-schema-list',
+      'prosemirror-state',
+      'prosemirror-transform',
+      'prosemirror-view',
+    ])
+  })
+
+  it('is valid: core on prosemirror-*, blocks and vue on core, vue as a peer, no ai package', () => {
     const repository = JSON.parse(
       readFileSync(resolve(import.meta.dirname, '../../dependency-graph.json'), 'utf8'),
     ) as Graph
@@ -276,6 +296,32 @@ describe('third-party imports in src', () => {
       },
     ]
     expect(checkGraph(graph, [core({ manifest, files }), vue({ files: vueFiles })])).toEqual([])
+  })
+
+  it('FR-G4: refuses a third-party runtime dependency that is not pinned to an exact version', () => {
+    const files = [{ path: 'src/schema.ts', content: "import { Schema } from 'prosemirror-model'" }]
+    for (const range of ['^1.25.13', '~1.25.13', '>=1', '*', 'latest', '1.x', '']) {
+      const manifest = { exports: {}, dependencies: { 'prosemirror-model': range } }
+      expect(checkGraph(graph, [core({ manifest, files })]), range).toEqual([
+        {
+          package: '@belisama/core',
+          reason: `prosemirror-model must be pinned to an exact version, not ${JSON.stringify(range)}`,
+        },
+      ])
+    }
+  })
+
+  it('FR-G4: refuses a declared third-party dependency that no published source imports', () => {
+    const manifest = { exports: {}, dependencies: { 'prosemirror-model': '1.25.13' } }
+    const files = [
+      { path: 'test/a.test.ts', content: "import { Schema } from 'prosemirror-model'" },
+    ]
+    expect(checkGraph(graph, [core({ manifest, files })])).toEqual([
+      {
+        package: '@belisama/core',
+        reason: 'dependencies has prosemirror-model, which no file of src/ imports',
+      },
+    ])
   })
 
   it('leaves tests free to import the workspace dev tools and node modules', () => {
