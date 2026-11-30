@@ -5,57 +5,54 @@
  * of the target size, light and dark schemes, reduced motion respected.
  */
 
-/* Tokens */
+/* Tokens. The interface reads belisama's semantic tokens (packages/core/README.md, "Theming"),
+   so a brand is set in one place for the editor and its controls. Demo-only tokens are prefixed
+   --demo-. Colours follow `color-scheme` through light-dark(); derived colours are mixed where
+   they are used, never in a token, so that a brand set on an inner element reaches them. */
 :root {
   color-scheme: light dark;
+  --demo-page: light-dark(#f6f5f2, #161615);
+  --demo-danger: light-dark(#b42318, #ff8f84);
+  --demo-font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --demo-font-text: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --demo-font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
-  --radius-sm: 0.375rem;
-  --radius-md: 0.625rem;
-  --radius-lg: 0.875rem;
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-text: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace;
-  --color-page: #f6f5f2;
-  --color-surface: #ffffff;
-  --color-raised: #ffffff;
-  --color-text: #1c1b19;
-  --color-muted: #5f5b54;
-  --color-border: #d9d5cc;
-  --color-hover: #efece6;
-  --color-accent: #1d4ed8;
-  --color-accent-text: #ffffff;
-  --color-accent-soft: #e3eafd;
-  --color-danger: #b42318;
-  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.12);
-  --focus-ring: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent);
   --duration: 120ms;
-  /* core's own properties, mapped to the tokens */
-  --belisama-active-background: var(--color-accent);
-  --belisama-active-color: var(--color-accent-text);
-  --belisama-menu-background: var(--color-raised);
-  --belisama-menu-color: var(--color-text);
-  --belisama-menu-border: var(--color-border);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-page: #161615;
-    --color-surface: #1f1f1d;
-    --color-raised: #2a2a27;
-    --color-text: #ecebe7;
-    --color-muted: #a9a59c;
-    --color-border: #3d3c38;
-    --color-hover: #34332f;
-    --color-accent: #8fb0ff;
-    --color-accent-text: #0b1530;
-    --color-accent-soft: #24324f;
-    --color-danger: #ff8f84;
-    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
-  }
+/* Two fictitious brands, each in light and dark. */
+[data-brand="atelier"] {
+  --belisama-color-text: light-dark(#2b1d16, #f3e9e2);
+  --belisama-color-muted: light-dark(#6b5446, #c2ab9c);
+  --belisama-color-surface: light-dark(#fffdf8, #221c1a);
+  --belisama-color-raised: light-dark(#fffaf0, #2d2522);
+  --belisama-color-border: light-dark(#93806f, #8a7565);
+  --belisama-color-accent: light-dark(#8a1c3b, #ff9fb8);
+  --belisama-color-on-accent: light-dark(#ffffff, #2a0611);
+  --belisama-color-focus: light-dark(#8a1c3b, #ff9fb8);
+  --belisama-color-selection: light-dark(#8a1c3b, #ff9fb8);
+  --belisama-radius: 0.75rem;
+  --demo-page: light-dark(#f4ede2, #171210);
+  --demo-font-text: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+[data-brand="signal"] {
+  --belisama-color-text: light-dark(#0f172a, #e2e8f0);
+  --belisama-color-muted: light-dark(#475569, #94a3b8);
+  --belisama-color-surface: light-dark(#ffffff, #0f1720);
+  --belisama-color-raised: light-dark(#f8fafc, #16202b);
+  --belisama-color-border: light-dark(#64748b, #64748b);
+  --belisama-color-accent: light-dark(#0b6660, #5eead4);
+  --belisama-color-on-accent: light-dark(#ffffff, #042f2c);
+  --belisama-color-focus: light-dark(#0b6660, #5eead4);
+  --belisama-color-selection: light-dark(#0b6660, #5eead4);
+  --belisama-radius: 0.125rem;
+  --demo-page: light-dark(#e2e8f0, #0a0f15);
+  --demo-font-text: var(--demo-font-ui);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -66,9 +63,9 @@
 
 body {
   margin: 0;
-  background: var(--color-page);
-  color: var(--color-text);
-  font: 1rem / 1.5 var(--font-ui);
+  background: var(--demo-page);
+  color: var(--belisama-color-text);
+  font: 1rem / 1.5 var(--demo-font-ui);
 }
 
 /* Atoms */
@@ -93,7 +90,7 @@ body {
   min-height: var(--belisama-target-size);
   padding: 0 var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--belisama-radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -105,32 +102,32 @@ body {
 }
 
 .button:hover {
-  background: var(--color-hover);
+  background: color-mix(in srgb, var(--belisama-color-text) 8%, transparent);
 }
 
 .button[aria-pressed="true"] {
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: color-mix(in srgb, var(--belisama-color-accent) 14%, var(--belisama-color-surface));
+  color: var(--belisama-color-accent);
 }
 
 .button[aria-disabled="true"] {
-  color: var(--color-muted);
+  color: var(--belisama-color-muted);
   opacity: 0.55;
   cursor: not-allowed;
 }
 
 .button-primary {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--belisama-color-accent);
+  color: var(--belisama-color-on-accent);
 }
 
 .button-primary:hover {
-  background: var(--color-accent);
+  background: var(--belisama-color-accent);
   filter: brightness(1.08);
 }
 
 .button-quiet {
-  color: var(--color-muted);
+  color: var(--belisama-color-muted);
 }
 
 .button-short {
@@ -142,7 +139,9 @@ body {
 .button:focus-visible,
 summary:focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring);
+  box-shadow:
+    0 0 0 2px var(--belisama-color-surface),
+    0 0 0 4px var(--belisama-color-focus);
 }
 
 /* The tooltip: a visual echo of the accessible name and shortcut. */
@@ -154,9 +153,9 @@ summary:focus-visible {
   z-index: 20;
   translate: -50% 0;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-text);
-  color: var(--color-surface);
+  border-radius: var(--belisama-radius);
+  background: var(--belisama-color-text);
+  color: var(--belisama-color-surface);
   font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
@@ -167,17 +166,17 @@ summary:focus-visible {
   align-self: stretch;
   width: 1px;
   margin: var(--space-2) var(--space-1);
-  background: var(--color-border);
+  background: color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
 }
 
 .kbd {
   display: inline-block;
   min-width: 1.25rem;
   padding: 0 var(--space-1);
-  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
   border-bottom-width: 2px;
   border-radius: 0.25rem;
-  font: 0.75rem / 1.25rem var(--font-mono);
+  font: 0.75rem / 1.25rem var(--demo-font-mono);
   text-align: center;
 }
 
@@ -193,20 +192,22 @@ summary:focus-visible {
   width: 100%;
   min-height: var(--belisama-target-size);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  border: 1px solid var(--belisama-color-border);
+  border-radius: var(--belisama-radius);
+  background: var(--belisama-color-surface);
   color: inherit;
   font: inherit;
 }
 
 .input:focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring);
+  box-shadow:
+    0 0 0 2px var(--belisama-color-surface),
+    0 0 0 4px var(--belisama-color-focus);
 }
 
 .input[aria-invalid="true"] {
-  border-color: var(--color-danger);
+  border-color: var(--demo-danger);
 }
 
 /* Icon-only buttons are square. */
@@ -223,7 +224,7 @@ summary:focus-visible {
 
 .field-error {
   margin: var(--space-1) 0 0;
-  color: var(--color-danger);
+  color: var(--demo-danger);
   font-size: 0.875rem;
 }
 
@@ -240,9 +241,9 @@ summary:focus-visible {
   gap: var(--space-3);
   margin-top: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-raised);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border-radius: calc(var(--belisama-radius) * 1.6);
+  background: var(--belisama-color-raised);
 }
 
 .panel[hidden] {
@@ -258,19 +259,19 @@ summary:focus-visible {
 .surface .belisama-editor {
   min-height: 18rem;
   padding: var(--space-6) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  background: var(--color-surface);
-  font: 1.0625rem / 1.7 var(--font-text);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border-radius: 0 0 calc(var(--belisama-radius) * 2.2) calc(var(--belisama-radius) * 2.2);
+  background: var(--belisama-color-surface);
+  font: 1.0625rem / 1.7 var(--demo-font-text);
   outline: none;
 }
 
 .surface .belisama-editor:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--color-accent);
+  box-shadow: inset 0 0 0 2px var(--belisama-color-accent);
 }
 
 .surface :is(h1, h2, h3) {
-  font-family: var(--font-ui);
+  font-family: var(--demo-font-ui);
   line-height: 1.25;
   margin: 1.5em 0 0.5em;
 }
@@ -307,27 +308,27 @@ summary:focus-visible {
 .surface blockquote {
   margin: 0 0 0.9em;
   padding: 0.25em 0 0.25em 1em;
-  border-left: 3px solid var(--color-accent);
-  color: var(--color-muted);
+  border-left: 3px solid var(--belisama-color-accent);
+  color: var(--belisama-color-muted);
   font-style: italic;
 }
 
 .surface code {
   padding: 0.1em 0.3em;
   border-radius: 0.25rem;
-  background: var(--color-hover);
-  font: 0.875em var(--font-mono);
+  background: color-mix(in srgb, var(--belisama-color-text) 8%, transparent);
+  font: 0.875em var(--demo-font-mono);
 }
 
 .surface a {
-  color: var(--color-accent);
+  color: var(--belisama-color-accent);
   text-underline-offset: 0.15em;
 }
 
 .surface hr {
   margin: 1.5em 0;
   border: none;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
 }
 
 .surface hr.ProseMirror-selectednode {
@@ -337,11 +338,11 @@ summary:focus-visible {
 .surface .test-block-view {
   margin: 0 0 0.9em;
   padding: var(--space-3) var(--space-4);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-page);
-  color: var(--color-muted);
-  font: 0.9375rem var(--font-ui);
+  border: 1px dashed color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border-radius: calc(var(--belisama-radius) * 1.6);
+  background: var(--demo-page);
+  color: var(--belisama-color-muted);
+  font: 0.9375rem var(--demo-font-ui);
 }
 
 .menu-layer {
@@ -353,15 +354,16 @@ summary:focus-visible {
 
 .menu-panel {
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-raised);
-  box-shadow: var(--shadow-raised);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border-radius: calc(var(--belisama-radius) * 1.6);
+  background: var(--belisama-color-raised);
+  box-shadow: var(--belisama-shadow);
 }
 
 .menu-panel .belisama-menu {
   border: none;
   border-radius: 0;
+  box-shadow: none;
   min-width: 14rem;
 }
 
@@ -372,7 +374,7 @@ summary:focus-visible {
 .menu-empty {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  color: var(--color-muted);
+  color: var(--belisama-color-muted);
 }
 
 .menu-hint {
@@ -381,8 +383,8 @@ summary:focus-visible {
   gap: var(--space-1);
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-muted);
+  border-top: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  color: var(--belisama-color-muted);
   font-size: 0.75rem;
 }
 
@@ -402,7 +404,7 @@ summary:focus-visible {
 
 .page-intro {
   margin: var(--space-1) 0 var(--space-4);
-  color: var(--color-muted);
+  color: var(--belisama-color-muted);
 }
 
 .bar {
@@ -410,10 +412,10 @@ summary:focus-visible {
   top: 0;
   z-index: 5;
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
   border-bottom: none;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--color-surface);
+  border-radius: calc(var(--belisama-radius) * 2.2) calc(var(--belisama-radius) * 2.2) 0 0;
+  background: var(--belisama-color-surface);
 }
 
 .outputs {
@@ -423,9 +425,9 @@ summary:focus-visible {
 }
 
 .outputs details {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border-radius: calc(var(--belisama-radius) * 1.6);
+  background: var(--belisama-color-surface);
 }
 
 .outputs summary {
@@ -440,8 +442,20 @@ summary:focus-visible {
 .outputs pre {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 0.8125rem / 1.5 var(--font-mono);
+  font: 0.8125rem / 1.5 var(--demo-font-mono);
+}
+
+/* The theme switcher */
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.themes .field {
+  flex: 1 1 9rem;
 }

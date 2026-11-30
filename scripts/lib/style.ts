@@ -118,6 +118,30 @@ export function checkStylesheet(css: string, required: readonly string[]): strin
       }
     }
   }
+  // Theming tokens: a token defined from another is resolved where it is declared, so a brand
+  // that redefines the other token on an inner element would not reach it.
+  const declared = new Set<string>()
+  for (const rule of ours) {
+    for (const declaration of rule.declarations) {
+      const [property = '', value = ''] = declaration.split(': ')
+      if (!property.startsWith('--belisama-')) continue
+      declared.add(property)
+      if (/var\(\s*--belisama-/.test(value)) {
+        violations.push(
+          `${property} is resolved where it is declared: give it a plain value and read other tokens with var() defaults where they are used`,
+        )
+      }
+    }
+  }
+  for (const rule of ours) {
+    for (const declaration of rule.declarations) {
+      for (const match of declaration.matchAll(/var\(\s*(--belisama-[a-z0-9-]+)\s*\)/g)) {
+        const token = match[1] ?? ''
+        if (!declared.has(token))
+          violations.push(`${token} is used without a default and never declared`)
+      }
+    }
+  }
   const targets = ours.flatMap((rule) =>
     rule.declarations.filter((declaration) => declaration.startsWith(`${TARGET}:`)),
   )

@@ -8,6 +8,7 @@ import { renderHTML } from '../src/html.ts'
 import { createEditor, type Editor, type NodeJSON } from '../src/index.ts'
 import { getMarkdown } from '../src/markdown.ts'
 import { testBlock } from '../test/support/test-block.ts'
+import { selectField } from './molecules.ts'
 import { editorToolbar, linkPanel, slashMenu } from './organisms.ts'
 
 const LONG_URL =
@@ -63,6 +64,29 @@ const intro = document.createElement('p')
 intro.className = 'page-intro'
 intro.textContent = 'A free rich-text editor core. Type / for the insert menu.'
 header.append(title, intro)
+
+// Theme switcher: a brand sets belisama's tokens on <html>; the scheme sets `color-scheme`.
+const themes = document.createElement('div')
+themes.className = 'themes'
+const brand = selectField('brand', 'Brand', [
+  ['', 'belisama (defaults)'],
+  ['atelier', 'Atelier'],
+  ['signal', 'Signal'],
+])
+const scheme = selectField('scheme', 'Colour scheme', [
+  ['light dark', 'System'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+])
+brand.select.addEventListener('change', () => {
+  if (brand.select.value) document.documentElement.dataset.brand = brand.select.value
+  else delete document.documentElement.dataset.brand
+})
+scheme.select.addEventListener('change', () => {
+  document.documentElement.style.colorScheme = scheme.select.value
+})
+themes.append(brand.element, scheme.element)
+header.append(themes)
 
 const link = linkPanel(() => editor)
 const mount = document.createElement('div')

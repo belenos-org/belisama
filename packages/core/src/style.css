@@ -29,14 +29,27 @@
    THE SOFTWARE.
  */
 @layer belisama {
+  /*
+   * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
+   * host can redefine them for a brand or a scheme on any element around the editor. Component
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`) are not declared: rules read them with the
+   * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
+   */
   :root {
+    --belisama-color-text: light-dark(#1c1b19, #ecebe7);
+    --belisama-color-muted: light-dark(#5f5b54, #a9a59c);
+    --belisama-color-surface: light-dark(#ffffff, #1f1f1d);
+    --belisama-color-raised: light-dark(#ffffff, #2a2a27);
+    --belisama-color-border: light-dark(#8a857c, #77736b);
+    --belisama-color-accent: light-dark(#1d4ed8, #8fb0ff);
+    --belisama-color-on-accent: light-dark(#ffffff, #0b1530);
+    --belisama-color-focus: light-dark(#1d4ed8, #8fb0ff);
+    --belisama-color-selection: light-dark(#1d4ed8, #8fb0ff);
+    --belisama-radius: 0.375rem;
+    --belisama-space: 0.25rem;
+    --belisama-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.16);
     /* Target size of belisama's controls (D-8): 44 CSS pixels; a host may lower it to 24. */
     --belisama-target-size: 44px;
-    --belisama-active-background: #1d4ed8;
-    --belisama-active-color: #ffffff;
-    --belisama-menu-background: Canvas;
-    --belisama-menu-color: CanvasText;
-    --belisama-menu-border: GrayText;
   }
 
   /* ProseMirror: required by prosemirror-view. */
@@ -130,6 +143,19 @@
     display: block;
   }
 
+  /* ProseMirror's fixed colours, through the tokens (#8cf has a contrast of 1.6:1 on white). */
+  .belisama-editor .ProseMirror-selectednode {
+    outline-color: var(--belisama-color-selection);
+  }
+
+  .belisama-editor li.ProseMirror-selectednode:after {
+    border-color: var(--belisama-color-selection);
+  }
+
+  .belisama-editor .ProseMirror-gapcursor:after {
+    border-top-color: var(--belisama-color-text);
+  }
+
   /* The editable area: it never overflows its container, and long words and addresses wrap. */
   .belisama-editor {
     box-sizing: border-box;
@@ -166,29 +192,31 @@
     max-width: min(20rem, calc(100vw - 1rem));
     max-height: min(18rem, 50vh);
     margin: 0;
-    padding: 0.25rem;
+    padding: var(--belisama-space);
     overflow-y: auto;
     list-style: none;
-    background: var(--belisama-menu-background);
-    color: var(--belisama-menu-color);
-    border: 1px solid var(--belisama-menu-border);
-    border-radius: 0.375rem;
+    background: var(--belisama-menu-background, var(--belisama-color-raised));
+    color: var(--belisama-menu-color, var(--belisama-color-text));
+    border: 1px solid var(--belisama-menu-border, var(--belisama-color-border));
+    border-radius: var(--belisama-menu-radius, var(--belisama-radius));
+    box-shadow: var(--belisama-menu-shadow, var(--belisama-shadow));
   }
 
   .belisama-menu-option {
     box-sizing: border-box;
     display: flex;
     align-items: center;
+    gap: calc(var(--belisama-space) * 3);
     min-height: var(--belisama-target-size);
-    padding: 0.25rem 0.75rem;
-    border-radius: 0.25rem;
+    padding: var(--belisama-space) calc(var(--belisama-space) * 3);
+    border-radius: var(--belisama-radius);
     cursor: pointer;
     overflow-wrap: anywhere;
   }
 
   .belisama-menu-option[aria-selected="true"] {
-    background: var(--belisama-active-background);
-    color: var(--belisama-active-color);
+    background: var(--belisama-active-background, var(--belisama-color-accent));
+    color: var(--belisama-active-color, var(--belisama-color-on-accent));
   }
 
   @media (forced-colors: active) {

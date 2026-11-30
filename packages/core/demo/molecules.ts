@@ -2,7 +2,7 @@
 // Molecules of the demo: a group of toolbar buttons, a form field with its error, and the row of a
 // slash-menu option. Each is made of the atoms in atoms.ts.
 import type { MenuItem } from '../src/index.ts'
-import { icon, label, textInput } from './atoms.ts'
+import { icon, label, select, textInput } from './atoms.ts'
 
 /** Buttons that belong together in the toolbar (`role="group"`, named). */
 export function toolbarGroup(name: string, buttons: readonly HTMLButtonElement[]): HTMLElement {
@@ -56,4 +56,17 @@ export function menuOption(item: MenuItem): HTMLElement {
   text.textContent = item.label
   option.append(icon(item.icon ?? 'block'), text)
   return option
+}
+
+/** A label and a native select. */
+export function selectField(
+  id: string,
+  text: string,
+  options: ReadonlyArray<[value: string, text: string]>,
+): { element: HTMLElement; select: HTMLSelectElement } {
+  const element = document.createElement('div')
+  element.className = 'field'
+  const control = select(id, options)
+  element.append(label(text, id), control)
+  return { element, select: control }
 }

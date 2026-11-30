@@ -27,6 +27,22 @@ const VALID = `/* SPDX-License-Identifier: CECILL-C */
 }
 `
 const REQUIRED_SMALL = ['.ProseMirror { position: relative; }']
+/** The semantic tokens of the theming contract (packages/core/README.md, "Theming"). */
+const THEME_TOKENS = [
+  '--belisama-color-text',
+  '--belisama-color-muted',
+  '--belisama-color-surface',
+  '--belisama-color-raised',
+  '--belisama-color-border',
+  '--belisama-color-accent',
+  '--belisama-color-on-accent',
+  '--belisama-color-focus',
+  '--belisama-color-selection',
+  '--belisama-radius',
+  '--belisama-space',
+  '--belisama-shadow',
+  '--belisama-target-size',
+]
 
 describe('FR-Y1: the stylesheet', () => {
   it('FR-Y1: core stylesheet passes: required rules, wrapping, widths, target size, one layer', () => {
@@ -35,6 +51,12 @@ describe('FR-Y1: the stylesheet', () => {
 
   it('FR-Y1: core is listed with its stylesheet in sideEffects and exports', () => {
     expect(checkPackageStyles(MANIFEST)).toEqual([])
+  })
+
+  it('FR-Y1: every theming token of core is declared on :root with a plain value', () => {
+    for (const token of THEME_TOKENS) {
+      expect(STYLESHEET, token).toMatch(new RegExp(`:root[^}]*${token}:`))
+    }
   })
 
   it('accepts the small valid stylesheet', () => {
@@ -84,6 +106,22 @@ describe('FR-Y1: the stylesheet', () => {
     ['an @import after the layer', `${VALID}@import url(x.css);`, '@layer belisama'],
     ['a layer statement after the layer', `${VALID}@layer other;`, '@layer belisama'],
     ['an @import inside the layer', VALID.replace(':root', '@import url(x.css); :root'), '@import'],
+    [
+      'a token defined from another token',
+      VALID.replace(
+        '--belisama-target-size: 44px;',
+        '--belisama-target-size: 44px; --belisama-a: var(--belisama-b);',
+      ),
+      'resolved where it is declared',
+    ],
+    [
+      'a token used without a default and never declared',
+      VALID.replace(
+        'position: relative;',
+        'position: relative; color: var(--belisama-color-nowhere);',
+      ),
+      'never declared',
+    ],
   ]
   for (const [name, css, expected] of planted) {
     it(`reports ${name}`, () => {

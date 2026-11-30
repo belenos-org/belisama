@@ -221,14 +221,49 @@ import '@belisama/core/style.css'
 Every rule is inside `@layer belisama`, so any unlayered rule of the host wins. The stylesheet holds the rules prosemirror-view and prosemirror-gapcursor require (copied under their MIT licence, whose notice it carries), and belisama's own:
 
 - `.belisama-editor` (the editable area): never wider than its container; long words and addresses wrap (`overflow-wrap: anywhere`); images and videos shrink to fit. Mobile-first: no width breakpoint and no width above 320 CSS pixels.
-- `.belisama-menu` and `.belisama-menu-option`: the classes that `MenuState.attributes` and `MenuItem.attributes` carry, for a renderer that applies them. Options are at least `--belisama-target-size` high; the active one uses `--belisama-active-background` and `--belisama-active-color`, and an outline in forced-colors mode.
+- `.belisama-menu` and `.belisama-menu-option`: the classes that `MenuState.attributes` and `MenuItem.attributes` carry, for a renderer that applies them. Options are at least `--belisama-target-size` high; the active one has the accent colours, and an outline in forced-colors mode.
 - `.belisama-live`: the visually hidden live region.
 
-| Custom property | Default | Purpose |
+### Theming
+
+belisama's look is a contract of CSS custom properties, in three levels:
+
+1. **Brand tokens**: the host's own palette and fonts. belisama never reads them.
+2. **Semantic tokens** (`--belisama-color-*`, `--belisama-radius`, `--belisama-space`, `--belisama-shadow`, `--belisama-target-size`): declared on `:root` with plain, accessible defaults. A host sets them from its brand tokens.
+3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
+
+| Semantic token | Default (light, dark) | Used for |
 |---|---|---|
-| `--belisama-target-size` | `44px` | Minimum size of belisama's controls (WCAG 2.2 SC 2.5.5 level). A host may lower it to `24px`, the AA minimum of SC 2.5.8, under its own responsibility. |
-| `--belisama-active-background`, `--belisama-active-color` | `#1d4ed8`, `#ffffff` | The active menu option (contrast 6.7:1). |
-| `--belisama-menu-background`, `--belisama-menu-color`, `--belisama-menu-border` | `Canvas`, `CanvasText`, `GrayText` | The listbox. |
+| `--belisama-color-text` | `#1c1b19`, `#ecebe7` | Text of belisama's controls; the gap cursor |
+| `--belisama-color-muted` | `#5f5b54`, `#a9a59c` | Secondary text |
+| `--belisama-color-surface` | `#ffffff`, `#1f1f1d` | The editing surface |
+| `--belisama-color-raised` | `#ffffff`, `#2a2a27` | Popups such as the slash menu |
+| `--belisama-color-border` | `#8a857c`, `#77736b` | Boundaries of controls (at least 3:1 on the surface, WCAG 2.2 SC 1.4.11) |
+| `--belisama-color-accent`, `--belisama-color-on-accent` | `#1d4ed8` on `#ffffff`; `#8fb0ff` on `#0b1530` | The active menu option |
+| `--belisama-color-focus` | as the accent | Focus indicators of a host's kit |
+| `--belisama-color-selection` | as the accent | The outline of a selected node (instead of ProseMirror's `#8cf`, 1.6:1 on white) |
+| `--belisama-radius`, `--belisama-space`, `--belisama-shadow` | `0.375rem`, `0.25rem`, a soft two-layer shadow | Corners, the spacing unit, popups |
+| `--belisama-target-size` | `44px` | Minimum size of controls (WCAG 2.2 SC 2.5.5 level); a host may lower it to `24px`, the AA minimum of SC 2.5.8, under its own responsibility |
+
+| Component token | Default |
+|---|---|
+| `--belisama-menu-background`, `--belisama-menu-color`, `--belisama-menu-border` | raised, text, border |
+| `--belisama-menu-radius`, `--belisama-menu-shadow` | radius, shadow |
+| `--belisama-active-background`, `--belisama-active-color` | accent, on-accent |
+
+**Light and dark.** The defaults use `light-dark()`, so they follow the page's `color-scheme`. A page that declares `color-scheme: light dark` follows the system; `light` or `dark` forces one.
+
+**Several brands.** Tokens are inherited, so a brand applies to whatever element carries it, and two editors on one page can carry two brands:
+
+```css
+[data-brand="atelier"] {
+  --belisama-color-accent: light-dark(#8a1c3b, #ff9fb8);
+  --belisama-color-on-accent: light-dark(#ffffff, #2a0611);
+  --belisama-radius: 0.75rem;
+}
+```
+
+Give tokens plain values, or values from your own brand tokens. Do not define a belisama token from another belisama token on `:root` (`--belisama-color-focus: var(--belisama-color-accent)`): a custom property is resolved where it is declared, so a brand set on an inner element would not reach it. The stylesheet follows this rule itself, and FR-Y1's check enforces it. Typography and colours of the edited content are not set by belisama: they belong to the host. Texts and their language come from the strings port, so a brand can also have its own wording. The demo page (`scripts/ci-local.sh demo`) switches between three brands and the light, dark or system scheme; every combination passes WCAG 2.2 AA for text, controls and focus.
 
 The package lists `**/*.css` in `sideEffects`, so that bundlers keep the stylesheet when it is imported.
 

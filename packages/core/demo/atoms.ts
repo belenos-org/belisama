@@ -125,3 +125,17 @@ export function textInput(id: string, placeholder = ''): HTMLInputElement {
   created.placeholder = placeholder
   return created
 }
+
+/** A native select: accessible and fit for touch screens as it is. */
+export function select(id: string, options: ReadonlyArray<[value: string, text: string]>) {
+  const created = document.createElement('select')
+  created.id = id
+  created.className = 'input'
+  for (const [value, text] of options) {
+    const option = document.createElement('option')
+    option.value = value
+    option.textContent = text
+    created.append(option)
+  }
+  return created
+}
