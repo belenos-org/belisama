@@ -25,6 +25,8 @@ export type EditorOptions = {
   onSettled?: (settled: { name: string; outcome: Outcome }) => void
   /** Node and mark definitions to add after the built-ins, in this order. */
   extensions?: readonly Definition[]
+  /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
+  headingLevels?: readonly number[]
   /** Node views that replace the definitions' own, by node name. */
   nodeViews?: Readonly<Record<string, NodeViewFactory>>
 }
@@ -52,8 +54,14 @@ export function createEditor(options: EditorOptions): Editor {
     throw new ConfigurationError('give the mount element an id, or pass the idPrefix option')
   }
   const strings: Readonly<Strings> = Object.freeze({ ...defaultStrings, ...options.strings })
-  const { schema, commands, nodeViews } = register(options.extensions ?? [], options.nodeViews)
-  const stateFor = (doc?: Node) => EditorState.create({ schema, ...(doc ? { doc } : {}) })
+  const { schema, commands, nodeViews, plugins } = register(
+    options.extensions ?? [],
+    options.nodeViews,
+    {
+      ...(options.headingLevels && { headingLevels: options.headingLevels }),
+    },
+  )
+  const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })
   const initial = stateFor(
     options.content === undefined ? undefined : documentFromJSON(schema, options.content),
   )

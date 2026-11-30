@@ -207,6 +207,27 @@ describe('registration', () => {
     expectRefused([fencedMark], 'fenced_mark', /fenced/)
     const unknown = { ...minimal('odd_mapping'), markdown: 'yaml' } as unknown as Definition
     expectRefused([unknown], 'odd_mapping', /Markdown/)
+    const notCommonMark = {
+      ...minimal('image_like'),
+      markdown: { commonmark: 'image' },
+    } as unknown as Definition
+    expectRefused([notCommonMark], 'image_like', /Markdown/)
+    const markAsBlock = defineMark({
+      name: 'para_mark',
+      spec: {},
+      markdown: { commonmark: 'paragraph' },
+    })
+    expectRefused([markAsBlock], 'para_mark', /Markdown/)
+    const blockAsMark = defineNode({
+      ...minimal('strong_block'),
+      markdown: { commonmark: 'strong' },
+    })
+    expectRefused([blockAsMark], 'strong_block', /Markdown/)
+    const reused = defineNode({
+      ...minimal('second_paragraph'),
+      markdown: { commonmark: 'paragraph' },
+    })
+    expect(() => open({ extensions: [reused] })).not.toThrow()
   })
 
   it('FR-X2: refuses a node view for a node that is not registered', () => {

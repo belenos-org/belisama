@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: CECILL-C
 // builtins.d.ts
-import { type NodeDefinition } from './definitions.ts';
-export declare const paragraph: NodeDefinition;
-/** The names that no extension may take: the frame and the built-in definitions. */
+import { type Definition } from './definitions.ts';
+/** The schema options of `createEditor` that shape the built-in definitions. */
+export type SchemaOptions = {
+    /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
+    readonly headingLevels?: readonly number[];
+};
+/** The names that no extension may take besides the built-in definitions: the frame. */
 export declare const RESERVED: string[];
-export declare const builtins: readonly NodeDefinition[];
+/**
+ * The built-in definitions for these schema options, in registration order. Mark order sets how
+ * marks nest: a link holds emphasis, which holds strong, which holds code.
+ */
+export declare function baseDefinitions(options?: SchemaOptions): readonly Definition[];
 // composition.d.ts
 import type { EditorView } from 'prosemirror-view';
 /** What a programmatic change did: applied, waiting for a composition to end, or refused. */
@@ -24,7 +32,8 @@ export type CompositionGuard = {
 };
 export declare function guardComposition(view: EditorView, onSettled?: (settled: Settled) => void): CompositionGuard;
 // definitions.d.ts
-import type { Mark, MarkSpec, Node, NodeSpec } from 'prosemirror-model';
+import type { InputRule } from 'prosemirror-inputrules';
+import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType } from 'prosemirror-model';
 import type { Command } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { Strings } from './strings.ts';
@@ -40,12 +49,17 @@ export type CustomMarkdown = {
     readonly parse: Readonly<Record<string, unknown>>;
     readonly serialize: unknown;
 };
+/** The node and mark names of prosemirror-markdown's default CommonMark mapping. */
+export declare const COMMONMARK_NAMES: readonly ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'hard_break', 'em', 'strong', 'link', 'code'];
 /**
  * How a definition maps to Markdown (ADR 0003, section 4): `'fenced'` for a block node, a
- * documented loss for a mark or an inline node, or a custom mapping.
+ * documented loss for a mark or an inline node, one of prosemirror-markdown's default CommonMark
+ * mappings by name, or a custom mapping.
  */
 export type MarkdownMapping = 'fenced' | {
     readonly loss: 'text';
+} | {
+    readonly commonmark: (typeof COMMONMARK_NAMES)[number];
 } | CustomMarkdown;
 /** Makes a ProseMirror command from the arguments given to `editor.run`. */
 export type CommandFactory = (...args: never[]) => Command;
@@ -69,17 +83,26 @@ type Common = {
     readonly validate?: Validator;
     /** Commands that `editor.run(name, ...args)` runs; names are unique in the editor. */
     readonly commands?: Readonly<Record<string, CommandFactory>>;
+    /**
+     * Key bindings in prosemirror-keymap's notation (`Mod-b`, `Shift-Enter`). When several
+     * definitions bind a key, their commands are tried in registration order.
+     */
+    readonly keymap?: Readonly<Record<string, Command>>;
 };
 /** A node type. `spec.toDOM` must return the array form, without style, handler or namespace. */
 export type NodeDefinition = Common & {
     readonly kind: 'node';
     readonly spec: NodeSpec;
     readonly nodeView?: NodeViewFactory;
+    /** Input rules, made from the node type of the editor's schema. */
+    readonly inputRules?: (type: NodeType) => readonly InputRule[];
 };
 /** A mark type, with the same `toDOM` restriction as a node. */
 export type MarkDefinition = Common & {
     readonly kind: 'mark';
     readonly spec: MarkSpec;
+    /** Input rules, made from the mark type of the editor's schema. */
+    readonly inputRules?: (type: MarkType) => readonly InputRule[];
 };
 export type Definition = NodeDefinition | MarkDefinition;
 /** Defines a node type; the definition is checked when an editor registers it. */
@@ -123,6 +146,8 @@ export type EditorOptions = {
     }) => void;
     /** Node and mark definitions to add after the built-ins, in this order. */
     extensions?: readonly Definition[];
+    /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
+    headingLevels?: readonly number[];
     /** Node views that replace the definitions' own, by node name. */
     nodeViews?: Readonly<Record<string, NodeViewFactory>>;
 };
@@ -153,6 +178,7 @@ export declare class ConfigurationError extends Error {
     name: string;
 }
 // index.d.ts
+export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
 export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions } from './editor.ts';
@@ -181,14 +207,18 @@ export declare function documentFromJSON(schema: Schema, json: unknown): Node;
 export declare const documentToJSON: (doc: Node) => NodeJSON;
 // registry.d.ts
 import { Schema } from 'prosemirror-model';
+import type { Plugin } from 'prosemirror-state';
+import { type SchemaOptions } from './builtins.ts';
 import { type CommandFactory, type Definition, type NodeViewFactory } from './definitions.ts';
 export type Registry = {
     readonly schema: Schema;
     readonly commands: ReadonlyMap<string, CommandFactory>;
     readonly nodeViews: Readonly<Record<string, NodeViewFactory>>;
+    /** Input rules, keymaps, history and gap cursor, in precedence order. */
+    readonly plugins: readonly Plugin[];
 };
 /** Checks the definitions and builds what the editor needs; throws a `ConfigurationError`. */
-export declare function register(extensions: readonly Definition[], nodeViews?: Readonly<Record<string, NodeViewFactory>>): Registry;
+export declare function register(extensions: readonly Definition[], nodeViews?: Readonly<Record<string, NodeViewFactory>>, options?: SchemaOptions): Registry;
 // strings.d.ts
 export type Strings = {
     /** Accessible name of the editable area. */
@@ -196,3 +226,6 @@ export type Strings = {
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;
+// urls.d.ts
+/** Whether `url` may be the address of a link. */
+export declare function isSafeLinkHref(url: unknown): url is string;

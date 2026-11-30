@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CECILL-C
 // The extension API (ADR 0003, section 3): node and mark definitions, the frozen values from which
 // every schema of core is built, built-ins included.
-import type { Mark, MarkSpec, Node, NodeSpec } from 'prosemirror-model'
+import type { InputRule } from 'prosemirror-inputrules'
+import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType } from 'prosemirror-model'
 import type { Command } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import type { Strings } from './strings.ts'
@@ -21,11 +22,32 @@ export type CustomMarkdown = {
   readonly serialize: unknown
 }
 
+/** The node and mark names of prosemirror-markdown's default CommonMark mapping. */
+export const COMMONMARK_NAMES = [
+  'paragraph',
+  'heading',
+  'blockquote',
+  'bullet_list',
+  'ordered_list',
+  'list_item',
+  'horizontal_rule',
+  'hard_break',
+  'em',
+  'strong',
+  'link',
+  'code',
+] as const
+
 /**
  * How a definition maps to Markdown (ADR 0003, section 4): `'fenced'` for a block node, a
- * documented loss for a mark or an inline node, or a custom mapping.
+ * documented loss for a mark or an inline node, one of prosemirror-markdown's default CommonMark
+ * mappings by name, or a custom mapping.
  */
-export type MarkdownMapping = 'fenced' | { readonly loss: 'text' } | CustomMarkdown
+export type MarkdownMapping =
+  | 'fenced'
+  | { readonly loss: 'text' }
+  | { readonly commonmark: (typeof COMMONMARK_NAMES)[number] }
+  | CustomMarkdown
 
 /** Makes a ProseMirror command from the arguments given to `editor.run`. */
 export type CommandFactory = (...args: never[]) => Command
@@ -52,6 +74,11 @@ type Common = {
   readonly validate?: Validator
   /** Commands that `editor.run(name, ...args)` runs; names are unique in the editor. */
   readonly commands?: Readonly<Record<string, CommandFactory>>
+  /**
+   * Key bindings in prosemirror-keymap's notation (`Mod-b`, `Shift-Enter`). When several
+   * definitions bind a key, their commands are tried in registration order.
+   */
+  readonly keymap?: Readonly<Record<string, Command>>
 }
 
 /** A node type. `spec.toDOM` must return the array form, without style, handler or namespace. */
@@ -59,12 +86,16 @@ export type NodeDefinition = Common & {
   readonly kind: 'node'
   readonly spec: NodeSpec
   readonly nodeView?: NodeViewFactory
+  /** Input rules, made from the node type of the editor's schema. */
+  readonly inputRules?: (type: NodeType) => readonly InputRule[]
 }
 
 /** A mark type, with the same `toDOM` restriction as a node. */
 export type MarkDefinition = Common & {
   readonly kind: 'mark'
   readonly spec: MarkSpec
+  /** Input rules, made from the mark type of the editor's schema. */
+  readonly inputRules?: (type: MarkType) => readonly InputRule[]
 }
 
 export type Definition = NodeDefinition | MarkDefinition

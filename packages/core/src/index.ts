@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // The main entry of @belisama/core (ADR 0003, section 10).
 
+export { baseDefinitions, type SchemaOptions } from './builtins.ts'
 export type { Outcome, Settled } from './composition.ts'
 export {
   type Attrs,

@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: CECILL-C
 // The registry (ADR 0003, section 3): checks the definitions given to `createEditor` and builds
 // the schema, the commands and the node views from them, before any DOM is touched.
+import { baseKeymap, chainCommands } from 'prosemirror-commands'
+import { gapCursor } from 'prosemirror-gapcursor'
+import { history, redo, undo } from 'prosemirror-history'
+import { type InputRule, inputRules, undoInputRule } from 'prosemirror-inputrules'
+import { keymap } from 'prosemirror-keymap'
 import { type Mark, type MarkSpec, type Node, type NodeSpec, Schema } from 'prosemirror-model'
-import { builtins, RESERVED } from './builtins.ts'
+import type { Command, Plugin } from 'prosemirror-state'
+import { baseDefinitions, RESERVED, type SchemaOptions } from './builtins.ts'
 import {
+  COMMONMARK_NAMES,
   type CommandFactory,
   type Definition,
   META,
@@ -16,8 +23,23 @@ export type Registry = {
   readonly schema: Schema
   readonly commands: ReadonlyMap<string, CommandFactory>
   readonly nodeViews: Readonly<Record<string, NodeViewFactory>>
+  /** Input rules, keymaps, history and gap cursor, in precedence order. */
+  readonly plugins: readonly Plugin[]
 }
 
+/** The commands of the frame: the history. */
+const FRAME_COMMANDS: ReadonlyArray<[string, CommandFactory]> = [
+  ['undo', () => undo],
+  ['redo', () => redo],
+]
+const FRAME_KEYS: Readonly<Record<string, Command>> = {
+  'Mod-z': undo,
+  'Shift-Mod-z': redo,
+  'Mod-y': redo,
+  Backspace: undoInputRule,
+}
+
+const COMMONMARK_MARKS = ['em', 'strong', 'link', 'code']
 const NAME = /^[A-Za-z][A-Za-z0-9_]*$/
 const TAG = /^[A-Za-z][A-Za-z0-9-]*$/
 const ATTRIBUTE = /^[A-Za-z_][A-Za-z0-9_.-]*$/
@@ -28,11 +50,13 @@ const refuse = (name: string, reason: string) => new ConfigurationError(`${name}
 export function register(
   extensions: readonly Definition[],
   nodeViews: Readonly<Record<string, NodeViewFactory>> = {},
+  options: SchemaOptions = {},
 ): Registry {
+  const builtins = baseDefinitions(options)
   const definitions = [...builtins, ...extensions]
   const builtinNames = new Set<string>([...RESERVED, ...builtins.map((d) => d.name)])
   const names = new Set<string>(RESERVED)
-  const commands = new Map<string, CommandFactory>()
+  const commands = new Map<string, CommandFactory>(FRAME_COMMANDS)
   for (const definition of definitions) {
     const { name } = definition
     if (!NAME.test(name)) {
@@ -66,7 +90,34 @@ export function register(
     const sample = sampleOf(schema, definition)
     if (sample) metas[index]?.checkRender(sample)
   })
-  return { schema, commands, nodeViews: views }
+  return { schema, commands, nodeViews: views, plugins: pluginsOf(schema, definitions) }
+}
+
+/** Input rules first, then the frame's keys, the definitions' keys and ProseMirror's base keys. */
+function pluginsOf(schema: Schema, definitions: readonly Definition[]): Plugin[] {
+  const rules: InputRule[] = []
+  const bindings = new Map<string, Command[]>()
+  for (const definition of definitions) {
+    if (definition.kind === 'node') {
+      const type = schema.nodes[definition.name]
+      if (type && definition.inputRules) rules.push(...definition.inputRules(type))
+    } else {
+      const type = schema.marks[definition.name]
+      if (type && definition.inputRules) rules.push(...definition.inputRules(type))
+    }
+    for (const [key, command] of Object.entries(definition.keymap ?? {})) {
+      bindings.set(key, [...(bindings.get(key) ?? []), command])
+    }
+  }
+  const keys = Object.fromEntries([...bindings].map(([key, list]) => [key, chainCommands(...list)]))
+  return [
+    inputRules({ rules }),
+    keymap(FRAME_KEYS),
+    keymap(keys),
+    keymap(baseKeymap),
+    history(),
+    gapCursor(),
+  ]
 }
 
 function checkMarkdown(definition: Definition) {
@@ -79,6 +130,18 @@ function checkMarkdown(definition: Definition) {
   }
   if (typeof markdown === 'object' && markdown !== null) {
     if ('parse' in markdown && 'serialize' in markdown) return
+    if ('commonmark' in markdown) {
+      const mark = (COMMONMARK_MARKS as readonly string[]).includes(markdown.commonmark)
+      if (
+        (COMMONMARK_NAMES as readonly string[]).includes(markdown.commonmark) &&
+        mark === (definition.kind === 'mark')
+      )
+        return
+      throw refuse(
+        name,
+        `${JSON.stringify(markdown.commonmark)} is not a CommonMark Markdown mapping for a ${definition.kind}`,
+      )
+    }
     if ('loss' in markdown && markdown.loss === 'text') {
       if (!blockNode) return
       throw refuse(

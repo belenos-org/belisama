@@ -62,6 +62,7 @@ This ADR covers every M1 design question, one section each. A later change to a 
   2. Each `fence` token whose info string is `belisama:<registered name>` is checked: the JSON is parsed, then validated through the schema and the definition's validator. A valid fence becomes a token mapped to that node type, and its checked node is kept in a list.
   3. After parsing, one pass replaces the nodes of fenced types in document order with the checked nodes from the list.
   4. An invalid or unknown `belisama:` fence is left alone and keeps its text as a paragraph, like any other code block (FR-M2).
+- **Note of 2026-11-30, 01:47** (M1-T6, [decisions](../context/decisions.md)): a definition may also name one of prosemirror-markdown's default CommonMark mappings, `markdown: { commonmark: 'heading' }`. The built-ins use it, so the main entry carries no Markdown code; the Markdown entry resolves the names (M1-T8).
 - **Marks and inline nodes** cannot be fenced. They give a custom mapping or declare a **documented loss** (`markdown: { loss: 'text' }`: export keeps the text and drops the mark or node). FR-M1 lists every declared loss.
 - The mapping types are imported as types only. The main entry contains no `prosemirror-markdown` or `markdown-it` module (FR-M3); `@belisama/core/markdown` builds the parser and serializer from the registry.
 - **Rejected:**

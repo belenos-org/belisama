@@ -1,30 +1,364 @@
 // SPDX-License-Identifier: CECILL-C
-// The built-in definitions (ADR 0003, section 3), made with the public API. `doc` and `text` are
-// the fixed frame of every schema, not definitions: their names are reserved. M1-T6 adds the rest.
-import type { Node } from 'prosemirror-model'
-import { defineNode, type NodeDefinition } from './definitions.ts'
+// The built-in definitions (ADR 0003, sections 2 and 3), made with the public API only. `doc` and
+// `text` are the fixed frame of every schema, not definitions: their names are reserved.
+import { lift, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
+import { InputRule, textblockTypeInputRule, wrappingInputRule } from 'prosemirror-inputrules'
+import { Fragment, type MarkType, type NodeType } from 'prosemirror-model'
+import {
+  bulletList as bulletListSpec,
+  liftListItem,
+  listItem as listItemSpec,
+  orderedList as orderedListSpec,
+  sinkListItem,
+  splitListItem,
+  wrapInList,
+} from 'prosemirror-schema-list'
+import { type Command, type EditorState, TextSelection } from 'prosemirror-state'
+import {
+  type Definition,
+  defineMark,
+  defineNode,
+  insertNode,
+  type MarkDefinition,
+  type NodeDefinition,
+} from './definitions.ts'
+import { ConfigurationError } from './errors.ts'
+import { isSafeLinkHref } from './urls.ts'
 
-/** The part of prosemirror-markdown's serializer state that a paragraph uses. */
-type BlockWriter = { renderInline(node: Node): void; closeBlock(node: Node): void }
+/** The schema options of `createEditor` that shape the built-in definitions. */
+export type SchemaOptions = {
+  /** Allowed heading levels: strictly increasing whole numbers from 1 to 6; default `[1, 2, 3]`. */
+  readonly headingLevels?: readonly number[]
+}
 
-export const paragraph = defineNode({
+/** The names that no extension may take besides the built-in definitions: the frame. */
+export const RESERVED = ['doc', 'text']
+
+/** Runs `make` on a node type of the state's schema, or refuses when the schema lacks it. */
+const onNode =
+  (name: string, make: (type: NodeType) => Command): Command =>
+  (state, dispatch, view) => {
+    const type = state.schema.nodes[name]
+    return type ? make(type)(state, dispatch, view) : false
+  }
+
+const onMark =
+  (name: string, make: (type: MarkType) => Command): Command =>
+  (state, dispatch, view) => {
+    const type = state.schema.marks[name]
+    return type ? make(type)(state, dispatch, view) : false
+  }
+
+/** The closest ancestor of the selection whose type is one of `names`, with its position. */
+function ancestor(state: EditorState, names: readonly string[]) {
+  const { $from } = state.selection
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const node = $from.node(depth)
+    if (names.includes(node.type.name)) return { node, pos: $from.before(depth) }
+  }
+  return null
+}
+
+const paragraph = defineNode({
   name: 'paragraph',
-  spec: {
-    content: 'inline*',
-    group: 'block',
-    parseDOM: [{ tag: 'p' }],
-    toDOM: () => ['p', 0],
-  },
-  markdown: {
-    parse: { block: 'paragraph' },
-    serialize: (state: BlockWriter, node: Node) => {
-      state.renderInline(node)
-      state.closeBlock(node)
+  spec: { content: 'inline*', group: 'block', parseDOM: [{ tag: 'p' }], toDOM: () => ['p', 0] },
+  markdown: { commonmark: 'paragraph' },
+  commands: { setParagraph: () => onNode('paragraph', (type) => setBlockType(type)) },
+  keymap: { 'Mod-Alt-0': onNode('paragraph', (type) => setBlockType(type)) },
+})
+
+function checkLevels(levels: readonly number[]) {
+  const valid =
+    levels.length > 0 &&
+    levels.every(
+      (level, index) =>
+        Number.isInteger(level) &&
+        level >= 1 &&
+        level <= 6 &&
+        (index === 0 || level > (levels[index - 1] ?? 0)),
+    )
+  if (!valid) {
+    throw new ConfigurationError(
+      `headingLevels: give strictly increasing whole numbers from 1 to 6, not ${JSON.stringify(levels)}`,
+    )
+  }
+}
+
+function heading(levels: readonly number[]): NodeDefinition {
+  const deepest = levels[levels.length - 1] ?? 1
+  /** Pasted levels go to the nearest allowed level that is not shallower, else to the deepest. */
+  const allowed = (level: number) => levels.find((l) => l >= level) ?? deepest
+  const setHeading = (level: unknown): Command =>
+    onNode('heading', (type) =>
+      typeof level === 'number' && levels.includes(level)
+        ? setBlockType(type, { level })
+        : () => false,
+    )
+  return defineNode({
+    name: 'heading',
+    spec: {
+      attrs: { level: { default: levels[0] } },
+      content: 'inline*',
+      group: 'block',
+      defining: true,
+      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
+        tag: `h${level}`,
+        attrs: { level: allowed(level) },
+      })),
+      toDOM: (node) => [`h${node.attrs.level}`, 0],
     },
+    markdown: { commonmark: 'heading' },
+    validate: ({ level }) =>
+      typeof level === 'number' && levels.includes(level)
+        ? null
+        : `level must be one of ${levels.join(', ')}`,
+    commands: { setHeading: (level: number) => setHeading(level) },
+    keymap: Object.fromEntries(levels.map((level) => [`Mod-Alt-${level}`, setHeading(level)])),
+    inputRules: (type) =>
+      levels.map((level) =>
+        textblockTypeInputRule(new RegExp(`^#{${level}}\\s$`), type, { level }),
+      ),
+  })
+}
+
+const toggleBlockquote: Command = (state, dispatch) =>
+  ancestor(state, ['blockquote'])
+    ? lift(state, dispatch)
+    : onNode('blockquote', (type) => wrapIn(type))(state, dispatch)
+
+const blockquote = defineNode({
+  name: 'blockquote',
+  spec: {
+    content: 'block+',
+    group: 'block',
+    defining: true,
+    parseDOM: [{ tag: 'blockquote' }],
+    toDOM: () => ['blockquote', 0],
+  },
+  markdown: { commonmark: 'blockquote' },
+  commands: { toggleBlockquote: () => toggleBlockquote },
+  keymap: { 'Mod-Shift-b': toggleBlockquote },
+  inputRules: (type) => [wrappingInputRule(/^\s*>\s$/, type)],
+})
+
+const LISTS = ['bullet_list', 'ordered_list']
+
+/** Wraps in the list `name`, lifts out of it, or turns the other kind of list into it. */
+const toggleList =
+  (name: string): Command =>
+  (state, dispatch) => {
+    const list = ancestor(state, LISTS)
+    const type = state.schema.nodes[name]
+    const item = state.schema.nodes.list_item
+    if (!type || !item) return false
+    if (!list) return wrapInList(type)(state, dispatch)
+    if (list.node.type === type) return liftListItem(item)(state, dispatch)
+    dispatch?.(state.tr.setNodeMarkup(list.pos, type))
+    return true
+  }
+
+const bulletList = defineNode({
+  name: 'bullet_list',
+  spec: { ...bulletListSpec, content: 'list_item+', group: 'block' },
+  markdown: { commonmark: 'bullet_list' },
+  commands: { toggleBulletList: () => toggleList('bullet_list') },
+  keymap: { 'Mod-Shift-8': toggleList('bullet_list') },
+  inputRules: (type) => [wrappingInputRule(/^\s*[-+*]\s$/, type)],
+})
+
+const orderedList = defineNode({
+  name: 'ordered_list',
+  spec: {
+    ...orderedListSpec,
+    parseDOM: [
+      {
+        tag: 'ol',
+        getAttrs: (dom) => {
+          const start = Number(dom.getAttribute('start') ?? 1)
+          return { order: Number.isInteger(start) && start >= 0 ? start : 1 }
+        },
+      },
+    ],
+    content: 'list_item+',
+    group: 'block',
+  },
+  markdown: { commonmark: 'ordered_list' },
+  validate: ({ order }) =>
+    Number.isInteger(order) && (order as number) >= 0
+      ? null
+      : 'order must be a whole number from 0',
+  commands: { toggleOrderedList: () => toggleList('ordered_list') },
+  keymap: { 'Mod-Shift-7': toggleList('ordered_list') },
+  inputRules: (type) => [
+    wrappingInputRule(
+      /^(\d+)\.\s$/,
+      type,
+      (match) => ({ order: Number(match[1]) }),
+      (match, node) => node.childCount + node.attrs.order === Number(match[1]),
+    ),
+  ],
+})
+
+const listItem = defineNode({
+  name: 'list_item',
+  spec: { ...listItemSpec, content: 'paragraph block*' },
+  markdown: { commonmark: 'list_item' },
+  commands: {
+    sinkListItem: () => onNode('list_item', sinkListItem),
+    liftListItem: () => onNode('list_item', liftListItem),
+  },
+  keymap: {
+    Enter: onNode('list_item', (type) => splitListItem(type)),
+    Tab: onNode('list_item', sinkListItem),
+    'Shift-Tab': onNode('list_item', liftListItem),
   },
 })
 
-/** The names that no extension may take: the frame and the built-in definitions. */
-export const RESERVED = ['doc', 'text']
+/** `---` alone in a paragraph becomes a rule followed by an empty paragraph. */
+const ruleInput = (type: NodeType) =>
+  new InputRule(/^---$/, (state, _match, start, end) => {
+    const $start = state.doc.resolve(start)
+    const block = $start.parent
+    if (block.type.name !== 'paragraph' || block.content.size !== end - start) return null
+    const replacement = Fragment.from([type.create(), block.type.create()])
+    const index = $start.index(-1)
+    if (!$start.node(-1).canReplace(index, index + 1, replacement)) return null
+    const tr = state.tr.replaceWith($start.before(), $start.after(), replacement)
+    return tr.setSelection(TextSelection.create(tr.doc, $start.before() + 2))
+  })
 
-export const builtins: readonly NodeDefinition[] = [paragraph]
+const horizontalRule = defineNode({
+  name: 'horizontal_rule',
+  spec: { group: 'block', parseDOM: [{ tag: 'hr' }], toDOM: () => ['hr'] },
+  markdown: { commonmark: 'horizontal_rule' },
+  commands: { insertHorizontalRule: () => insertNode('horizontal_rule') },
+  inputRules: (type) => [ruleInput(type)],
+})
+
+/** Inserts a hard break where the selection holds inline content. */
+const insertHardBreak: Command = (state, dispatch) => {
+  const type = state.schema.nodes.hard_break
+  const { $from } = state.selection
+  if (!type || !$from.parent.inlineContent) return false
+  dispatch?.(state.tr.replaceSelectionWith(type.create()).scrollIntoView())
+  return true
+}
+
+const hardBreak = defineNode({
+  name: 'hard_break',
+  spec: {
+    inline: true,
+    group: 'inline',
+    selectable: false,
+    parseDOM: [{ tag: 'br' }],
+    toDOM: () => ['br'],
+  },
+  markdown: { commonmark: 'hard_break' },
+  commands: { insertHardBreak: () => insertHardBreak },
+  keymap: { 'Shift-Enter': insertHardBreak, 'Mod-Enter': insertHardBreak },
+})
+
+/** `**text**`-style rule: replaces the delimited text with the same text under the mark. */
+function markRule(delimiter: string, type: MarkType): InputRule {
+  const d = delimiter.replace(/[*]/g, '\\$&')
+  const c = `[^${delimiter[0]}\\s]`
+  const pattern = new RegExp(`(?:^|\\s)(${d}(${c}(?:[^${delimiter[0]}]*${c})?)${d})$`)
+  return new InputRule(pattern, (state, match, start, end) => {
+    const [full, delimited = '', inner = ''] = match
+    const from = start + full.indexOf(delimited)
+    return state.tr
+      .replaceWith(from, end, state.schema.text(inner, [type.create()]))
+      .removeStoredMark(type)
+  })
+}
+
+const link = defineMark({
+  name: 'link',
+  spec: {
+    attrs: { href: {}, title: { default: null } },
+    inclusive: false,
+    parseDOM: [
+      {
+        tag: 'a[href]',
+        getAttrs: (dom) => {
+          const href = dom.getAttribute('href')
+          return isSafeLinkHref(href) ? { href, title: dom.getAttribute('title') } : false
+        },
+      },
+    ],
+    toDOM: (mark) => ['a', { href: mark.attrs.href, title: mark.attrs.title }, 0],
+  },
+  markdown: { commonmark: 'link' },
+  validate: ({ href, title }) => {
+    if (!isSafeLinkHref(href)) return 'href is not an allowed address'
+    return title === null || typeof title === 'string' ? null : 'title must be a string or null'
+  },
+})
+
+const em = defineMark({
+  name: 'em',
+  spec: {
+    parseDOM: [
+      { tag: 'i' },
+      { tag: 'em' },
+      { style: 'font-style=italic' },
+      { style: 'font-style=normal', clearMark: (mark) => mark.type.name === 'em' },
+    ],
+    toDOM: () => ['em', 0],
+  },
+  markdown: { commonmark: 'em' },
+  commands: { toggleEm: () => onMark('em', (type) => toggleMark(type)) },
+  keymap: { 'Mod-i': onMark('em', (type) => toggleMark(type)) },
+  inputRules: (type) => [markRule('*', type), markRule('_', type)],
+})
+
+const strong = defineMark({
+  name: 'strong',
+  spec: {
+    parseDOM: [
+      { tag: 'strong' },
+      // Google Docs wraps a whole paste in <b style="font-weight: normal">: not strong.
+      { tag: 'b', getAttrs: (dom) => dom.style.fontWeight !== 'normal' && null },
+      { style: 'font-weight=400', clearMark: (mark) => mark.type.name === 'strong' },
+      {
+        style: 'font-weight',
+        getAttrs: (value) => /^(bold(er)?|[5-9]\d{2,})$/.test(value) && null,
+      },
+    ],
+    toDOM: () => ['strong', 0],
+  },
+  markdown: { commonmark: 'strong' },
+  commands: { toggleStrong: () => onMark('strong', (type) => toggleMark(type)) },
+  keymap: { 'Mod-b': onMark('strong', (type) => toggleMark(type)) },
+  inputRules: (type) => [markRule('**', type), markRule('__', type)],
+})
+
+const code = defineMark({
+  name: 'code',
+  spec: { code: true, parseDOM: [{ tag: 'code' }], toDOM: () => ['code', 0] },
+  markdown: { commonmark: 'code' },
+  commands: { toggleCode: () => onMark('code', (type) => toggleMark(type)) },
+  keymap: { 'Mod-e': onMark('code', (type) => toggleMark(type)) },
+  inputRules: (type) => [markRule('`', type)],
+})
+
+/**
+ * The built-in definitions for these schema options, in registration order. Mark order sets how
+ * marks nest: a link holds emphasis, which holds strong, which holds code.
+ */
+export function baseDefinitions(options: SchemaOptions = {}): readonly Definition[] {
+  const levels = options.headingLevels ?? [1, 2, 3]
+  checkLevels(levels)
+  const nodes = [
+    paragraph,
+    heading(levels),
+    blockquote,
+    bulletList,
+    orderedList,
+    listItem,
+    horizontalRule,
+    hardBreak,
+  ]
+  const marks: MarkDefinition[] = [link, em, strong, code]
+  return Object.freeze([...nodes, ...marks])
+}
