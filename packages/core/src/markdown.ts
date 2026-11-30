@@ -94,11 +94,7 @@ function commonMarkSpec(commonmark: string, name: string, schema: Schema): Parse
 }
 
 export function markdownCodec(schema: Schema): MarkdownCodec {
-  const tokens: Record<string, ParseSpec> = {
-    // What the schema lacks keeps its text: code blocks and unknown fences become paragraphs.
-    code_block: { block: 'paragraph', noCloseToken: true },
-    fence: { block: 'paragraph', noCloseToken: true },
-  }
+  const tokens: Record<string, ParseSpec> = {}
   const nodes: Record<string, NodeWriter> = {
     text: defaultMarkdownSerializer.nodes.text as NodeWriter,
   }
@@ -133,6 +129,11 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
       else nodes[name] = custom.serialize as NodeWriter
     }
   }
+
+  // What the schema lacks keeps its text: unless a definition maps them, code blocks and unknown
+  // fences become paragraphs.
+  tokens.code_block ??= { block: 'paragraph', noCloseToken: true }
+  tokens.fence ??= { block: 'paragraph', noCloseToken: true }
 
   /** A valid fenced block of a registered `fenced` node, or `null`. */
   const fencedNode = (name: string, content: string): Node | null => {

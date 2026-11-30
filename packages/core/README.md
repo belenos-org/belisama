@@ -159,6 +159,7 @@ Mapping, per definition:
 - Built-ins use prosemirror-markdown's CommonMark mapping: `#` headings, `>` quotes, `*` and `1.` lists, `---` rules, a backslash before a hard break, `*em*`, `**strong**`, `` `code` `` and `[text](href "title")`.
 - A block defined with `markdown: 'fenced'` is written as a fence with the info string `belisama:<name>` and one line of the node's canonical JSON. On import, a fence of a registered fenced node whose JSON passes the schema and the validators becomes that node; any other fence keeps its text as a paragraph.
 - A mark or inline node with `markdown: { loss: 'text' }` is written as its text alone.
+- A custom mapping gives prosemirror-markdown's parse specifications by token name and its serializer. It may take the tokens `code_block` and `fence`, which otherwise become paragraphs; for any other token, the first definition that names it wins, built-ins first.
 
 Import keeps the text of what the schema lacks: code blocks and tables become paragraphs, strikethrough and raw HTML stay literal text, an image becomes its description. Links with a disallowed address keep their text without the link, as on paste. Heading levels outside `headingLevels` go to the nearest allowed level that is not shallower, else to the deepest: the only documented loss of the built-ins.
 

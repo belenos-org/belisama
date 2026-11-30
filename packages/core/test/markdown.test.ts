@@ -3,7 +3,7 @@
 // HTML off, the built-in mappings, fenced blocks and documented losses.
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
 import { afterEach, describe, expect, it } from 'vitest'
-import type { NodeJSON } from '../src/index.ts'
+import { defineNode, type NodeJSON } from '../src/index.ts'
 import { getMarkdown, markdownCodec, setMarkdown } from '../src/markdown.ts'
 import { testWindow } from './support/dom.ts'
 import {
@@ -165,6 +165,47 @@ describe('Markdown', () => {
     )
     for (let i = 0; i < 3; i++) await Promise.resolve()
     expect(editor.getJSON()).toEqual(doc(p('Loaded')))
+  })
+
+  it('FR-M1: uses a custom mapping, which may take the tokens of code blocks', () => {
+    const codeText = defineNode({
+      name: 'code_text',
+      spec: {
+        group: 'block',
+        content: 'text*',
+        marks: '',
+        code: true,
+        toDOM: () => ['pre', ['code', 0]],
+      },
+      markdown: {
+        parse: {
+          code_block: { block: 'code_text', noCloseToken: true },
+          fence: { block: 'code_text', noCloseToken: true },
+        },
+        serialize: (
+          state: {
+            write(text: string): void
+            text(text: string, escaped: boolean): void
+            closeBlock(node: unknown): void
+          },
+          node: { textContent: string },
+        ) => {
+          state.write('```\n')
+          state.text(node.textContent, false)
+          state.write('\n```')
+          state.closeBlock(node)
+        },
+      },
+    })
+    const editor = open(undefined, { extensions: [codeText] })
+    setMarkdown(editor, '```\nlet x = 1\n```\n\n    indented()\n')
+    expect(editor.getJSON()).toEqual(
+      doc(
+        { type: 'code_text', content: [text('let x = 1')] },
+        { type: 'code_text', content: [text('indented()')] },
+      ),
+    )
+    expect(getMarkdown(editor)).toBe('```\nlet x = 1\n```\n\n```\nindented()\n```')
   })
 
   it('gives a codec for a schema, usable without an editor', () => {

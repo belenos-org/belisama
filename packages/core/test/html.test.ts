@@ -6,7 +6,13 @@ import './support/dom.ts' // first: the DOM globals exist before ProseMirror is 
 import { DOMSerializer } from 'prosemirror-model'
 import { afterEach, describe, expect, it } from 'vitest'
 import { htmlRenderer, renderHTML } from '../src/html.ts'
-import { ConfigurationError, DocumentError, defineNode, type NodeJSON } from '../src/index.ts'
+import {
+  ConfigurationError,
+  DocumentError,
+  defineMark,
+  defineNode,
+  type NodeJSON,
+} from '../src/index.ts'
 import { FIXTURES } from './support/documents.ts'
 import { closeAll, doc, em, h, link, open, p, strong, text } from './support/editing.ts'
 import { UNSAFE_URLS } from './support/fixtures.ts'
@@ -103,6 +109,50 @@ describe('HTML output', () => {
     expect(() =>
       renderHTML(doc({ type: 'handler', attrs: { x: true } }), { extensions: [handler] }),
     ).toThrow(ConfigurationError)
+  })
+
+  it('refuses output specs that DOMSerializer refuses', () => {
+    const node = (name: string, spec: object) =>
+      defineNode({ name, spec: { group: 'block', ...spec }, markdown: 'fenced' })
+    const cases: Array<[ReturnType<typeof node>, RegExp, unknown]> = [
+      [
+        node('late_hole', { content: 'paragraph', toDOM: () => ['div', ['span'], 0] }),
+        /hole/,
+        ConfigurationError,
+      ],
+      [
+        node('two_holes', { content: 'paragraph', toDOM: () => ['div', ['p', 0], ['p', 0]] }),
+        /holes/,
+        ConfigurationError,
+      ],
+      [node('leaf_hole', { atom: true, toDOM: () => ['div', 0] }), /leaf/, ConfigurationError],
+      [node('no_render', { atom: true }), /toDOM/, ConfigurationError],
+      [
+        node('from_attrs', {
+          atom: true,
+          attrs: { inner: { default: ['b'] } },
+          toDOM: (n: { attrs: { inner: unknown } }) => ['div', n.attrs.inner],
+        }),
+        /output spec/,
+        DocumentError,
+      ],
+    ]
+    for (const [definition, message, type] of cases) {
+      const json = doc({
+        type: definition.name,
+        ...(definition.spec.content ? { content: [p('x')] } : {}),
+      })
+      expect(() => renderHTML(json, { extensions: [definition] }), definition.name).toThrow(message)
+      expect(() => renderHTML(json, { extensions: [definition] }), definition.name).toThrow(
+        type as typeof Error,
+      )
+    }
+  })
+
+  it('skips a mark without toDOM, keeping its text', () => {
+    const silent = defineMark({ name: 'silent', spec: {}, markdown: { loss: 'text' } })
+    const json = doc(p(text('quiet', { type: 'silent' })))
+    expect(renderHTML(json, { extensions: [silent] })).toBe('<p>quiet</p>')
   })
 
   it('takes the schema options of createEditor', () => {
