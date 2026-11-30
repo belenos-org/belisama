@@ -154,7 +154,10 @@ const INLINE = new Set(
 const besideAlone = (node: ChildNode) =>
   node.nodeType === 3
     ? (node.textContent ?? '').trim() === ''
-    : node.nodeType !== 1 || !INLINE.has(node.nodeName)
+    : node.nodeType !== 1 ||
+      !INLINE.has(node.nodeName) ||
+      // An empty wrapper (Word's `<span><o:p></o:p></span>`, a `&nbsp;`) is not text.
+      ((node.textContent ?? '').trim() === '' && !(node as Element).querySelector('img'))
 
 /**
  * Whether a pasted image stands alone in its block, through inline wrappers that hold only it
@@ -174,11 +177,16 @@ function standsAlone(img: HTMLElement): boolean {
 }
 
 /** The parts a foreign figure may have to be read as one: an image, wrappers and a caption. */
-const FIGURE_PARTS = new Set(['IMG', 'PICTURE', 'A', 'SPAN', 'FIGCAPTION'])
+const FIGURE_PARTS = new Set(['IMG', 'PICTURE', 'FIGCAPTION'])
+/** Wrappers around the image; they count as parts only when they hold no text of their own. */
+const FIGURE_WRAPPERS = new Set(['A', 'SPAN', 'DIV'])
 
 /** A pasted figure: read as one only when it holds an image, wrappers and a caption, nothing else. */
 function figureFromDOM(dom: HTMLElement): Attrs | false {
-  if ([...dom.children].some((child) => !FIGURE_PARTS.has(child.nodeName))) return false
+  const part = (child: Element) =>
+    FIGURE_PARTS.has(child.nodeName) ||
+    (FIGURE_WRAPPERS.has(child.nodeName) && (child.textContent ?? '').trim() === '')
+  if (![...dom.children].every(part)) return false
   return attrsFromDOM(dom)
 }
 

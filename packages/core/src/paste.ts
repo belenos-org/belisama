@@ -124,7 +124,30 @@ export function cleanPaste(schema: Schema): Plugin {
       // pasted blocks, gives their text in place instead (ADR 0004, section 5).
       handlePaste(view, _event, slice) {
         const { state } = view
-        const { $from } = state.selection
+        const { $from, $to } = state.selection
+        // A selection that crosses into or out of an isolating node: only the part outside it is
+        // replaced, so that the node (a figure and its image, a quote) stays whole.
+        let from = $from.pos
+        let to = $to.pos
+        for (let depth = 1; depth <= $to.depth && to === $to.pos; depth++) {
+          if ($to.node(depth).type.spec.isolating && $from.pos < $to.before(depth)) {
+            to = $to.before(depth)
+          }
+        }
+        for (let depth = 1; depth <= $from.depth && from === $from.pos; depth++) {
+          if ($from.node(depth).type.spec.isolating && $to.pos > $from.after(depth)) {
+            from = $from.after(depth)
+          }
+        }
+        if (from !== $from.pos || to !== $to.pos) {
+          view.dispatch(
+            state.tr
+              .replaceRange(from, Math.max(from, to), slice)
+              .scrollIntoView()
+              .setMeta('uiEvent', 'paste'),
+          )
+          return true
+        }
         const parent = $from.parent
         if (!parent.isTextblock) return false
         for (let depth = 1; depth < $from.depth; depth++) {

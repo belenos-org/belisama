@@ -80,6 +80,19 @@ describe('FR-F1: round trips', () => {
     ])
   })
 
+  it('FR-F1: empty wrappers beside an image, and a div around it, still make a figure', () => {
+    const editor = open(doc(p('')), withFigure())
+    editor.view.pasteHTML(
+      '<p class="MsoNormal"><span><img src="https://example.org/a.png" alt="Cat"></span><span><o:p></o:p></span></p><p><span><img src="/b.png" alt="Bird"></span><span>&nbsp;</span></p><figure><div><img src="/c.png" alt="Cow"></div><figcaption>Cap</figcaption></figure>',
+    )
+    const figures = (editor.getJSON().content ?? []).filter((child) => child.type === 'figure')
+    expect(figures).toEqual([
+      fig({ src: 'https://example.org/a.png', alt: 'Cat' }),
+      fig({ src: '/b.png', alt: 'Bird' }),
+      fig({ src: '/c.png', alt: 'Cow' }, 'Cap'),
+    ])
+  })
+
   it('FR-F1: an image inside a line of text is not a figure; the line stays whole', () => {
     const editor = open(doc(p('')), withFigure())
     editor.view.pasteHTML(
@@ -91,10 +104,11 @@ describe('FR-F1: round trips', () => {
   it('FR-F1: a foreign figure holding more than an image and a caption is read as its parts', () => {
     const editor = open(doc(p('')), withFigure())
     editor.view.pasteHTML(
-      '<figure><img src="/a.png" alt="A"><p>Important paragraph</p><figcaption>Cap</figcaption></figure>',
+      '<figure><img src="/a.png" alt="A"><p>Important paragraph</p><figcaption>Cap</figcaption></figure><figure><img src="/d.png" alt="D"><div>Important div</div><figcaption>Cap</figcaption></figure>',
     )
     const json = JSON.stringify(editor.getJSON())
     expect(json).toContain('Important paragraph')
+    expect(json).toContain('Important div')
     expect(json).toContain('Cap')
     expect(json).toContain('"src":"/a.png"')
   })

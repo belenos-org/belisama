@@ -138,8 +138,6 @@ export function quote(options: QuoteOptions = {}): NodeDefinition[] {
       spec: {
         content: 'paragraph+',
         defining: true,
-        // Isolating too, so that ProseMirror's paste never closes the body to fit a block.
-        isolating: true,
         attrs: { cite: { default: null } },
         parseDOM: [
           {

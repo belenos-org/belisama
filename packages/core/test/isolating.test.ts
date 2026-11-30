@@ -205,4 +205,26 @@ describe('FR-C5: core keys decline in an isolating textblock', () => {
     view.pasteHTML('<p>A</p><p>B</p>')
     expect(editor.getJSON()).toEqual(doc(box(p('oneA'), p('BTitle two')), p('after')))
   })
+
+  it('FR-C5: a paste over a selection that crosses into or out of a caption replaces only the part outside it', () => {
+    const editor = open(doc(p('before'), caption('cap tail'), p('after')), { extensions })
+    const { view } = editor
+    const range = (from: number, to: number) =>
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)))
+    range(find(editor, 'before') + 2, find(editor, 'cap tail') + 3)
+    view.pasteHTML('<p>x</p><p>y</p>')
+    let json = editor.getJSON()
+    expect(json.content?.filter((node) => node.type === 'test_caption')).toEqual([
+      caption('cap tail'),
+    ])
+    expect(JSON.stringify(json)).not.toContain('fore')
+    expect(JSON.stringify(json)).toContain('"bex"')
+    range(find(editor, 'cap tail') + 3, find(editor, 'after') + 2)
+    view.pasteHTML('<p>z</p>')
+    json = editor.getJSON()
+    expect(json.content?.filter((node) => node.type === 'test_caption')).toEqual([
+      caption('cap tail'),
+    ])
+    expect(JSON.stringify(json)).toContain('zter')
+  })
 })

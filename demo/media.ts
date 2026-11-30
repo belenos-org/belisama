@@ -72,6 +72,7 @@ function dialog(
   const cancel = button({ label: 'Cancel', variant: 'plain' })
   cancel.type = 'submit'
   cancel.value = 'cancel'
+  cancel.formNoValidate = true // Cancel closes even when a field is invalid
   actions.append(insert, cancel) // Enter submits with the first: Insert
   form.append(heading, ...body, actions)
   element.append(form)
