@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: CECILL-C
+// Organisms of the demo: the formatting toolbar (WAI-ARIA APG toolbar pattern: one tab stop,
+// arrow keys between buttons), the link panel (a disclosure) and the slash-menu renderer. They
+// drive the editor through its public API only.
+import { redoDepth, undoDepth } from 'prosemirror-history'
+import type { EditorState } from 'prosemirror-state'
+import type { Editor, MenuState } from '../src/index.ts'
+import { button, kbd, toggleButton } from './atoms.ts'
+import { formField, menuOption, toolbarGroup } from './molecules.ts'
+
+type Control = {
+  readonly element: HTMLButtonElement
+  /** Runs the control; returns whether the editor should take the focus back. */
+  readonly run: () => boolean
+  readonly pressed?: (state: EditorState) => boolean
+  readonly enabled?: (state: EditorState) => boolean
+}
+
+function markActive(state: EditorState, name: string): boolean {
+  const type = state.schema.marks[name]
+  if (!type) return false
+  const { from, to, empty, $from } = state.selection
+  return empty
+    ? Boolean(type.isInSet(state.storedMarks ?? $from.marks()))
+    : state.doc.rangeHasMark(from, to, type)
+}
+
+/** Whether the selection is inside a node of this type (with these attributes). */
+function within(state: EditorState, name: string, level?: number, parentOnly = false): boolean {
+  const { $from } = state.selection
+  for (let depth = $from.depth; depth > (parentOnly ? $from.depth - 1 : 0); depth--) {
+    const node = $from.node(depth)
+    if (node.type.name === name && (level === undefined || node.attrs.level === level)) return true
+  }
+  return false
+}
+
+export type Toolbar = { readonly element: HTMLElement; update(): void }
+
+export function editorToolbar(editor: Editor, link: LinkPanel): Toolbar {
+  const run =
+    (command: string, ...args: unknown[]) =>
+    () => {
+      editor.run(command, ...args)
+      return true
+    }
+  const control = (element: HTMLButtonElement, rest: Omit<Control, 'element'>): Control => ({
+    element,
+    ...rest,
+  })
+  const heading = (level: number) =>
+    control(
+      toggleButton({ label: `Heading ${level}`, short: `H${level}`, keys: `Mod-Alt-${level}` }),
+      { run: run('setHeading', level), pressed: (s) => within(s, 'heading', level, true) },
+    )
+  const groups: Array<[string, Control[]]> = [
+    [
+      'History',
+      [
+        control(button({ label: 'Undo', icon: 'undo', keys: 'Mod-z' }), {
+          run: run('undo'),
+          enabled: (s) => undoDepth(s) > 0,
+        }),
+        control(button({ label: 'Redo', icon: 'redo', keys: 'Shift-Mod-z' }), {
+          run: run('redo'),
+          enabled: (s) => redoDepth(s) > 0,
+        }),
+      ],
+    ],
+    [
+      'Text style',
+      [
+        control(toggleButton({ label: 'Paragraph', icon: 'paragraph', keys: 'Mod-Alt-0' }), {
+          run: run('setParagraph'),
+          pressed: (s) => within(s, 'paragraph', undefined, true),
+        }),
+        heading(1),
+        heading(2),
+        heading(3),
+      ],
+    ],
+    [
+      'Formatting',
+      [
+        control(toggleButton({ label: 'Bold', icon: 'bold', keys: 'Mod-b' }), {
+          run: run('toggleStrong'),
+          pressed: (s) => markActive(s, 'strong'),
+        }),
+        control(toggleButton({ label: 'Italic', icon: 'italic', keys: 'Mod-i' }), {
+          run: run('toggleEm'),
+          pressed: (s) => markActive(s, 'em'),
+        }),
+        control(toggleButton({ label: 'Inline code', icon: 'code', keys: 'Mod-e' }), {
+          run: run('toggleCode'),
+          pressed: (s) => markActive(s, 'code'),
+        }),
+        control(link.trigger, {
+          run: () => {
+            link.toggle()
+            return false
+          },
+        }),
+      ],
+    ],
+    [
+      'Blocks',
+      [
+        control(toggleButton({ label: 'Quote', icon: 'blockquote', keys: 'Mod-Shift-b' }), {
+          run: run('toggleBlockquote'),
+          pressed: (s) => within(s, 'blockquote'),
+        }),
+        control(
+          toggleButton({ label: 'Bulleted list', icon: 'bullet-list', keys: 'Mod-Shift-8' }),
+          {
+            run: run('toggleBulletList'),
+            pressed: (s) => within(s, 'bullet_list'),
+          },
+        ),
+        control(
+          toggleButton({ label: 'Numbered list', icon: 'ordered-list', keys: 'Mod-Shift-7' }),
+          { run: run('toggleOrderedList'), pressed: (s) => within(s, 'ordered_list') },
+        ),
+        control(button({ label: 'Divider', icon: 'horizontal-rule' }), {
+          run: run('insertHorizontalRule'),
+        }),
+      ],
+    ],
+  ]
+
+  const element = document.createElement('div')
+  element.className = 'toolbar'
+  element.setAttribute('role', 'toolbar')
+  element.setAttribute('aria-label', 'Formatting')
+  // Groups are spaced rather than separated: a separator would dangle where the toolbar wraps.
+  groups.forEach(([name, controls]) => {
+    element.append(
+      toolbarGroup(
+        name,
+        controls.map((c) => c.element),
+      ),
+    )
+  })
+  const controls = groups.flatMap(([, list]) => list)
+  const buttons = controls.map((c) => c.element)
+
+  // One tab stop: the last focused button; the arrows move between buttons (APG toolbar).
+  let current = 0
+  const focusAt = (index: number) => {
+    current = (index + buttons.length) % buttons.length
+    buttons.forEach((b, i) => {
+      b.tabIndex = i === current ? 0 : -1
+    })
+    buttons[current]?.focus()
+  }
+  buttons.forEach((b, i) => {
+    b.tabIndex = i === 0 ? 0 : -1
+    b.addEventListener('focus', () => {
+      current = i
+      buttons.forEach((other, j) => {
+        other.tabIndex = j === i ? 0 : -1
+      })
+    })
+  })
+  element.addEventListener('keydown', (event) => {
+    const moves: Record<string, number> = {
+      ArrowRight: current + 1,
+      ArrowLeft: current - 1,
+      Home: 0,
+      End: buttons.length - 1,
+    }
+    const target = moves[event.key]
+    if (target === undefined) return
+    event.preventDefault()
+    focusAt(target)
+  })
+  for (const c of controls) {
+    // The editor keeps its selection while a button is pressed with the pointer.
+    c.element.addEventListener('mousedown', (event) => event.preventDefault())
+    c.element.addEventListener('click', () => {
+      if (c.element.getAttribute('aria-disabled') === 'true') return
+      if (c.run()) editor.view.focus()
+      update()
+    })
+  }
+
+  function update(): void {
+    const { state } = editor.view
+    for (const c of controls) {
+      if (c.pressed) c.element.setAttribute('aria-pressed', String(c.pressed(state)))
+      // aria-disabled, not disabled: the button stays reachable in the toolbar (APG).
+      if (c.enabled) c.element.setAttribute('aria-disabled', String(!c.enabled(state)))
+    }
+    link.trigger.setAttribute('aria-pressed', String(markActive(state, 'link')))
+  }
+  return { element, update }
+}
+
+export type LinkPanel = {
+  readonly element: HTMLElement
+  readonly trigger: HTMLButtonElement
+  toggle(): void
+}
+
+/** A disclosure under the toolbar: address field, apply, remove, cancel. */
+export function linkPanel(getEditor: () => Editor | undefined): LinkPanel {
+  const element = document.createElement('form')
+  element.id = 'link-panel'
+  element.className = 'panel'
+  element.setAttribute('aria-label', 'Link')
+  element.hidden = true
+  const field = formField('link-address', 'Address', 'https://example.org/')
+  const apply = button({ label: 'Apply', variant: 'primary' })
+  apply.type = 'submit'
+  const remove = button({ label: 'Remove link', variant: 'quiet' })
+  const cancel = button({ label: 'Cancel', variant: 'quiet' })
+  const actions = document.createElement('div')
+  actions.className = 'panel-actions'
+  actions.append(apply, remove, cancel)
+  element.append(field.element, actions)
+
+  const trigger = toggleButton({ label: 'Link', icon: 'link' })
+  trigger.setAttribute('aria-expanded', 'false')
+  trigger.setAttribute('aria-controls', element.id)
+
+  const close = () => {
+    element.hidden = true
+    trigger.setAttribute('aria-expanded', 'false')
+    field.error(null)
+    getEditor()?.view.focus()
+  }
+  const open = () => {
+    const editor = getEditor()
+    if (!editor) return
+    const { state } = editor.view
+    const type = state.schema.marks.link
+    const mark = type?.isInSet(state.selection.$from.marks())
+    field.input.value = mark ? String(mark.attrs.href) : ''
+    field.error(null)
+    element.hidden = false
+    trigger.setAttribute('aria-expanded', 'true')
+    field.input.focus()
+  }
+  element.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const outcome = getEditor()?.run('setLink', field.input.value.trim())
+    if (outcome === 'refused') {
+      field.error('Select some text first, and give an http, https, mailto or relative address.')
+    } else close()
+  })
+  remove.addEventListener('click', () => {
+    getEditor()?.run('unsetLink')
+    close()
+  })
+  cancel.addEventListener('click', close)
+  element.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close()
+    }
+  })
+  return { element, trigger, toggle: () => (element.hidden ? open() : close()) }
+}
+
+/** Renders the headless slash menu under the `/`, or above it, inside the viewport. */
+export function slashMenu(layer: HTMLElement, getEditor: () => Editor | undefined) {
+  return (state: MenuState): void => {
+    layer.replaceChildren()
+    const editor = getEditor()
+    if (!state.open || !editor || state.from === null) return
+    const panel = document.createElement('div')
+    panel.className = 'menu-panel'
+    if (state.items.length === 0) {
+      const empty = document.createElement('p')
+      empty.className = 'menu-empty'
+      empty.textContent = 'No result'
+      panel.append(empty)
+    } else {
+      const listbox = document.createElement('ul')
+      for (const [name, value] of Object.entries(state.attributes))
+        listbox.setAttribute(name, value)
+      for (const item of state.items) {
+        const option = menuOption(item)
+        option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
+        option.addEventListener('click', () => getEditor()?.menu.select(item.id))
+        listbox.append(option)
+      }
+      panel.append(listbox)
+    }
+    const hint = document.createElement('p')
+    hint.className = 'menu-hint'
+    hint.append(kbd('↑'), kbd('↓'), ' move ', kbd('Enter'), ' insert ', kbd('Esc'), ' close')
+    panel.append(hint)
+    layer.append(panel)
+
+    const caret = editor.view.coordsAtPos(state.from)
+    const { offsetWidth: width, offsetHeight: height } = layer
+    const below = caret.bottom + 4 + height <= window.innerHeight || caret.top - 4 - height < 0
+    const top = below ? caret.bottom + 4 : caret.top - 4 - height
+    layer.style.top = `${top + window.scrollY}px`
+    layer.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - width - 8)) + window.scrollX}px`
+    layer.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }
+}

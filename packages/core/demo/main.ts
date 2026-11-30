@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: CECILL-C
-// The demo page of core, for the manual criteria MC-1 and MC-2 (M1 specification): the editor
-// with the test block, a toolbar, a plain-DOM slash-menu renderer (D-6: it stays in the demo) and
-// the document as JSON, Markdown and server HTML. Offline: no request leaves the page.
-
+// The demo page of core, for the manual criteria MC-1 and MC-2 (M1 specification), built by
+// atomic design (maintainer's decision of 2026-11-30, 10:17): atoms.ts, molecules.ts and
+// organisms.ts, assembled here into the page template. The editor has the test block; the
+// document is shown as JSON, Markdown and server HTML. Plain DOM (D-6: the menu renderer stays in
+// the demo). Offline: no request leaves the page.
 import { renderHTML } from '../src/html.ts'
-import { createEditor, type Editor, type MenuState, type NodeJSON } from '../src/index.ts'
+import { createEditor, type Editor, type NodeJSON } from '../src/index.ts'
 import { getMarkdown } from '../src/markdown.ts'
 import { testBlock } from '../test/support/test-block.ts'
+import { editorToolbar, linkPanel, slashMenu } from './organisms.ts'
 
 const LONG_URL =
   'https://example.org/a/very/long/address/that/must/wrap/on/a/narrow/screen/without/scrolling/sideways?with=a&long=query&string=included'
@@ -51,56 +53,33 @@ const CONTENT: NodeJSON = {
 }
 
 const app = document.getElementById('app') as HTMLElement
-const element = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attributes: Record<string, string> = {},
-  content = '',
-): HTMLElementTagNameMap[K] => {
-  const created = document.createElement(tag)
-  for (const [name, value] of Object.entries(attributes)) created.setAttribute(name, value)
-  created.textContent = content
-  return created
-}
-
-const toolbar = element('div', { class: 'demo-toolbar', role: 'group', 'aria-label': 'Formatting' })
-const mount = element('div', { id: 'article', class: 'demo-editor' })
-const layer = element('div', { class: 'demo-menu-layer' })
-const outputs = element('div', { class: 'demo-outputs' })
-app.append(toolbar, mount, layer, outputs)
-
 let editor: Editor | undefined
 
-/** The slash-menu renderer: the listbox under the `/`, or above it, inside the viewport. */
-function renderMenu(state: MenuState): void {
-  layer.replaceChildren()
-  if (!state.open || !editor || state.from === null) return
-  if (state.items.length === 0) {
-    // Not an option: the listbox holds options only. The live region announces it too.
-    layer.append(element('p', { class: 'demo-empty' }, 'No result'))
-  } else {
-    const listbox = element('ul', state.attributes)
-    for (const item of state.items) {
-      const option = element('li', item.attributes, item.label)
-      option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
-      option.addEventListener('click', () => editor?.menu.select(item.id))
-      listbox.append(option)
-    }
-    layer.append(listbox)
-  }
-  const caret = editor.view.coordsAtPos(state.from)
-  const { offsetWidth: width, offsetHeight: height } = layer
-  const below = caret.bottom + 4 + height <= window.innerHeight || caret.top - 4 - height < 0
-  const top = below ? caret.bottom + 4 : caret.top - 4 - height
-  layer.style.top = `${top + window.scrollY}px`
-  layer.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - width - 8)) + window.scrollX}px`
-  layer.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
-}
+const header = document.createElement('header')
+header.className = 'page-header'
+const title = document.createElement('h1')
+title.textContent = 'belisama'
+const intro = document.createElement('p')
+intro.className = 'page-intro'
+intro.textContent = 'A free rich-text editor core. Type / for the insert menu.'
+header.append(title, intro)
+
+const link = linkPanel(() => editor)
+const mount = document.createElement('div')
+mount.id = 'article'
+mount.className = 'surface'
+const layer = document.createElement('div')
+layer.className = 'menu-layer'
+const outputs = document.createElement('section')
+outputs.className = 'outputs'
+outputs.setAttribute('aria-label', 'Document')
 
 const panels = (['JSON', 'Markdown', 'HTML'] as const).map((name) => {
-  const details = element('details')
-  details.append(element('summary', {}, name))
-  const pre = element('pre')
-  details.append(pre)
+  const details = document.createElement('details')
+  const summary = document.createElement('summary')
+  summary.textContent = name
+  const pre = document.createElement('pre')
+  details.append(summary, pre)
   outputs.append(details)
   return { name, pre }
 })
@@ -117,42 +96,26 @@ function showOutputs(current: Editor): void {
   }
 }
 
+let toolbar: ReturnType<typeof editorToolbar> | undefined
 editor = createEditor({
   mount,
   content: CONTENT,
   extensions: [testBlock],
   strings: { editorLabel: 'Article body' },
-  onMenu: renderMenu,
-  onChange: showOutputs,
+  onMenu: slashMenu(layer, () => editor),
+  onChange: (current) => {
+    showOutputs(current)
+    toolbar?.update()
+  },
 })
+toolbar = editorToolbar(editor, link)
+const bar = document.createElement('div')
+bar.className = 'bar'
+bar.append(toolbar.element, link.element)
+app.append(header, bar, mount, layer, outputs)
 showOutputs(editor)
-
-const BUTTONS: Array<[label: string, name: string, command: string, args?: unknown[]]> = [
-  ['B', 'Bold', 'toggleStrong'],
-  ['I', 'Emphasis', 'toggleEm'],
-  ['</>', 'Inline code', 'toggleCode'],
-  ['Link', 'Link', 'setLink'],
-  ['Unlink', 'Remove link', 'unsetLink'],
-  ['¶', 'Paragraph', 'setParagraph'],
-  ['H1', 'Heading 1', 'setHeading', [1]],
-  ['H2', 'Heading 2', 'setHeading', [2]],
-  ['H3', 'Heading 3', 'setHeading', [3]],
-  ['❝', 'Quote', 'toggleBlockquote'],
-  ['•', 'Bulleted list', 'toggleBulletList'],
-  ['1.', 'Numbered list', 'toggleOrderedList'],
-  ['—', 'Divider', 'insertHorizontalRule'],
-  ['↶', 'Undo', 'undo'],
-  ['↷', 'Redo', 'redo'],
-]
-for (const [label, name, command, args = []] of BUTTONS) {
-  const button = element('button', { type: 'button', 'aria-label': name, title: name }, label)
-  button.addEventListener('mousedown', (event) => event.preventDefault()) // keeps the selection
-  button.addEventListener('click', () => {
-    if (!editor) return
-    const extra = command === 'setLink' ? [window.prompt('Address', 'https://')] : args
-    if (command === 'setLink' && !extra[0]) return
-    editor.run(command, ...extra)
-    editor.view.focus()
-  })
-  toolbar.append(button)
-}
+toolbar.update()
+// The toolbar follows the selection too, not only the document.
+const follow = () => toolbar?.update()
+document.addEventListener('selectionchange', follow)
+for (const type of ['keyup', 'mouseup', 'focus']) editor.view.dom.addEventListener(type, follow)

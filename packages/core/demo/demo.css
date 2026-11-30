@@ -1,75 +1,447 @@
 /* SPDX-License-Identifier: CECILL-C */
-/* The demo page only (M1-T11): mobile-first, no width breakpoint, controls of the target size. */
+/*
+ * The demo page only (atomic design, maintainer's decision of 2026-11-30, 10:17): tokens, then
+ * atoms, molecules, organisms and the page template. Mobile-first, no width breakpoint, controls
+ * of the target size, light and dark schemes, reduced motion respected.
+ */
+
+/* Tokens */
+:root {
+  color-scheme: light dark;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-text: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace;
+  --color-page: #f6f5f2;
+  --color-surface: #ffffff;
+  --color-raised: #ffffff;
+  --color-text: #1c1b19;
+  --color-muted: #5f5b54;
+  --color-border: #d9d5cc;
+  --color-hover: #efece6;
+  --color-accent: #1d4ed8;
+  --color-accent-text: #ffffff;
+  --color-accent-soft: #e3eafd;
+  --color-danger: #b42318;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.12);
+  --focus-ring: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent);
+  --duration: 120ms;
+  /* core's own properties, mapped to the tokens */
+  --belisama-active-background: var(--color-accent);
+  --belisama-active-color: var(--color-accent-text);
+  --belisama-menu-background: var(--color-raised);
+  --belisama-menu-color: var(--color-text);
+  --belisama-menu-border: var(--color-border);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: #161615;
+    --color-surface: #1f1f1d;
+    --color-raised: #2a2a27;
+    --color-text: #ecebe7;
+    --color-muted: #a9a59c;
+    --color-border: #3d3c38;
+    --color-hover: #34332f;
+    --color-accent: #8fb0ff;
+    --color-accent-text: #0b1530;
+    --color-accent-soft: #24324f;
+    --color-danger: #ff8f84;
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration: 0ms;
+  }
+}
+
 body {
   margin: 0;
-  font:
-    1rem / 1.5 system-ui,
-    sans-serif;
+  background: var(--color-page);
+  color: var(--color-text);
+  font: 1rem / 1.5 var(--font-ui);
 }
 
-#app {
-  box-sizing: border-box;
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 1rem;
+/* Atoms */
+.icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.demo-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-bottom: 0.5rem;
-}
-
-.demo-toolbar button {
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   min-width: var(--belisama-target-size);
   min-height: var(--belisama-target-size);
-  padding: 0 0.5rem;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--duration),
+    color var(--duration);
+}
+
+.button:hover {
+  background: var(--color-hover);
+}
+
+.button[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.button[aria-disabled="true"] {
+  color: var(--color-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button-primary {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.button-primary:hover {
+  background: var(--color-accent);
+  filter: brightness(1.08);
+}
+
+.button-quiet {
+  color: var(--color-muted);
+}
+
+.button-short {
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
+}
+
+.button:focus-visible,
+summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The tooltip: a visual echo of the accessible name and shortcut. */
+.button[data-tooltip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 50%;
+  z-index: 20;
+  translate: -50% 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.separator {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-2) var(--space-1);
+  background: var(--color-border);
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 1.25rem;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 0.25rem;
+  font: 0.75rem / 1.25rem var(--font-mono);
+  text-align: center;
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--belisama-target-size);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: inherit;
   font: inherit;
 }
 
-.demo-editor .belisama-editor {
-  min-height: 12rem;
-  padding: 0.75rem;
-  border: 1px solid GrayText;
-  border-radius: 0.375rem;
+.input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
-.demo-editor .belisama-editor:focus-visible {
-  outline: 3px solid #1d4ed8;
-  outline-offset: 2px;
+.input[aria-invalid="true"] {
+  border-color: var(--color-danger);
 }
 
-.demo-editor .test-block-view {
-  padding: 0.5rem 0.75rem;
-  border-left: 4px solid #6b7280;
+/* Icon-only buttons are square. */
+.button:has(.icon):not(:has(span)) {
+  padding: 0;
+}
+
+/* Molecules */
+.toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.field-error {
+  margin: var(--space-1) 0 0;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+/* Organisms */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.surface .belisama-editor {
+  min-height: 18rem;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--color-surface);
+  font: 1.0625rem / 1.7 var(--font-text);
+  outline: none;
+}
+
+.surface .belisama-editor:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.surface :is(h1, h2, h3) {
+  font-family: var(--font-ui);
+  line-height: 1.25;
+  margin: 1.5em 0 0.5em;
+}
+
+.surface h1 {
+  font-size: 1.875rem;
+}
+
+.surface h2 {
+  font-size: 1.5rem;
+}
+
+.surface h3 {
+  font-size: 1.25rem;
+}
+
+.surface .belisama-editor > :first-child {
+  margin-top: 0;
+}
+
+.surface p {
+  margin: 0 0 0.9em;
+}
+
+.surface :is(ul, ol) {
+  margin: 0 0 0.9em;
+  padding-left: 1.5em;
+}
+
+.surface li > p {
+  margin: 0.2em 0;
+}
+
+.surface blockquote {
+  margin: 0 0 0.9em;
+  padding: 0.25em 0 0.25em 1em;
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-muted);
   font-style: italic;
 }
 
-.demo-menu-layer {
+.surface code {
+  padding: 0.1em 0.3em;
+  border-radius: 0.25rem;
+  background: var(--color-hover);
+  font: 0.875em var(--font-mono);
+}
+
+.surface a {
+  color: var(--color-accent);
+  text-underline-offset: 0.15em;
+}
+
+.surface hr {
+  margin: 1.5em 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.surface hr.ProseMirror-selectednode {
+  outline-offset: 4px;
+}
+
+.surface .test-block-view {
+  margin: 0 0 0.9em;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-page);
+  color: var(--color-muted);
+  font: 0.9375rem var(--font-ui);
+}
+
+.menu-layer {
   position: absolute;
   z-index: 10;
   top: 0;
   left: 0;
 }
 
-.demo-empty {
+.menu-panel {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-raised);
+}
+
+.menu-panel .belisama-menu {
+  border: none;
+  border-radius: 0;
+  min-width: 14rem;
+}
+
+.menu-panel .belisama-menu-option {
+  gap: var(--space-3);
+}
+
+.menu-empty {
   margin: 0;
-  padding: 0.5rem 0.75rem;
-  background: Canvas;
-  border: 1px solid GrayText;
-  border-radius: 0.375rem;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-muted);
 }
 
-.demo-outputs pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 0.875rem;
+.menu-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
 
-.demo-outputs summary {
+/* Template */
+#app {
+  box-sizing: border-box;
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3) var(--space-6);
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+.page-intro {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--color-muted);
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-bottom: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface);
+}
+
+.outputs {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.outputs details {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.outputs summary {
   display: list-item;
   min-height: var(--belisama-target-size);
+  padding: 0 var(--space-4);
   line-height: var(--belisama-target-size);
+  font-weight: 600;
   cursor: pointer;
+}
+
+.outputs pre {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.8125rem / 1.5 var(--font-mono);
 }
