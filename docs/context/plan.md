@@ -330,6 +330,21 @@ Automated, on happy-dom under Bun and Node, offline; each has a test whose name 
 
 M2 exits when every criterion above has a green test under both runners, NFR-B1 to NFR-B3 hold, MC-3 is recorded and the maintainer accepts the M2 report.
 
+## M5 — specification (proposed)
+
+M5 starts with [ADR 0005](../decisions/0005-suggestions-dictation-ai.md), **proposed** on 2026-11-30 at 16:50 (the maintainer asked at 16:36 to start M5 as soon as possible). Its criteria IDs (FR-S…, FR-D…, FR-AI…) are written here once the ADR has been reviewed and accepted.
+
+| Task | Content | Owner | Depends on |
+|---|---|---|---|
+| M5-T1 | ADR 0005, independently reviewed | Agent; acceptance by the maintainer | — |
+| M5-T2 | `core/suggestions`: data, validation, show (changeset decorations), map and staleness | Agent | M5-T1 accepted |
+| M5-T3 | Apply, ignore, outcomes, compositions, keyboard, announcements, styles | Agent | M5-T2 |
+| M5-T4 | `core/dictation` | Agent | M5-T1 accepted |
+| M5-T5 | `@belisama/ai` (depends on the maintainer's answer to the ADR's question 2) | Agent | M5-T2, M5-T4 |
+| M5-T6 | Demo with a fake suggestion source and fake dictation; READMEs; gates; independent judge; M5 report | Agent | M5-T3, M5-T4 |
+| M5-T7 | Vue suggestion controls | Maintainer | M5-T3, M3 |
+| M5-T8 | MC-4 (keyboard and screen-reader review of suggestions, default keys on AZERTY, dictation during a composition) | Maintainer | M5-T6 |
+
 ## Publication readiness
 
 The maintainer's answers of 2026-11-30 at 16:36: the first consumer depends on belisama package by package through npm; the npm scope `@belisama` is reserved now; the repository is public on GitHub, on his personal account. Each step that leaves this machine waits for his explicit approval in the conversation.

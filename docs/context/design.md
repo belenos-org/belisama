@@ -134,9 +134,9 @@ Whether `vue` may depend on `blocks` (to ship Vue node views for generic blocks)
 1. ~~**Foundation**~~: ProseMirror directly or Tiptap's MIT core. *Decided by [ADR 0002](../decisions/0002-editing-foundation.md) (accepted on 2026-11-30 at 00:03): ProseMirror directly.*
 2. **Markdown parser** and the mapping of custom blocks (directives, fenced blocks or HTML comments). *Parser decided by ADR 0002: `prosemirror-markdown`. The spike mapped its figure to a paragraph holding one image, `![alt](src "caption")`; the mapping of other blocks stays open for M2.*
 3. **HTML rendering on the server**: `DOMSerializer` with a server-side document implementation, or a pure JSON-to-HTML renderer.
-4. **Replacement shape** (AI milestone): text only at first, or fragments from the start.
-5. **Undo granularity** of dictation (AI milestone): one step per committed phrase, or merged with typing.
+4. **Replacement shape** (AI milestone): text only at first, or fragments from the start. *Proposed in [ADR 0005](../decisions/0005-suggestions-dictation-ai.md) (2026-11-30, 16:50): both, with text anchoring (`expected`) instead of `baseVersion`.*
+5. **Undo granularity** of dictation (AI milestone): one step per committed phrase, or merged with typing. *Proposed in ADR 0005: one undo step per commit.*
 6. **Test environment for DOM tests** (a DOM implementation in Node and Bun) and the end-to-end tool for IME and mobile. *DOM decided by ADR 0002: happy-dom; the end-to-end tool stays for M4. Narrow screens are checked by hand in Chrome DevTools device mode (2026-11-30, 00:03).*
 7. ~~**Size targets**~~ for each package. *Decided by ADR 0002.*
 8. **Whether `vue` ships node views for the generic blocks** or leaves them to the application.
-9. **The AI package** (`@belisama/ai`, provisional name): its scope, whether it builds on `@lugos/*`, how its calls go through adapters the host controls, and which SDK-free mechanisms (suggestion diff, dictation insertion) live in `core` instead. ADR at the start of the AI milestone (M5).
+9. **The AI package** (`@belisama/ai`, provisional name): its scope, whether it builds on `@lugos/*`, how its calls go through adapters the host controls, and which SDK-free mechanisms (suggestion diff, dictation insertion) live in `core` instead. ADR at the start of the AI milestone (M5). *Proposed in ADR 0005: the mechanisms in `core` behind `./suggestions` and `./dictation`; `@belisama/ai` only adapts model answers and transcripts, with `@lugos/core` as a peer.*
