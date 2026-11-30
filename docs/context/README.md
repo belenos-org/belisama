@@ -11,7 +11,7 @@ This folder gives a new working session (human or AI agent) everything it needs 
 7. [environment.md](environment.md) — machine, toolchain, identities, and what needs explicit approval.
 8. `local.md`, if present. It is git-ignored and holds private research notes and local paths. It is never committed.
 
-## Current state (2026-11-30, 16:59 CET)
+## Current state (2026-11-30, 16:58 CET)
 
 - **Repository.** It is local only: branch `main`, **no remote**. Nothing is published. At 16:36 the maintainer chose a public GitHub repository on his personal account (`bioinfornatics/belisama`), npm consumption package by package, and the reservation of the npm scope `@belisama`, which he creates on npmjs.com (the command line cannot). Creating the repository, pushing and publishing still wait for his explicit approval ([publication readiness](plan.md#publication-readiness): P-T1 done at 16:46).
 - **Contents.** `README.md` (intended features), `AGENTS.md`, the CeCILL-C licence (`LICENSE` in English, `LICENSE.fr` in French, identical to lugos), `CONTRIBUTING.md`, `SECURITY.md`, `.gitignore`, `.editorconfig`, this folder, [ADR 0001](../decisions/0001-foundations.md), the M0 workspace and tooling (`package.json`, `bun.lock`, `dependency-graph.json`, `packages/core`, `scripts/`, `.github/`, `.changeset/`), the two spike variants (`spikes/`, removed at M1-T12 after commit `6fc5814`; Git history keeps them), the [spike report](../spikes/m0-spike-report.md) and the accepted [ADR 0002](../decisions/0002-editing-foundation.md).
