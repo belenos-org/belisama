@@ -9,6 +9,7 @@ Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering 
 - belisama is released under CeCILL-C v1.0. By contributing, you agree that your contribution is released under the same licence.
 - Every commit must carry a `Signed-off-by:` line certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/). Add it with `git commit -s`. The `dco` stage of `scripts/ci-local.sh` refuses commits without it.
 - Every source file (`.ts`, `.js`, `.mjs`, `.vue`) starts with `// SPDX-License-Identifier: CECILL-C` (or `<!-- SPDX-License-Identifier: CECILL-C -->` in a Vue single-file component), and every `package.json` declares `"license": "CECILL-C"`.
+- Every package directory holds byte-identical copies of the root `LICENSE` and `LICENSE.fr`, listed in its `files`, so that each npm archive carries the licence text. The SPDX check fails when a copy is missing or differs: copy the root files again.
 
 ## Workflow
 

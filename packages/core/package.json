@@ -5,6 +5,16 @@
   "description": "Schema, commands, plugins, serialisers and the extension API of the belisama editor.",
   "type": "module",
   "license": "CECILL-C",
+  "author": "Jonathan Mercier",
+  "homepage": "https://github.com/bioinfornatics/belisama/tree/main/packages/core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bioinfornatics/belisama.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/bioinfornatics/belisama/issues"
+  },
   "sideEffects": [
     "**/*.css"
   ],
@@ -25,7 +35,9 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "LICENSE.fr"
   ],
   "dependencies": {
     "prosemirror-commands": "1.7.2",

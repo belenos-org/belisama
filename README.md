@@ -4,7 +4,7 @@
 
 `belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Later, in an optional AI milestone, suggestions — whether they come from a person or from a model — will be shown as a readable diff and applied or ignored in one step.
 
-> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. This README describes the intended feature set; nothing is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come afterwards, in a separate and optional milestone (M5).
+> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. This README describes the intended feature set; nothing is published, and names and signatures may change before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come in a separate and optional milestone (M5), which starts with its ADR as soon as possible.
 
 ---
 
@@ -19,6 +19,21 @@ belisama exists so that editing does not come with a toll. Its goal is an **edit
 - **JSON is the canonical format.** A document is stored as validated JSON that does not depend on any framework. Markdown import and export are provided for interchange.
 - **Accessible, mobile-first and IME-safe.** Every menu and popup works with the keyboard and is announced to screen readers. The layout is responsive, designed from a phone-sized screen up, and belisama's own controls are sized for touch. The document is never modified during an input-method composition, so programmatic changes — and, later, dictation and suggestions — do not break typing in any language.
 - **Mechanisms, not policies.** belisama knows nothing about your content model, your users or your AI provider. It provides the extension points; your application decides.
+
+### Why another editor?
+
+belisama stands on [ProseMirror](https://prosemirror.net/), by Marijn Haverbeke, under the MIT licence: most of its editing model comes from there. Good free editors already exist — Lexical, Milkdown, Editor.js, Quill and others — and if one of them fits your needs, use it. belisama exists for a gap we kept running into when building an editor for structured articles:
+
+- **Reviewing changes is where the toll usually sits.** Suggestions that a person accepts or rejects — track changes, and the AI rewrites built on them — are paid in the main editor kits. Tiptap's core is MIT, but Track Changes, Comments and the AI Toolkit are paid extensions installed from a private registry with a token. BlockNote's core is under MPL-2.0, but its AI package, `@blocknote/xl-ai`, is under "GPL-3.0 OR PROPRIETARY". CKEditor 5 and TinyMCE 8 are offered under the GNU GPL (version 2 or later) or commercial terms. belisama will build that layer as free software, in the same repository, under the same licence (milestone M5).
+- **Free all the way down.** Not only the editor: every dependency, development tools included, is under a permissive free licence, and a check enforces it on every commit.
+- **Structured articles, JSON first.** A validated JSON document with Markdown interchange, generic blocks (figure, gallery, quote, embed) and an extension API for your own, on a framework-agnostic core with a thin Vue 3 adapter.
+- **Accessibility, mobile-first layout and IME safety are requirements**, each backed by tests, not features for later.
+
+These facts were checked on the npm registry and on the vendors' own pages on 2026-11-30. Offers change: if one is out of date, please open an issue and we will correct it.
+
+### belisama and lugos
+
+[lugos](https://github.com/bioinfornatics/lugos) is a sibling project by the same maintainer: a small free-software TypeScript SDK for AI agents, under the same licence and the same rules — no toll, no telemetry, every outside service behind an adapter that the application supplies. The two stand alone. `core`, `blocks` and `vue` never depend on lugos, and lugos never depends on belisama. Only the optional AI package of milestone M5 may build on lugos, so that suggestions made by a model reach the editor through adapters that the application controls, and are reviewed like any other suggestion.
 
 ---
 
@@ -158,7 +173,17 @@ Planned after the non-AI editor (M0 to M4), as milestone M5. `core`, `blocks` an
 | M2 | `blocks`: figure, gallery, quote, embed |
 | M3 | `vue`: the Vue 3 adapter |
 | M4 | Hardening: accessibility, mobile, IME, end-to-end tests, guides |
-| M5 (later, optional) | AI: suggestions in diff applied or ignored, dictation at the cursor, and the optional `@belisama/ai` package, possibly built on lugos (its own ADR at the start of the milestone) |
+| M5 (optional; it starts with its ADR as soon as possible) | AI: suggestions in diff applied or ignored, dictation at the cursor, and the optional `@belisama/ai` package, possibly built on lugos (its own ADR at the start of the milestone) |
+
+## Community
+
+belisama is meant to be built in the open, with the people who use it.
+
+- **A promise that does not change.** Every feature, now and later, is free software in this repository. There will be no paid tier, no "pro" package and no hosted service to unlock: what you contribute stays free for everyone.
+- **Decisions in the open.** Design decisions are recorded as ADRs in [`docs/decisions/`](docs/decisions/), with their context, options and consequences. Proposals are welcome as issues.
+- **Ways to help.** Try it and report what breaks, especially input methods, screen readers and narrow screens. Build blocks for your own content model with the public extension API and share them as your own packages. Improve the documentation and the default strings. Review accessibility.
+- **Where.** The public repository, issues and discussions will be on GitHub under [`bioinfornatics`](https://github.com/bioinfornatics). Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+- **Governance.** For now, one maintainer, Jonathan Mercier, takes the decisions and records the reasons. As regular contributors arrive, the way decisions are taken will be revisited in an ADR.
 
 ## Contributing
 

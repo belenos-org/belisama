@@ -5,6 +5,16 @@
   "description": "Generic blocks of the belisama editor: figure, gallery, quote with attribution and embed.",
   "type": "module",
   "license": "CECILL-C",
+  "author": "Jonathan Mercier",
+  "homepage": "https://github.com/bioinfornatics/belisama/tree/main/packages/blocks#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bioinfornatics/belisama.git",
+    "directory": "packages/blocks"
+  },
+  "bugs": {
+    "url": "https://github.com/bioinfornatics/belisama/issues"
+  },
   "sideEffects": [
     "**/*.css"
   ],
@@ -17,7 +27,9 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "LICENSE.fr"
   ],
   "dependencies": {
     "@belisama/core": "workspace:*",
