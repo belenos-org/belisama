@@ -124,6 +124,20 @@ Observed in the pinned Bun image with prosemirror-model 1.25.13 (and read in its
 - `NodeType.createAndFill()` without attributes passes `null` to `computeAttrs`, which reads `value && value[name]`: a required attribute (no `default`) gets `null` instead of raising "No value supplied for attribute". With an attribute object that lacks the attribute, it does raise. `MarkType.create()` takes the same path.
 - `Node.check()` runs `checkAttrs`, which refuses attributes that the type does not declare ("Unsupported attribute").
 
+## 1g. Vue 3 component libraries, verified for the maintainer's question on the UI (2026-11-30, 10:06 CET)
+
+Read from the npm registry (`registry.npmjs.org`, latest dist-tag) and unpkg on 2026-11-30. Transitive licences are those of each dependency's latest version, an approximation of a real install.
+
+| Package | Latest (date) | Licence | Notes |
+|---|---|---|---|
+| `reka-ui` | 2.12.0 (2026-11-27) | MIT | Headless, successor of `radix-vue` (1.9.17, last release 2025-02-28). 18 packages in its tree: 14 MIT, 3 Apache-2.0 (`@internationalized/date`, `@internationalized/number`, `@swc/helpers`), 1 0BSD (`tslib`); no install script. Exports `ToolbarRoot`, `ToggleGroupRoot`, `DropdownMenuRoot`, `PopoverRoot`, `TooltipRoot`, `DialogRoot`, `ListboxRoot`, `ComboboxRoot`, `Separator`, `Label`, `VisuallyHidden`. 13,257,732 downloads from 2026-10-31 to 2026-11-29. Repository github.com/unovue/reka-ui. |
+| `@ark-ui/vue` | 5.40.1 (2026-11-23) | MIT | Headless, on Zag.js state machines. 89 packages in its tree: 86 MIT, 3 Apache-2.0. 189,419 downloads over the same month. |
+| `@headlessui/vue` | 1.7.23 (2024-09-09) | MIT | No release for more than two years. |
+| `vuetify` | 4.3.5 (2026-11-26) | MIT | Styled (Material Design). |
+| `quasar` | 2.36.0 (2026-11-26) | MIT | Styled framework. |
+| `@nuxt/ui` | 4.13.1 (2026-11-23) | MIT | Built on `reka-ui` and Tailwind CSS; depends on Nuxt modules and on `@tiptap/*` (its own editor component). |
+| `primevue` | 5.0.6 (2026-11-27) | `SEE LICENSE IN LICENSE.md` | **Commercial since version 5**: its LICENSE.md (unpkg) describes "a family of commercial UI libraries by PrimeTek Informatics", a free Community License only below revenue, staff and funding limits, a paid Commercial License, and "A valid license key is required"; it depends on `@primeui/license-manager`. Refused by AGENTS.md principle 2 (`SEE LICENSE IN`, licence key). |
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
