@@ -16,11 +16,13 @@ export {
   type NodeDefinition,
   type NodeViewContext,
   type NodeViewFactory,
+  type SlashEntry,
   type Validator,
 } from './definitions.ts'
 export { createEditor, type Editor, type EditorOptions } from './editor.ts'
 export { ConfigurationError, DocumentError } from './errors.ts'
 export type { NodeJSON } from './json.ts'
+export type { MenuItem, MenuState } from './menu.ts'
 export { defaultStrings, type Strings } from './strings.ts'
 
 /** The npm name of this package. */

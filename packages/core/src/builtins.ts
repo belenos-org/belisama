@@ -68,6 +68,15 @@ const paragraph = defineNode({
   markdown: { commonmark: 'paragraph' },
   commands: { setParagraph: () => onNode('paragraph', (type) => setBlockType(type)) },
   keymap: { 'Mod-Alt-0': onNode('paragraph', (type) => setBlockType(type)) },
+  slash: [
+    {
+      id: 'paragraph',
+      label: (strings) => strings.slashParagraph,
+      keywords: ['paragraph', 'text'],
+      icon: 'paragraph',
+      command: onNode('paragraph', (type) => setBlockType(type)),
+    },
+  ],
 })
 
 function checkLevels(levels: readonly number[]) {
@@ -118,6 +127,13 @@ function heading(levels: readonly number[]): NodeDefinition {
         : `level must be one of ${levels.join(', ')}`,
     commands: { setHeading: (level: number) => setHeading(level) },
     keymap: Object.fromEntries(levels.map((level) => [`Mod-Alt-${level}`, setHeading(level)])),
+    slash: levels.map((level) => ({
+      id: `heading-${level}`,
+      label: (strings) => strings.slashHeading(level),
+      keywords: ['heading', 'title', `h${level}`],
+      icon: `heading-${level}`,
+      command: setHeading(level),
+    })),
     inputRules: (type) =>
       levels.map((level) =>
         textblockTypeInputRule(new RegExp(`^#{${level}}\\s$`), type, { level }),
@@ -150,6 +166,15 @@ const blockquote = defineNode({
   markdown: { commonmark: 'blockquote' },
   commands: { toggleBlockquote: () => toggleBlockquote },
   keymap: { 'Mod-Shift-b': toggleBlockquote },
+  slash: [
+    {
+      id: 'blockquote',
+      label: (strings) => strings.slashBlockquote,
+      keywords: ['quote', 'blockquote', 'citation'],
+      icon: 'blockquote',
+      command: toggleBlockquote,
+    },
+  ],
   inputRules: (type) => [wrappingInputRule(/^\s*>\s$/, type)],
 })
 
@@ -175,6 +200,15 @@ const bulletList = defineNode({
   markdown: { commonmark: 'bullet_list' },
   commands: { toggleBulletList: () => toggleList('bullet_list') },
   keymap: { 'Mod-Shift-8': toggleList('bullet_list') },
+  slash: [
+    {
+      id: 'bullet-list',
+      label: (strings) => strings.slashBulletList,
+      keywords: ['bullet', 'list', 'unordered'],
+      icon: 'bullet-list',
+      command: toggleList('bullet_list'),
+    },
+  ],
   inputRules: (type) => [wrappingInputRule(/^\s*[-+*]\s$/, type)],
 })
 
@@ -202,6 +236,15 @@ const orderedList = defineNode({
       : 'order must be a whole number from 0',
   commands: { toggleOrderedList: () => toggleList('ordered_list') },
   keymap: { 'Mod-Shift-7': toggleList('ordered_list') },
+  slash: [
+    {
+      id: 'ordered-list',
+      label: (strings) => strings.slashOrderedList,
+      keywords: ['numbered', 'ordered', 'list'],
+      icon: 'ordered-list',
+      command: toggleList('ordered_list'),
+    },
+  ],
   inputRules: (type) => [
     wrappingInputRule(
       /^(\d+)\.\s$/,
@@ -245,6 +288,15 @@ const horizontalRule = defineNode({
   spec: { group: 'block', parseDOM: [{ tag: 'hr' }], toDOM: () => ['hr'] },
   markdown: { commonmark: 'horizontal_rule' },
   commands: { insertHorizontalRule: () => insertNode('horizontal_rule') },
+  slash: [
+    {
+      id: 'horizontal-rule',
+      label: (strings) => strings.slashHorizontalRule,
+      keywords: ['divider', 'horizontal rule', 'separator'],
+      icon: 'horizontal-rule',
+      command: insertNode('horizontal_rule'),
+    },
+  ],
   inputRules: (type) => [ruleInput(type)],
 })
 

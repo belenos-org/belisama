@@ -7,6 +7,7 @@ import { guardComposition, type Outcome } from './composition.ts'
 import type { Definition, NodeViewFactory } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
+import { type MenuState, slashMenu } from './menu.ts'
 import { pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { defaultStrings, type Strings } from './strings.ts'
@@ -32,6 +33,10 @@ export type EditorOptions = {
   linkProtocols?: readonly string[]
   /** Node views that replace the definitions' own, by node name. */
   nodeViews?: Readonly<Record<string, NodeViewFactory>>
+  /** Called with the slash menu's state each time it changes, for the renderer. */
+  onMenu?: (state: MenuState) => void
+  /** Announces a text politely; without it, the editor creates its own live region. */
+  onAnnounce?: (text: string) => void
 }
 
 export type Editor = {
@@ -47,6 +52,14 @@ export type Editor = {
    * during a composition. Throws a `ConfigurationError` for an unknown command.
    */
   run(name: string, ...args: unknown[]): Outcome
+  /** The headless slash menu. */
+  readonly menu: {
+    state(): MenuState
+    /** Runs a listed entry in place of `/query`; queued during a composition. */
+    select(id: string): Outcome
+    /** Closes the menu and leaves the text as it is. */
+    close(): void
+  }
   /** Removes everything the editor added to the mount element. */
   destroy(): void
 }
@@ -65,7 +78,14 @@ export function createEditor(options: EditorOptions): Editor {
       ...(options.linkProtocols && { linkProtocols: options.linkProtocols }),
     },
   )
-  const plugins = pluginsOf(schema, definitions)
+  // The live region is made once the content is checked and the view exists (FR-J3).
+  let region: HTMLElement | undefined
+  const announce = (text: string) => {
+    if (options.onAnnounce) options.onAnnounce(text)
+    else if (region) region.textContent = text
+  }
+  const menu = slashMenu({ definitions, strings, idPrefix, onMenu: options.onMenu, announce })
+  const plugins = pluginsOf(schema, definitions, [menu.plugin])
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })
   const initial = stateFor(
     options.content === undefined ? undefined : documentFromJSON(schema, options.content),
@@ -86,11 +106,20 @@ export function createEditor(options: EditorOptions): Editor {
     },
   })
 
+  if (!options.onAnnounce) region = liveRegion(options.mount)
   const guard = guardComposition(view, options.onSettled)
 
   const editor: Editor = {
     view,
     idPrefix,
+    menu: {
+      state: () => menu.state(view),
+      select(id) {
+        if (!menu.state(view).items.some((item) => item.id === id)) return 'refused'
+        return guard.run('menu', () => menu.select(view, id)) // the range is mapped meanwhile
+      },
+      close: () => menu.close(view),
+    },
     run(name, ...args) {
       const factory = commands.get(name) as ((...args: unknown[]) => Command) | undefined
       if (!factory) throw new ConfigurationError(`no command is named ${JSON.stringify(name)}`)
@@ -109,7 +138,29 @@ export function createEditor(options: EditorOptions): Editor {
     destroy() {
       guard.destroy()
       view.destroy()
+      region?.remove()
     },
   }
   return editor
+}
+
+/** A visually hidden polite live region after the editable area (ADR 0003, section 6). */
+function liveRegion(mount: HTMLElement): HTMLElement {
+  const region = mount.ownerDocument.createElement('div')
+  region.setAttribute('aria-live', 'polite')
+  region.className = 'belisama-live'
+  // Set through the CSSOM, which a Content-Security-Policy without 'unsafe-inline' allows.
+  Object.assign(region.style, {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    margin: '-1px',
+    padding: '0',
+    border: '0',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+  })
+  mount.append(region)
+  return region
 }

@@ -18,8 +18,15 @@ const FRAME_KEYS: Readonly<Record<string, Command>> = {
   Backspace: undoInputRule,
 }
 
-/** Input rules first, then the frame's keys, the definitions' keys and ProseMirror's base keys. */
-export function pluginsOf(schema: Schema, definitions: readonly Definition[]): Plugin[] {
+/**
+ * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
+ * the frame's keys, the definitions' keys and ProseMirror's base keys.
+ */
+export function pluginsOf(
+  schema: Schema,
+  definitions: readonly Definition[],
+  inner: readonly Plugin[] = [],
+): Plugin[] {
   const rules: InputRule[] = []
   const bindings = new Map<string, Command[]>()
   for (const definition of definitions) {
@@ -45,5 +52,5 @@ export function pluginsOf(schema: Schema, definitions: readonly Definition[]): P
         handlers.some((handler) => handler(view, event)),
     },
   })
-  return [inputRules({ rules }), keyboard, cleanPaste(schema), history(), gapCursor()]
+  return [inputRules({ rules }), ...inner, keyboard, cleanPaste(schema), history(), gapCursor()]
 }

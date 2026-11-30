@@ -78,6 +78,40 @@ const ATTRIBUTE = /^[A-Za-z_][A-Za-z0-9_.-]*$/
 
 const refuse = (name: string, reason: string) => new ConfigurationError(`${name}: ${reason}`)
 
+/** Slash-entry ids become part of DOM ids (ADR 0003, section 6). */
+const SLASH_ID = /^[A-Za-z][A-Za-z0-9_-]*$/
+
+function checkSlash(definition: Definition, ids: Set<string>): void {
+  const slash: unknown = definition.kind === 'node' ? definition.slash : undefined
+  if (slash === undefined) return
+  const { name } = definition
+  if (!Array.isArray(slash)) throw refuse(name, 'slash must be a list of entries')
+  for (const entry of slash as Record<string, unknown>[]) {
+    const id = entry?.id
+    if (typeof id !== 'string' || !SLASH_ID.test(id)) {
+      throw refuse(
+        name,
+        'a slash entry needs an id of letters, digits, "-" and "_", such as "heading-1"',
+      )
+    }
+    const keywords = entry.keywords
+    if (
+      (typeof entry.label !== 'string' && typeof entry.label !== 'function') ||
+      typeof entry.command !== 'function' ||
+      (keywords !== undefined &&
+        !(Array.isArray(keywords) && keywords.every((k) => typeof k === 'string'))) ||
+      (entry.icon !== undefined && typeof entry.icon !== 'string')
+    ) {
+      throw refuse(
+        name,
+        `the slash entry "${id}" needs a label, a command, and keywords and an icon made of strings`,
+      )
+    }
+    if (ids.has(id)) throw refuse(name, `the slash entry "${id}" is declared twice`)
+    ids.add(id)
+  }
+}
+
 /** Checks the definitions and builds what the editor needs; throws a `ConfigurationError`. */
 export function register(
   extensions: readonly Definition[],
@@ -89,6 +123,7 @@ export function register(
   const builtinNames = new Set<string>([...RESERVED, ...builtins.map((d) => d.name)])
   const names = new Set<string>(RESERVED)
   const commands = new Map<string, CommandFactory>(FRAME_COMMANDS)
+  const slashIds = new Set<string>()
   for (const definition of definitions) {
     const { name } = definition
     if (!NAME.test(name)) {
@@ -106,6 +141,7 @@ export function register(
     if (names.has(name)) throw refuse(name, 'this name is defined twice')
     names.add(name)
     checkMarkdown(definition)
+    checkSlash(definition, slashIds)
     for (const [command, factory] of Object.entries(definition.commands ?? {})) {
       if (commands.has(command)) throw refuse(name, `the command "${command}" is declared twice`)
       commands.set(command, factory)

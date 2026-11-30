@@ -94,12 +94,26 @@ type Common = {
     readonly keymap?: Readonly<Record<string, Command>>;
 };
 /** A node type. `spec.toDOM` must return the array form, without style, handler or namespace. */
+/**
+ * An entry of the slash menu (ADR 0003, section 3). `id` is unique in the editor and becomes part
+ * of a DOM id; `label` is a literal or is read from the strings port; `keywords` also match the
+ * query; `icon` is an id that the renderer interprets; `command` runs once `/query` is removed.
+ */
+export type SlashEntry = {
+    readonly id: string;
+    readonly label: string | ((strings: Readonly<Strings>) => string);
+    readonly keywords?: readonly string[];
+    readonly icon?: string;
+    readonly command: Command;
+};
 export type NodeDefinition = Common & {
     readonly kind: 'node';
     readonly spec: NodeSpec;
     readonly nodeView?: NodeViewFactory;
     /** Input rules, made from the node type of the editor's schema. */
     readonly inputRules?: (type: NodeType) => readonly InputRule[];
+    /** Entries of the slash menu, in this order. */
+    readonly slash?: readonly SlashEntry[];
 };
 /** A mark type, with the same `toDOM` restriction as a node. */
 export type MarkDefinition = Common & {
@@ -139,6 +153,7 @@ import { EditorView } from 'prosemirror-view';
 import { type Outcome } from './composition.ts';
 import type { Definition, NodeViewFactory } from './definitions.ts';
 import { type NodeJSON } from './json.ts';
+import { type MenuState } from './menu.ts';
 import { type Strings } from './strings.ts';
 export type EditorOptions = {
     /** The element that receives the editable area. */
@@ -164,6 +179,10 @@ export type EditorOptions = {
     linkProtocols?: readonly string[];
     /** Node views that replace the definitions' own, by node name. */
     nodeViews?: Readonly<Record<string, NodeViewFactory>>;
+    /** Called with the slash menu's state each time it changes, for the renderer. */
+    onMenu?: (state: MenuState) => void;
+    /** Announces a text politely; without it, the editor creates its own live region. */
+    onAnnounce?: (text: string) => void;
 };
 export type Editor = {
     /** The ProseMirror view, for advanced hosts. */
@@ -178,6 +197,14 @@ export type Editor = {
      * during a composition. Throws a `ConfigurationError` for an unknown command.
      */
     run(name: string, ...args: unknown[]): Outcome;
+    /** The headless slash menu. */
+    readonly menu: {
+        state(): MenuState;
+        /** Runs a listed entry in place of `/query`; queued during a composition. */
+        select(id: string): Outcome;
+        /** Closes the menu and leaves the text as it is. */
+        close(): void;
+    };
     /** Removes everything the editor added to the mount element. */
     destroy(): void;
 };
@@ -208,10 +235,11 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 // index.d.ts
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
-export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, type Validator, } from './definitions.ts';
+export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export type { NodeJSON } from './json.ts';
+export type { MenuItem, MenuState } from './menu.ts';
 export { defaultStrings, type Strings } from './strings.ts';
 /** The npm name of this package. */
 export declare const packageName = "@belisama/core";
@@ -251,6 +279,46 @@ export declare const getMarkdown: (editor: Editor) => string;
  * during a composition, validated like JSON.
  */
 export declare const setMarkdown: (editor: Editor, markdown: string) => Outcome;
+// menu.d.ts
+import { Plugin } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import type { Definition } from './definitions.ts';
+import type { Strings } from './strings.ts';
+export type MenuItem = {
+    readonly id: string;
+    readonly label: string;
+    /** The entry's icon id, for the renderer. */
+    readonly icon: string | undefined;
+    readonly active: boolean;
+    /** `id`, `role` and `aria-selected`, for the option element. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+export type MenuState = {
+    readonly open: boolean;
+    /** The text typed after `/`. */
+    readonly query: string;
+    /** The document position of `/` while open, to place the listbox. */
+    readonly from: number | null;
+    /** The matching entries, in registration order. */
+    readonly items: readonly MenuItem[];
+    /** `id`, `role` and `aria-label`, for the listbox element. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+export type MenuOptions = {
+    readonly definitions: readonly Definition[];
+    readonly strings: Readonly<Strings>;
+    readonly idPrefix: string;
+    readonly onMenu: ((state: MenuState) => void) | undefined;
+    readonly announce: (text: string) => void;
+};
+export type Menu = {
+    readonly plugin: Plugin;
+    state(view: EditorView): MenuState;
+    /** Removes `/query` and runs the entry, in one transaction that starts an undo step (FR-L4). */
+    select(view: EditorView, id: string): boolean;
+    close(view: EditorView): void;
+};
+export declare function slashMenu(options: MenuOptions): Menu;
 // paste.d.ts
 import { Fragment, type Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
@@ -261,8 +329,11 @@ export declare function cleanPaste(schema: Schema): Plugin;
 import type { Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { Definition } from './definitions.ts';
-/** Input rules first, then the frame's keys, the definitions' keys and ProseMirror's base keys. */
-export declare function pluginsOf(schema: Schema, definitions: readonly Definition[]): Plugin[];
+/**
+ * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
+ * the frame's keys, the definitions' keys and ProseMirror's base keys.
+ */
+export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[]): Plugin[];
 // registry.d.ts
 import { Schema } from 'prosemirror-model';
 import { type SchemaOptions } from './builtins.ts';
@@ -280,6 +351,21 @@ export declare function register(extensions: readonly Definition[], nodeViews?: 
 export type Strings = {
     /** Accessible name of the editable area. */
     editorLabel: string;
+    /** Accessible name of the slash menu's listbox. */
+    menuLabel: string;
+    /** Announced when the menu opens. */
+    menuOpened: (count: number) => string;
+    /** Announced when the number of results changes. */
+    menuResults: (count: number) => string;
+    /** Announced when the menu closes. */
+    menuClosed: string;
+    /** Labels of the built-in slash entries. */
+    slashParagraph: string;
+    slashHeading: (level: number) => string;
+    slashBlockquote: string;
+    slashBulletList: string;
+    slashOrderedList: string;
+    slashHorizontalRule: string;
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;

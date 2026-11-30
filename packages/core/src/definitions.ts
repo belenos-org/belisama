@@ -84,12 +84,27 @@ type Common = {
 }
 
 /** A node type. `spec.toDOM` must return the array form, without style, handler or namespace. */
+/**
+ * An entry of the slash menu (ADR 0003, section 3). `id` is unique in the editor and becomes part
+ * of a DOM id; `label` is a literal or is read from the strings port; `keywords` also match the
+ * query; `icon` is an id that the renderer interprets; `command` runs once `/query` is removed.
+ */
+export type SlashEntry = {
+  readonly id: string
+  readonly label: string | ((strings: Readonly<Strings>) => string)
+  readonly keywords?: readonly string[]
+  readonly icon?: string
+  readonly command: Command
+}
+
 export type NodeDefinition = Common & {
   readonly kind: 'node'
   readonly spec: NodeSpec
   readonly nodeView?: NodeViewFactory
   /** Input rules, made from the node type of the editor's schema. */
   readonly inputRules?: (type: NodeType) => readonly InputRule[]
+  /** Entries of the slash menu, in this order. */
+  readonly slash?: readonly SlashEntry[]
 }
 
 /** A mark type, with the same `toDOM` restriction as a node. */

@@ -120,6 +120,8 @@ Reasons (sources read on 2026-11-30, [facts](../context/facts.md#1e-aria-mapping
 - Switching the editable area to `role="combobox"` while the menu is open. This is outside the ARIA 1.2 definition above, and it would change how the whole article body is announced in the middle of typing.
 - Moving DOM focus into the listbox, which would take focus out of the text and break IME and typing in the query.
 
+*Note of 2026-11-30, 09:34* (M1-T10, [decisions](../context/decisions.md)): a slash entry's `label` is a literal or a function of the strings, so that `slashHeading(level)` can depend on the level; the listbox and option attributes are given as plain objects in the menu state; a selection starts its own undo step.
+
 **Limit.** This mapping follows the specification. Whether screen readers announce the active option of a `textbox` as they do for a `combobox` is **not verified**. MC-2 checks it with a screen reader before M1 exits; if it fails, a new ADR revisits this section.
 
 **Consequence for FR-L5**, within the delegation of D-5: "with the expanded state and `aria-autocomplete="list"` as decided in D-5" becomes "with `aria-autocomplete="list"`; the opening and closing of the menu are announced through the polite live region; the editable area gets no `aria-expanded` and no change of `role`". The change of FR-L3 (keyboard behaviour) goes beyond D-5 and is [question 2](#settled-questions).

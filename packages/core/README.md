@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, and separate Markdown and HTML entries. The slash menu and the styles come with the next tasks. The API below changes with each M1 task.
+> **Status: pre-alpha, not published.** Milestone M1 is in progress ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md)): the editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, and separate Markdown and HTML entries. The styles and the demo come with the next task. The API below changes with each M1 task.
 
 ## Purpose
 
@@ -63,12 +63,14 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | Export | Kind | Description |
 |---|---|---|
 | `createEditor(options)` | function | Mounts an editor in `options.mount` and returns an `Editor`. Throws a `DocumentError` for invalid `content` and a `ConfigurationError` when neither `idPrefix` nor the mount element's `id` is given; in both cases the DOM is untouched. |
-| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued during a composition). |
-| `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `run(name, ...args)` (runs a definition's command: `refused` at once when it does not apply, `queued` during a composition; throws a `ConfigurationError` for an unknown name), `destroy()`. |
+| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued during a composition), `onMenu?` (called with the slash menu's `MenuState` each time it changes, for the renderer), `onAnnounce?` (announces a text politely; without it, the editor creates its own visually hidden live region after the editable area and removes it on `destroy`). |
+| `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `run(name, ...args)` (runs a definition's command: `refused` at once when it does not apply, `queued` during a composition; throws a `ConfigurationError` for an unknown name), `menu` (the [slash menu](#slash-menu): `state()`, `select(id)`, `close()`), `destroy()`. |
 | `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress: the change runs, in request order, after `compositionend`. |
 | `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). |
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
-| `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`. |
+| `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?` and `slash?` (slash-menu entries, see `SlashEntry`). |
+| `SlashEntry` | type | `id` (letters, digits, `-` and `_`, unique in the editor), `label` (a literal, or a function of the `Strings`), `keywords?` (also matched by the query), `icon?` (an id the renderer interprets), `command` (a ProseMirror command, run once `/query` is removed). |
+| `MenuState`, `MenuItem` | type | The slash menu's state: `open`, `query`, `from` (the position of `/`, to place the listbox), `items` (each with `id`, `label`, `icon`, `active` and the option's `attributes`) and the listbox's `attributes`. |
 | `baseDefinitions(options?)`, `SchemaOptions` | function, type | The built-in definitions for the schema options (`headingLevels`, `linkProtocols`), as `createEditor` registers them before the extensions. Throws a `ConfigurationError` for invalid options. |
 | `NodeDefinition`, `MarkDefinition`, `Definition` | type | What `defineNode` and `defineMark` return, frozen deeply. `spec.toDOM` must return the array form (`['tag', attributes?, ...children]`), with no DOM node, no `style` attribute, no `on*` handler, no namespaced tag or attribute, no element that runs code, styles or loads resources (`script`, `style`, `iframe`, `frame`, `frameset`, `object`, `embed`, `applet`, `link`, `meta`, `base`), no element whose content a browser reads as raw text (`textarea`, `title`, `noscript`, `xmp`, `noembed`, `noframes`, `plaintext`, `template`), where an attribute value could close it, no foreign content (`svg`, `math`, `animate`, `set`) and no resource attribute (`src`, `srcset`, `srcdoc`, `poster`, `action`, `formaction`, `background`, `data`, `ping`), so that the same definition can render on a server. Every render is checked. |
 | `MarkdownMapping`, `CustomMarkdown` | type | `'fenced'` (block nodes only), `{ loss: 'text' }` (marks and inline nodes only: export keeps the text), `{ commonmark: name }` (one of prosemirror-markdown's default CommonMark mappings: `paragraph`, `heading`, `blockquote`, `bullet_list`, `ordered_list`, `list_item`, `horizontal_rule`, `hard_break` for nodes; `em`, `strong`, `link`, `code` for marks) or a custom mapping (`parse`: prosemirror-markdown parse specifications by token name; `serialize`: its node or mark writer; typed loosely so that the main entry needs no Markdown type). |
@@ -77,8 +79,8 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `insertNode(name, attrs?)` | function | A command that inserts a node at the selection; refused when a required attribute is missing or when the node, or the content it is filled with, fails a validator. |
 | `NodeViewFactory`, `NodeViewContext` | type | A node view in plain DOM. The context holds `node`, `getPos()`, `view`, `strings` and `idPrefix`. |
 | `DocumentError` | class | A document that the schema or a validator refuses, or a non-document. The message names the node or mark. |
-| `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
-| `Strings`, `defaultStrings` | type, constant | Every user-facing text (`editorLabel`: the editable area's accessible name), with English defaults. |
+| `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a malformed or duplicate slash entry, a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
+| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), and the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`. |
 | `packageName` | constant | `'@belisama/core'`. |
 
 ## Base schema
@@ -183,6 +185,32 @@ const render = htmlRenderer({ extensions: [note] }) // build once, render many d
 | `HTMLOptions` | type | `extensions`, `headingLevels`, `linkProtocols`, as for `createEditor`. |
 
 Text escapes `&`, `<`, `>` and U+00A0; attribute values are double-quoted and escape `&` and `"`, as the DOM's serialisation does. Void elements have no closing tag. `href` and `cite` are checked against the link list once more, even for a node without a validator; a definition that renders an address from an attribute should still validate it, so that the editor and JSON load refuse it too. Node views are not used.
+
+## Slash menu
+
+The menu is headless: belisama keeps its state, handles its keys and sets the ARIA attributes of the editable area; the host or an adapter renders the listbox from `onMenu` and `editor.menu.state()`.
+
+- **Opening.** Typing `/` at the start of a text block or after white space (a hard break counts) opens the menu, outside inline code and code blocks, and never during a composition. `/` inside a word (`and/or`) stays text.
+- **Query.** The text between `/` and the caret filters the entries by their label and keywords, ignoring case and accents (`legende` finds "Légende"), in registration order. The menu closes when the query starts with white space, when the caret leaves it, when `/` is deleted, on `Escape`, on `editor.menu.close()` and when the editable area loses the focus. Text is never removed by closing.
+- **Keys** (only while open, and never for a key flagged `isComposing`): `ArrowDown` and `ArrowUp` move the active entry and stop at the first and last one; `Enter` runs the active entry; `Escape` closes the menu and leaves `/query`. `Home`, `End` and every other key stay with the caret. With no result, `Enter` and the arrows go to the document. Focus stays in the editable area.
+- **Selection.** `Enter` or `editor.menu.select(id)` (for a pointer click) removes `/query` and runs the entry's command in one transaction, which starts a new undo step: one undo brings back `/query`. `select` returns an `Outcome`: `refused` for an entry that is not listed, `queued` during a composition, and the queued selection runs on the range as it moved meanwhile.
+- **Built-in entries**, in order: `paragraph`, `heading-<level>` for each allowed level, `blockquote`, `bullet-list`, `ordered-list`, `horizontal-rule`; their labels come from the strings.
+
+| ARIA | While open | When closed |
+|---|---|---|
+| Editable area | Keeps `role="textbox"`; gains `aria-controls="<prefix>-menu"`, `aria-autocomplete="list"` and `aria-activedescendant="<prefix>-option-<id>"` when an entry is active. No `aria-expanded`. | The three attributes are removed. |
+| `MenuState.attributes` (listbox) | `id="<prefix>-menu"`, `role="listbox"`, `aria-label` from `strings.menuLabel`. | Not rendered. |
+| `MenuItem.attributes` (option) | `id="<prefix>-option-<id>"`, `role="option"`, `aria-selected` `true` for the active entry only. | Not rendered. |
+
+The opening ("Insert menu, 9 results"), each change of the number of results and the closing are announced politely. A renderer keeps the focus in the editable area: it never focuses an option and prevents the default of `mousedown` on options.
+
+```ts
+const editor = createEditor({
+  mount,
+  onMenu: (menu) => render(menu), // the host draws the listbox at view.coordsAtPos(menu.from)
+})
+option.addEventListener('click', () => editor.menu.select(item.id))
+```
 
 ## Composition and accessibility
 

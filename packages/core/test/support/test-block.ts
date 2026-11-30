@@ -51,6 +51,14 @@ export const testBlock = defineNode({
   commands: {
     insertTestBlock: (attrs?: Record<string, unknown>) => insertNode('test_block', attrs),
   },
+  slash: [
+    {
+      id: 'test-block',
+      label: 'Test block',
+      keywords: ['sample'],
+      command: insertNode('test_block', { title: 'From the menu', tone: 'loud' }),
+    },
+  ],
 })
 
 export const testMark = defineMark({

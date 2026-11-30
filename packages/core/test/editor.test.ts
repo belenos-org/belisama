@@ -54,11 +54,16 @@ describe('createEditor', () => {
 
   it('FR-G2: shows no default string when the host supplies every string', () => {
     const strings = Object.fromEntries(
-      Object.keys(defaultStrings).map((key) => [key, `[${key}]`]),
+      Object.entries(defaultStrings).map(([key, value]) => [
+        key,
+        typeof value === 'string' ? `[${key.toLowerCase()}]` : () => `[${key.toLowerCase()}]`,
+      ]),
     ) as unknown as Strings
     const { view } = open({ strings })
-    expect(view.dom.getAttribute('aria-label')).toBe('[editorLabel]')
-    for (const value of Object.values(defaultStrings)) expect(mount.outerHTML).not.toContain(value)
+    expect(view.dom.getAttribute('aria-label')).toBe('[editorlabel]')
+    for (const value of Object.values(defaultStrings)) {
+      if (typeof value === 'string') expect(mount.outerHTML).not.toContain(value)
+    }
   })
 
   it('uses English default strings when the host supplies none', () => {
