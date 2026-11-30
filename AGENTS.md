@@ -130,7 +130,12 @@ Local commits on `main` are fine. CI never publishes by itself.
 
 ## Asking the maintainer a question
 
-(Maintainer's rule of 2026-11-30, 01:00.) Before asking the maintainer anything, identify the subject and the fields of expertise it involves, and ask yourself whether the best experts of those fields would know the answer. If they would, decide as they would, record the decision with its reasoning and sources (dated, in `docs/context/decisions.md` or the relevant ADR), tell the maintainer in the next report, and continue without asking. Ask only for what experts cannot settle in his place: the actions listed above, writing code in `packages/vue`, starting the AI milestone, adding a package, product scope and purpose, and facts or checks that only he holds (for example the manual checklists). A decision taken this way stays open to his veto.
+(Maintainer's rule of 2026-11-30, 01:00, refined at 10:36.) The maintainer delegates the routine decisions that belong to the expertise needed for the work. Before asking him a clarifying question, for every task:
+
+1. Identify the decision to take, the fields of expertise it involves and the information that is missing.
+2. Ask whether an experienced specialist could take a reliable decision with the available context, the accessible sources and established practice. Check the relevant sources when they can fill the gap.
+3. If the decision can be taken, take it and continue. When several options are valid and the choice is reversible, take the one that best serves the maintainer's goal. Record the decision with its reasoning and sources (dated, in `docs/context/decisions.md` or the relevant ADR), state the assumption when it has a concrete effect on the result, and tell the maintainer in the next report. A decision taken this way stays open to his veto.
+4. Ask only when information or a preference that only he can give would change the result appreciably, or when his authorisation is needed: the actions listed above, writing code in `packages/vue`, starting the AI milestone, adding a package, product scope and purpose, and facts or checks that only he holds (for example the manual checklists). Then ask the most targeted question possible, and move on with whatever does not depend on the answer.
 
 ## Scope guard
 
