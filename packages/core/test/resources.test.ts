@@ -14,7 +14,7 @@ import {
 import { setMarkdown } from '../src/markdown.ts'
 import { closeAll, doc, open, p } from './support/editing.ts'
 import { UNSAFE_URLS } from './support/fixtures.ts'
-import { testCaption, testImage } from './support/test-image.ts'
+import { testCaption, testImage, testSource } from './support/test-image.ts'
 
 afterEach(closeAll)
 
@@ -44,16 +44,17 @@ const HOSTILE_SOURCES = [
   'blob:https://example.org/0b6f',
 ]
 
+const refused = (definition: Definition, reason: RegExp) => {
+  expect(() => open(doc(p('x')), { extensions: [definition] })).toThrow(ConfigurationError)
+  expect(() => open(doc(p('x')), { extensions: [definition] })).toThrow(reason)
+}
+
 describe('FR-R1: resource attributes', () => {
   it('FR-R1: a definition that declares src as an image resource renders it on img', () => {
     const editor = open(doc(image('/a.png'), p('x')), { extensions })
     expect(editor.view.dom.querySelector('img')?.getAttribute('src')).toBe('/a.png')
   })
 
-  const refused = (definition: Definition, reason: RegExp) => {
-    expect(() => open(doc(p('x')), { extensions: [definition] })).toThrow(ConfigurationError)
-    expect(() => open(doc(p('x')), { extensions: [definition] })).toThrow(reason)
-  }
   it('FR-R1: refuses src from a definition without resources, on another tag, and srcset', () => {
     refused(
       defineNode({
@@ -236,5 +237,71 @@ describe('FR-V1: nodeRefusal', () => {
     )
     const broken = schema.nodes.doc?.create(null, [schema.text('loose')])
     expect(broken && nodeRefusal(broken)).toMatch(/content/i)
+  })
+})
+
+describe('FR-R4: link attributes', () => {
+  const sourced = [testSource]
+  const source = (url: unknown) => ({ type: 'test_source', attrs: { url } })
+  const fence = (url: unknown) =>
+    `\`\`\`belisama:test_source\n${JSON.stringify({ attrs: { url } })}\n\`\`\``
+
+  it('FR-R4: allowed link targets, and no target, load, insert, paste, import and render', () => {
+    for (const url of ['https://example.org/a', 'mailto:a@example.org', '/a', '#part', null]) {
+      const editor = open(doc(p('x')), { extensions: sourced })
+      expect(editor.setJSON(doc(source(url), p('x'))), String(url)).toBe('done')
+      expect(editor.run('insertTestSource', { url })).toBe('done')
+      setMarkdown(editor, fence(url))
+      expect(editor.getJSON().content?.[0]).toEqual(source(url))
+      const html = renderHTML(doc(source(url)), { extensions: sourced })
+      expect(html).toBe(
+        url === null
+          ? '<a class="test-source">source</a>'
+          : `<a class="test-source" href="${url}">source</a>`,
+      )
+      closeAll()
+    }
+  })
+
+  it('FR-R4: hostile targets are refused like links on every path', () => {
+    for (const url of [...UNSAFE_URLS, 'https://example.org/\uFFFD', 'tel:+33100000000', 3]) {
+      const editor = open(doc(p('Start')), { extensions: sourced })
+      const before = JSON.stringify(editor.getJSON())
+      expect(() => editor.setJSON(doc(source(url))), JSON.stringify(url)).toThrow(DocumentError)
+      expect(editor.run('insertTestSource', { url }), JSON.stringify(url)).toBe('refused')
+      expect(JSON.stringify(editor.getJSON())).toBe(before)
+      if (typeof url === 'string') {
+        editor.view.pasteHTML(
+          `<p>before</p><a class="test-source" href="${url.replace(/"/g, '&quot;')}">s</a><p>after</p>`,
+        )
+        expect(JSON.stringify(editor.getJSON()), JSON.stringify(url)).not.toContain('test_source')
+      }
+      setMarkdown(editor, `${fence(url)}\n\nafter`)
+      expect(JSON.stringify(editor.getJSON()), JSON.stringify(url)).not.toContain('"test_source"')
+      expect(() => renderHTML(doc(source(url)), { extensions: sourced })).toThrow(DocumentError)
+      closeAll()
+    }
+  })
+
+  it('FR-R4: the schemes follow linkProtocols; a link attribute gives no right to write src', () => {
+    const url = 'tel:+33100000000'
+    const options = { extensions: sourced, linkProtocols: ['tel'] }
+    const editor = open(doc(p('x')), options)
+    expect(editor.setJSON(doc(source(url)))).toBe('done')
+    expect(renderHTML(doc(source(url)), options)).toContain(`href="${url}"`)
+    refused(
+      defineNode({
+        name: 'linked_image',
+        spec: {
+          group: 'block',
+          atom: true,
+          attrs: { url: { default: '/a.png' } },
+          toDOM: (node) => ['img', { src: node.attrs.url }],
+        },
+        resources: { url: 'link' },
+        markdown: 'fenced',
+      }),
+      /linked_image: .*"src"/,
+    )
   })
 })

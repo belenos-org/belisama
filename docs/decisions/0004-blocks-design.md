@@ -56,6 +56,8 @@ M2 delivers `@belisama/blocks`: the generic figure, gallery, quote with attribut
 
 *Note of 2026-11-30, 11:34* (M2-T2): the same holds for `setParagraph` and `setHeading` (ProseMirror's `setBlockType` would turn a figure into a paragraph and lose its image) and for ProseMirror's base Enter; the slash menu does not open in an isolating textblock; `insertNode` from inside one inserts after it, or after the nearest ancestor that can be followed by the node. A validator now runs before the render check, so that a refused attribute gives its reason rather than a configuration error from `toDOM`.
 
+*Note of 2026-11-30, 12:02* (M2-T7, section 2): the quote's `cite` (section 8) and the embed's `url` (section 9) must pass the link check with the editor's `linkProtocols`, which a factory of `blocks` cannot see. `resources` therefore gains a second kind, `'link'`: the attribute is `null` or passes the link check, on every path, before the definition's validator; the renderer already re-checks `href` and `cite`. Only an `'image'` resource allows `src`.
+
 ### 6. Figure
 
 - **Node** `figure`, group `block`, content `inline*` (the caption, with marks), `isolating`, `draggable: false`; attributes `src` (image resource, required), `alt` (required: a string not blank after trimming), `credit` (string, default empty), `width` and `height` (positive integers or `null`, written on the `img` to reserve space).

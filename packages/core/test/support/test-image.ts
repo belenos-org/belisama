@@ -35,3 +35,20 @@ export const testCaption = defineNode({
   },
   markdown: 'fenced',
 })
+
+/** A link target held by a node, as an embed's address or a quote's source (ADR 0004, section 2). */
+export const testSource = defineNode({
+  name: 'test_source',
+  spec: {
+    group: 'block',
+    atom: true,
+    attrs: { url: { default: null } },
+    parseDOM: [{ tag: 'a.test-source', getAttrs: (dom) => ({ url: dom.getAttribute('href') }) }],
+    toDOM: (node) => ['a', { class: 'test-source', href: node.attrs.url }, 'source'],
+  },
+  resources: { url: 'link' },
+  markdown: 'fenced',
+  commands: {
+    insertTestSource: (attrs?: Record<string, unknown>) => insertNode('test_source', attrs),
+  },
+})

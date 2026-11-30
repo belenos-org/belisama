@@ -115,10 +115,11 @@ export type NodeDefinition = Common & {
   /** Entries of the slash menu, in this order. */
   readonly slash?: readonly SlashEntry[]
   /**
-   * Node attributes that hold the URL of a resource the node shows (ADR 0004, section 2). Each
-   * passes the image check on every path, and only such a definition may write `src`, on `img`.
+   * Node attributes that hold a URL (ADR 0004, section 2), checked on every path: `'image'` for a
+   * resource the node shows, by the image check (only such a definition may write `src`, on
+   * `img`); `'link'` for a link target, by the link check, or `null` for none.
    */
-  readonly resources?: Readonly<Record<string, 'image'>>
+  readonly resources?: Readonly<Record<string, 'image' | 'link'>>
 }
 
 /** A mark type, with the same `toDOM` restriction as a node. */

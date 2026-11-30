@@ -14,7 +14,7 @@ import {
   type Validator,
 } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
-import { type ImageCheck, imageCheck } from './urls.ts'
+import { type ImageCheck, imageCheck, type LinkCheck, linkCheck } from './urls.ts'
 
 export type Registry = {
   readonly schema: Schema
@@ -166,7 +166,8 @@ export function register(
     views[name] = factory
   }
   const image = imageCheck(options.imageProtocols)
-  const metas = definitions.map((definition) => metaFor(definition, image))
+  const link = linkCheck(options.linkProtocols)
+  const metas = definitions.map((definition) => metaFor(definition, image, link))
   const schema = buildSchema(definitions, metas, image)
   definitions.forEach((definition, index) => {
     const sample = sampleOf(schema, definition)
@@ -175,7 +176,13 @@ export function register(
   return { schema, commands, nodeViews: views, definitions }
 }
 
-/** `resources` names attributes of the node, each holding an image (ADR 0004, section 2). */
+/** The kinds of URL a resource attribute holds (ADR 0004, section 2). */
+const RESOURCE_KINDS = new Set(['image', 'link'])
+
+/**
+ * `resources` names attributes of the node that hold a URL: an image the node shows, or a link
+ * target such as an embed's address or a quote's source (ADR 0004, section 2).
+ */
 function checkResources(definition: Definition): void {
   const resources = (definition as { resources?: unknown }).resources
   if (resources === undefined) return
@@ -186,11 +193,11 @@ function checkResources(definition: Definition): void {
     resources === null ||
     Object.keys(resources).length === 0
   ) {
-    throw refuse(definition.name, 'resources must map node attributes to "image"')
+    throw refuse(definition.name, 'resources must map node attributes to "image" or "link"')
   }
   for (const [attribute, kind] of Object.entries(resources)) {
-    if (kind !== 'image') {
-      throw refuse(definition.name, `resources: "${attribute}" must be "image", the only kind`)
+    if (typeof kind !== 'string' || !RESOURCE_KINDS.has(kind)) {
+      throw refuse(definition.name, `resources: "${attribute}" must be "image" or "link"`)
     }
     if (!(attribute in attrs)) {
       throw refuse(definition.name, `resources: "${attribute}" is not an attribute of the node`)
@@ -260,21 +267,31 @@ function renderChecked(
   return output
 }
 
-/** The image check of a definition that declares resources, else `undefined`. */
-const imageOf = (definition: Definition, image: ImageCheck): ImageCheck | undefined =>
-  (definition as { resources?: unknown }).resources === undefined ? undefined : image
+const resourcesOf = (definition: Definition): Array<[string, unknown]> =>
+  Object.entries((definition as { resources?: object }).resources ?? {})
 
-function metaFor(definition: Definition, image: ImageCheck): Meta {
+/** The image check of a definition that declares an image resource, else `undefined`. */
+const imageOf = (definition: Definition, image: ImageCheck): ImageCheck | undefined =>
+  resourcesOf(definition).some(([, kind]) => kind === 'image') ? image : undefined
+
+function metaFor(definition: Definition, image: ImageCheck, link: LinkCheck): Meta {
   const toDOM = definition.spec.toDOM as Render | undefined
-  const resources = Object.keys((definition as { resources?: object }).resources ?? {})
+  const resources = resourcesOf(definition)
   const own = definition.validate
-  // Resource attributes are checked first, then the definition's own validator.
+  // Resource attributes are checked first, then the definition's own validator. A link attribute
+  // may be null (no target); the definition's validator requires one when it must.
   const validate: Validator | undefined =
     resources.length === 0
       ? own
       : (attrs) => {
-          for (const attribute of resources) {
-            if (!image(attrs[attribute])) return `${attribute} is not an allowed image source`
+          for (const [attribute, kind] of resources) {
+            const value = attrs[attribute]
+            if (kind === 'image' && !image(value)) {
+              return `${attribute} is not an allowed image source`
+            }
+            if (kind === 'link' && value !== null && !link(value)) {
+              return `${attribute} is not an allowed link`
+            }
           }
           return own ? own(attrs) : null
         }
