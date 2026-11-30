@@ -1,6 +1,6 @@
 # @belisama/blocks
 
-> **Status: pre-alpha, not published.** Milestone M2 is in progress ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)). This README grows with each block; the figure is the first (M2-T5).
+> **Status: pre-alpha, not published.** Milestone M2 is in progress ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)). This README grows with each block; the figure (M2-T5) and the gallery (M2-T6) are done.
 
 ## Purpose
 
@@ -43,6 +43,15 @@ A figure is an image, its caption and an optional credit: `figure.belisama-figur
 - **Image picker.** With `pickImages`, the slash menu has an *Image* entry. Choosing it removes `/query` at once, asks the picker once, and inserts the first image it returns at the selection of that moment, as one undo step, through the composition guard; a cancel (an empty list) leaves only the removal. Focus returns to the editor.
 - **Markdown.** A paragraph that holds a single image becomes a figure: `![alt](src "caption")`, escaped so that it reads back the same. Losses: the caption's marks and line breaks, the credit, and the dimensions. An image inside text stays text, as in core.
 
+## Gallery
+
+A gallery is a named group of figures: `div.belisama-gallery` with `role="group"` and an `aria-label` from the strings (*Image gallery* by default). It needs the figure's definition in the same editor.
+
+- **Content.** Figures only, possibly none. The figure's attributes are required, so ProseMirror never creates one by itself: text typed or pasted between two figures splits the gallery rather than making an empty figure. An empty gallery is valid (it is saved, rendered and read back), but commands never create one, and Backspace or Delete on the only figure of a gallery removes the gallery.
+- **Captions.** Enter in a caption of a gallery makes a paragraph after the gallery.
+- **Image picker.** With `pickImages`, the slash menu has a *Gallery* entry. It asks the picker for several images (`{ multiple: true }`) and inserts a gallery of the valid ones, as one undo step; when none is valid, or on a cancel, nothing is inserted beyond the removal of `/query`.
+- **Markdown.** A fenced block, ```` ```belisama:gallery ````, holding the gallery's canonical JSON: lossless, but not readable as Markdown images.
+
 ## API surface
 
 | Name | Kind | Description |
@@ -53,15 +62,12 @@ A figure is an image, its caption and an optional credit: `figure.belisama-figur
 | `insertFigure(image)` | function | A command that inserts the figure of an `ImageChoice` at the selection, never inside a caption; refused when the image is invalid. |
 | `setFigure(attrs)` | function | A command that sets attributes of the selected figure, or of the figure holding the caret; refused when the result is invalid. |
 | `figureNode(schema, image)` | function | The figure node of an `ImageChoice` for `schema`, or `null` when an attribute is missing; check it with core's `nodeRefusal`. |
-| `BlockStrings`, `defaultBlockStrings` | type, constant | The strings of the blocks (`figureAlt`, `figureAltRequired`, `figureCredit`, `slashImage`) and their English defaults; each factory takes a partial set. |
+| `gallery(options?)` | function | The gallery's node definition, for `extensions`, after `figure()`. Command `insertGallery(images)`; the slash entry `gallery` when `pickImages` is given. |
+| `GalleryOptions` | type | `{ strings?, pickImages?, validate? }`, as for the figure; `validate` receives the gallery's attributes (it has none) and may refuse galleries altogether. |
+| `insertGallery(images)` | function | A command that inserts a gallery of the valid `ImageChoice`s at the selection, never inside a caption; refused when none is valid. |
+| `BlockStrings`, `defaultBlockStrings` | type, constant | The strings of the blocks (`figureAlt`, `figureAltRequired`, `figureCredit`, `galleryLabel`, `slashImage`, `slashGallery`) and their English defaults; each factory takes a partial set. |
 
 The port types (`ImageChoice`, `ImagePicker`) are exported by `@belisama/core`.
-
-## API surface
-
-| Name | Kind | Description |
-|---|---|---|
-| `packageName` | constant | `'@belisama/blocks'`. |
 
 ## Non-goals
 

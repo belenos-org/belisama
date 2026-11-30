@@ -25,10 +25,30 @@ export declare const setFigure: (attrs: Readonly<Record<string, unknown>>) => Co
 export declare const pickInto: (pickImages: ImagePicker, multiple: boolean, insert: (images: readonly ImageChoice[]) => Command, name: string) => Command;
 /** The figure's node definition (ADR 0004, section 6). */
 export declare function figure(options?: FigureOptions): NodeDefinition;
+// gallery.d.ts
+import { type ImagePicker, type NodeDefinition, type Validator } from '@belisama/core';
+import { type Command } from 'prosemirror-state';
+import { type BlockStrings } from './strings.ts';
+export type GalleryOptions = {
+    /** The group's name and the slash entry's label; English defaults. */
+    readonly strings?: Partial<BlockStrings>;
+    /** The host's image picker, asked for several images; without it, no slash entry. */
+    readonly pickImages?: ImagePicker;
+    /** The host's rule for galleries: `null` when valid, else a reason. */
+    readonly validate?: Validator;
+};
+/**
+ * Inserts a gallery of the valid images among `images` at the selection, never inside a caption;
+ * refused when none is valid.
+ */
+export declare const insertGallery: (images: unknown) => Command;
+/** The gallery's node definition; it needs the figure's. */
+export declare function gallery(options?: GalleryOptions): NodeDefinition;
 // index.d.ts
 /** The npm name of this package. */
 export declare const packageName = "@belisama/blocks";
 export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts';
+export { type GalleryOptions, gallery, insertGallery } from './gallery.ts';
 export { type BlockStrings, defaultBlockStrings } from './strings.ts';
 // strings.d.ts
 export type BlockStrings = {
@@ -38,8 +58,12 @@ export type BlockStrings = {
     figureAltRequired: string;
     /** Label of the figure's credit field. */
     figureCredit: string;
+    /** Accessible name of a gallery (its `aria-label`). */
+    galleryLabel: string;
     /** Label of the slash entry that asks the image picker for one image. */
     slashImage: string;
+    /** Label of the slash entry that asks the image picker for several images. */
+    slashGallery: string;
 };
 export declare const defaultBlockStrings: Readonly<BlockStrings>;
 /** The host's strings over the defaults. */

@@ -9,15 +9,21 @@ export type BlockStrings = {
   figureAltRequired: string
   /** Label of the figure's credit field. */
   figureCredit: string
+  /** Accessible name of a gallery (its `aria-label`). */
+  galleryLabel: string
   /** Label of the slash entry that asks the image picker for one image. */
   slashImage: string
+  /** Label of the slash entry that asks the image picker for several images. */
+  slashGallery: string
 }
 
 export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
   figureAlt: 'Alternative text (required)',
   figureAltRequired: 'Describe the image: the alternative text cannot be empty.',
   figureCredit: 'Credit',
+  galleryLabel: 'Image gallery',
   slashImage: 'Image',
+  slashGallery: 'Gallery',
 })
 
 /** The host's strings over the defaults. */

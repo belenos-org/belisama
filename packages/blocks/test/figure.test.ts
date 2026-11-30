@@ -2,13 +2,7 @@
 // The figure (M2-T5; ADR 0004, sections 3, 4 and 6): an image with required alternative text, a
 // caption, a credit and dimensions; its node view, keys, Markdown, paste, picker and strings.
 
-import {
-  DocumentError,
-  type Editor,
-  type ImageChoice,
-  type ImagePicker,
-  type NodeJSON,
-} from '@belisama/core'
+import { DocumentError, type Editor, type ImageChoice, type ImagePicker } from '@belisama/core'
 import { renderHTML } from '@belisama/core/html'
 import { getMarkdown, setMarkdown } from '@belisama/core/markdown'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
@@ -33,24 +27,10 @@ import {
   type,
   ul,
 } from './support/editing.ts'
+import { CAT, fig } from './support/figures.ts'
 
 afterEach(closeAll)
 
-type FigureAttrs = {
-  src: string
-  alt: string
-  credit?: string
-  width?: number | null
-  height?: number | null
-}
-const fig = (attrs: FigureAttrs, ...caption: Array<NodeJSON | string>): NodeJSON => ({
-  type: 'figure',
-  attrs: { credit: '', width: null, height: null, ...attrs },
-  ...(caption.length > 0 && {
-    content: caption.map((child) => (typeof child === 'string' ? text(child) : child)),
-  }),
-})
-const CAT = { src: '/cat.png', alt: 'A cat' }
 const FULL = fig(
   { src: '/cat.png', alt: 'A cat on a mat', credit: 'Photo: Ana', width: 640, height: 480 },
   'Tom ',

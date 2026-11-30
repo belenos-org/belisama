@@ -72,4 +72,16 @@
   .belisama-figure-error[hidden] {
     display: none;
   }
+
+  /* A gallery is one column on a narrow screen, then as many columns of at least 12rem as fit. */
+  .belisama-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    gap: var(--belisama-space);
+    margin: var(--belisama-space) 0;
+  }
+
+  .belisama-gallery > .belisama-figure {
+    margin: 0;
+  }
 }
