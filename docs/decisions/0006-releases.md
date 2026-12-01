@@ -1,81 +1,121 @@
 # ADR 0006 — Releases: packing, dependency ranges, provenance and approval
 
-- **Status:** **Proposed** on 2026-12-01 at 22:09 CET (plan task P-T4), to be reviewed independently and then settled under the maintainer's rule of 10:36 (open to his veto). Accepting this ADR publishes nothing: every publication still waits for his explicit "yes" in the conversation (AGENTS.md), and the steps on npmjs.com and on GitHub that only his accounts can take are listed in section 7.
+- **Status:** **Accepted** on 2026-12-01 at 22:17 CET by the agent under the maintainer's rule of 10:36, open to his veto. Proposed at 22:09 (commit `8dd1fc9`, plan task P-T4); revised after an independent review (delegated, read-only, 22:15: accept with findings, no blocker, 6 major, 8 minor, 6 nits, all answered in [Review](#review)). **Accepting this ADR publishes nothing**: every publication still waits for the maintainer's explicit "yes" in the conversation (AGENTS.md), and the steps that only his accounts can take are listed in section 8.
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** `@belisama/core` and `@belisama/blocks` from their first publication, and every later package (`@belisama/vue`, `@belisama/ai`).
-- **Sources:** [ADR 0001](0001-foundations.md) section 10 (releases: Changesets for versioning only, provenance "decided before the first publication"); [ADR 0002](0002-editing-foundation.md) section 2 (exact pins); [ADR 0004](0004-blocks-design.md) section 1 (blocks at core's exact versions); the maintainer's answers of 2026-11-30 at 16:36 (Q3: the first consumer depends on belisama package by package through npm); [facts §1o](../context/facts.md#1o-npm-publication-bun-and-changesets-checked-for-adr-0006-2026-12-01-2155-2210-cet) (research of 2026-12-01, sources and dates there); the packed-tarball gate of `b0f230a`.
+- **Sources:** [ADR 0001](0001-foundations.md) sections 9 and 10; [ADR 0002](0002-editing-foundation.md) section 2; [ADR 0004](0004-blocks-design.md) section 1; the maintainer's answers of 2026-11-30 at 16:36 (Q3: the first consumer depends on belisama package by package through npm); [facts §1o](../context/facts.md#1o-npm-publication-bun-and-changesets-checked-for-adr-0006-2026-12-01-2155-2210-cet); the packed-tarball gate of `b0f230a`.
 
 ## Context
 
-The first consumer is to install `@belisama/core` and `@belisama/blocks` from npm (Q3). ADR 0001 left three things open until the first publication: the provenance mechanism, the registry account, and how a CI that "never publishes by itself" can still sign what is published. Preparing it (P-T4) raised three more questions: which tool rewrites the `workspace:` ranges, which ranges a published manifest should carry, and which version and tag come first.
+The first consumer is to install `@belisama/core` and `@belisama/blocks` from npm (Q3). ADR 0001 left the provenance mechanism and the registry account open until the first publication, with a CI that "never publishes by itself". Preparing it (P-T4) raised more questions: which tool rewrites the `workspace:` ranges, which ranges a published manifest carries, which version and tag come first, and how the first version can carry provenance.
 
-The facts that decide (all in [facts §1o](../context/facts.md#1o-npm-publication-bun-and-changesets-checked-for-adr-0006-2026-12-01-2155-2210-cet)):
+The facts that decide (sources in [facts §1o](../context/facts.md#1o-npm-publication-bun-and-changesets-checked-for-adr-0006-2026-12-01-2155-2210-cet)):
 
 1. `bun pm pack` (Bun 1.4.5, tested offline) rewrites `workspace:*`, `workspace:^` and `workspace:~` in every dependency field. `npm pack` and `changeset publish` (which falls back to npm under Bun; issue #1468 still open) do not.
-2. `bun publish` supports neither provenance nor npm trusted publishing (OIDC). `npm publish ./package.tgz` publishes a tarball made by another tool, with provenance, and reads the manifest inside it.
-3. npm **trusted publishing** (generally available since 2025-07-31; npm CLI 11.5.1 or later, Node 22.14 or later) needs `id-token: write` and a GitHub-hosted runner, signs provenance automatically for a public package from a public repository, can be tied to one workflow file and one GitHub environment, but **can only be configured for a package that already exists** on the registry. Provenance itself only needs the OIDC token: a publication authenticated by a token, from GitHub Actions, with `--provenance`, is signed too. Legacy npm tokens are gone; granular tokens have an expiry date.
-4. GitHub environments with **required reviewers** are available to public repositories on the free plan; the job does not start, and no OIDC token exists, before a reviewer approves.
-5. Every ProseMirror-based library checked (`@tiptap/pm`, `prosemirror-markdown`, `@milkdown/prose`, `@remirror/pm`, `prosemirror-tables`) uses **caret ranges** on `prosemirror-*`; exact pins appear only inside one family. Two copies of `prosemirror-model` or `prosemirror-state` in one application break at run time ("multiple versions of prosemirror-model were loaded", "Adding different instances of a keyed plugin"), with reports from 2020 to 2026. Tiptap declares `@tiptap/core` as a **peer dependency** of its extensions.
-6. On a package's first publication the registry sets `latest`, whatever `--tag` says; `npm install @scope/pkg` then installs that version, and a caret range such as `^0.1.0` does not match pre-releases.
+2. `bun publish` supports neither provenance nor npm trusted publishing (OIDC). `npm publish ./package.tgz` publishes a tarball made by another tool, with provenance, from the manifest inside it, and runs no lifecycle script.
+3. npm **trusted publishing** (npm CLI 11.5.1 or later) needs `id-token: write` and a GitHub-hosted runner, signs provenance automatically for a public package from a public repository, can be tied to one workflow file and one GitHub environment, **can only be configured for a package that already exists**, and a new configuration **expires if no publication succeeds within two days**. Provenance itself only needs the OIDC token: a publication authenticated by a token, from GitHub Actions, with `--provenance`, is signed too.
+4. npm tokens: legacy tokens are gone; a granular token needs the **"Bypass 2FA"** option to publish for an account that has two-factor authentication, and "the ability to publish new package versions directly with a granular access token will be removed in **January 2027**" ([docs](https://docs.npmjs.com/about-access-tokens), read at 22:15). **Staged publishing** (npm 11.15 or later) queues a version for the maintainer's approval with 2FA; for a new package it first publishes a public `0.0.0-stage` placeholder.
+5. GitHub environments with **required reviewers** are available to public repositories on the free plan; the job does not start, and no OIDC token exists, before a reviewer approves. A workflow that names a missing environment creates it **without** protection, and "allow administrators to bypass" is on by default.
+6. Every ProseMirror-based library checked (`@tiptap/pm`, `prosemirror-markdown`, `@milkdown/prose`, `@remirror/pm`, `prosemirror-tables`) uses **caret ranges** on `prosemirror-*`. Two copies of `prosemirror-model` or `prosemirror-state` in one application break at run time ("multiple versions of prosemirror-model were loaded", "Adding different instances of a keyed plugin"), with reports from 2020 to 2026. Tiptap declares `@tiptap/core` as a **peer dependency** of its extensions.
+7. Observed on the registry (no written rule found): a package's first publication sets `latest`, whatever `--tag` says. A caret range such as `^0.1.0` does not match pre-releases.
+8. The pinned Node 22 image ships npm 10.9.9; `node:24-slim` ships Node 24.23.0 with npm 11.21.3 (checked at 22:15).
 
 ## Decisions
 
 ### 1. Packing and publishing tools
 
-- **Pack** with `bun pm pack`, in the pinned Bun image, after the gates. **Publish** the resulting tarball with `npm publish ./<tarball> --access public`, npm 11.5.1 or later, so that provenance and trusted publishing work.
-- The tarball that is published is the tarball the gates checked: the release workflow packs once, prints each tarball's `sha512` integrity, checks it with `scripts/check-pack.ts`'s rules, and publishes those exact files.
+- **Pack** with `bun pm pack`, in the pinned Bun image, after the gates. **Publish** the resulting tarball with `npm publish ./<tarball> --access public`, from a pinned Node 24 image (npm 11.21 or later), so that provenance, trusted publishing and staged publishing are all available.
+- **The published tarball is the checked tarball.** `scripts/check-pack.ts` gains `--out <dir>` to keep the tarballs it checked, and a `--release` mode that also requires a version other than `0.0.0`, `private` absent or false, and `CHANGELOG.md` in the tarball. The release workflow packs once, prints each tarball's name, version, file list, ranges and `sha512` integrity, and publishes those exact files.
 - Changesets stays limited to `changeset` and `changeset version` (ADR 0001, section 10); `changeset publish` and `bun publish` are not used.
 
 ### 2. Dependency ranges in published manifests
 
-- **`prosemirror-*`: caret ranges** (`^1.25.13`, the lower bound being the version tested) in `core` and `blocks`, instead of exact versions. The repository stays pinned: the committed lockfile and `--frozen-lockfile` fix every installed version, and the licence check reads that installed tree. What changes is what a consumer's package manager may choose: with carets it can share one copy of each ProseMirror module between belisama and the host (fact 5); with exact pins, a host that also depends on `prosemirror-model` at another patch version gets two copies and the errors above. This amends ADR 0002 section 2 and ADR 0004 section 1 ("at the exact versions core pins" becomes "with the same ranges as core"), and FR-G4 ("at exact versions" becomes "with a caret range whose lower bound is the locked version"). The dependency check enforces it.
-- **`blocks` → `core`: a peer dependency**, `"@belisama/core": "workspace:^"` in the repository, packed as `^<version>`. A host passes `blocks`' definitions to the editor that its own `core` creates; a second copy of `core` would mean a second schema base and second plugin keys. A peer dependency makes the host install `core` itself, once (Tiptap does the same, fact 5). In `0.x` a caret range admits only the same minor version (`^0.1.0` is `>=0.1.0 <0.2.0`), which is exactly the breaking-change boundary of `0.x`. The same rule applies to every later package that extends `core` (`vue`, `ai`).
+- **`prosemirror-*`: caret ranges** whose lower bound is the version in `bun.lock` (`^1.25.13`), in `core` and `blocks`, instead of exact versions. The repository stays pinned: the committed lockfile and `--frozen-lockfile` fix every installed version, and the licence check reads that tree. What changes is what a host's package manager may choose: with carets it can share one copy of each ProseMirror module between belisama and the host (fact 6); with exact pins, a host that also depends on `prosemirror-model` at another patch gets two copies and the errors above.
+- **The dependency check** replaces "exact version" by "a caret range whose lower bound is the version locked in `bun.lock`", for third parties in every published package; `bunfig.toml` drops `exact = true`; the `dependency-graph.json` comment says so.
+- **`@belisama/*` edges are peer dependencies**: `blocks` → `core` is `"@belisama/core": "workspace:^"` in `peerDependencies` (packed as `^<version>`), never in `dependencies`; the same holds later for `vue` and `ai`. A host passes `blocks`' definitions to the editor that its own `core` creates; a second copy of `core` means a second schema base and second plugin keys. In `0.x` a caret range admits only the same minor version, the breaking-change boundary of `0.x`. The check refuses an `@belisama/*` package in `dependencies`. The workspace still resolves `core` for `blocks`' own build and tests through the root `devDependencies` (checked in the pinned image when it is implemented).
+- **What a host sees.** npm 7+, pnpm and Bun install peers; Yarn does not, so each README's install line names every package it needs (`npm install @belisama/core @belisama/blocks`) and says that they are upgraded together; upgrading `core` alone across a minor version gives a peer conflict, which is the intended signal.
 - The packed-tarball gate already refuses any `workspace:`, `link:`, `file:` or `catalog:` range left in a tarball, and checks that each `@belisama/*` range selects the version packed beside it.
 
-### 3. Versions, changelog and tags
+### 3. Versions, changelog, tags
 
-- **Lockstep versions** in `0.x`: one Changesets `fixed` group holds every published `@belisama/*` package, so they always carry the same version and a host never has to work out which `core` goes with which `blocks`.
-- **No pre-release identifiers** in `0.x`: `0.y.z` already says "unstable" under semantic versioning, and a host's `^0.1.0` would not match `0.1.0-alpha.0` (fact 6). Breaking changes bump the minor version, fixes and additions the patch version.
-- **The first version is `0.1.0`**, published on the `latest` tag (which the registry sets on a first publication anyway). The `next` tag is reserved for a pre-release, if one is ever needed.
-- Each package has a `CHANGELOG.md` written by `changeset version` and shipped in its tarball. The README of each package keeps its status line truthful (pre-alpha until the maintainer accepts the milestones it covers).
+- **Lockstep versions** in `0.x`: one Changesets `fixed` group holds every published `@belisama/*` package.
+- **No pre-release identifiers** in `0.x`: `0.y.z` already says "unstable", and a host's `^0.1.0` would not match `0.1.0-alpha.0` (fact 7). **A breaking change is recorded as a `minor` changeset, never `major`**, because Changesets would turn `major` on `0.1.0` into `1.0.0`; a check refuses `major` in `.changeset/*.md` while the version is below `1.0.0`. Fixes and additions are `patch`.
+- **The first version is `0.1.0`**, on `latest` (which a first publication sets anyway). The `next` tag is reserved for a pre-release, if one is ever needed.
+- Each package ships a `CHANGELOG.md` written by `changeset version`: `files` lists it, and the release mode of the tarball gate requires it.
+- **Git tags and GitHub releases**: one annotated tag `v<version>` on the release commit, pushed with the maintainer's approval (tagging is on the AGENTS.md approval list); no GitHub release object is required.
 
-### 4. Who publishes, and how it is approved
+### 4. The release workflow
 
-- **Only a workflow the maintainer starts and approves.** `.github/workflows/release.yml` runs on `workflow_dispatch` only, from `main` only. Its `pack` job has no secret and no `id-token`: it installs, runs every gate, packs, checks the tarballs and uploads them as an artifact. Its `publish` job uses the GitHub **environment `npm`**, whose protection rules require the maintainer's review and allow only the `main` branch; that job alone has `id-token: write`, downloads the artifact, checks each tarball's integrity against the one printed by `pack`, and publishes `core` before `blocks`.
-- So CI still never publishes by itself (AGENTS.md): a publication needs his dispatch and then his approval, in addition to his "yes" in the conversation. The CI workflow (`ci.yml`) keeps refusing any publish command.
-- The workflow check changes accordingly: a publish command is allowed only in `release.yml`, only when that workflow's only trigger is `workflow_dispatch`, only in a job that names an `environment`, and only as `npm publish ./<file>.tgz`; everything else it already checks (actions pinned by commit, images by digest, no Tiptap registry) still holds. A publish token is allowed only as `secrets.NPM_TOKEN` in that job, for the first publication (section 5).
+- **`.github/workflows/release.yml`**, triggered by `workflow_dispatch` only, with an input `publish` (boolean, default `false`). Top-level `permissions: {}`.
+- **Job `pack`** (`if: github.ref == 'refs/heads/main'`, `contents: read`, no secret, no `id-token`, checkout with `persist-credentials: false`, no Actions cache): installs, runs every gate (`scripts/ci-local.sh all`), packs with `check-pack.ts --release --out`, prints the summary of section 1, uploads the tarballs as an artifact and exposes their integrities as job outputs.
+- **Job `publish`** (`needs: pack`, `if: inputs.publish && github.ref == 'refs/heads/main'`, `environment: npm`, `permissions: { id-token: write }` and nothing else), in a Node 24 container pinned by digest, run directly on the GitHub-hosted runner (not through `ci-local.sh`, whose containers would hide the OIDC variables): no checkout, no install, no cache; downloads the artifact, compares each `sha512` with `needs.pack.outputs`, skips a version already on the registry (so that a rerun after a partial failure is safe), publishes `core` before `blocks`, then compares `npm view <name>@<version> dist.integrity` with the printed value.
+- Without `publish: true` the workflow is a dry run that never reaches the environment, so dispatching it before the environment exists cannot create an unprotected one.
+- So CI still never publishes by itself: a publication needs the maintainer's "yes" in the conversation, his dispatch with `publish: true`, and his approval of the environment. `ci.yml` keeps refusing any publish command.
 
-### 5. Provenance from the first version
+### 5. The workflow check (amends ADR 0001, section 9)
 
-- Trusted publishing cannot be configured before a package exists (fact 3). Rather than publishing a first version without provenance or a placeholder version, the **first publication** of each package authenticates with a **granular npm token**: publish rights on the `@belisama` packages only, expiry of one day, stored as the secret `NPM_TOKEN` of the environment `npm` (never a repository secret). The workflow passes `--provenance`, so `0.1.0` is signed from GitHub Actions like every later version.
-- Right after, the maintainer configures **trusted publishing** for each package (repository `belenos-org/belisama`, workflow `release.yml`, environment `npm`), sets each package to require two-factor authentication and refuse tokens, deletes the secret and revokes the token. From then on the `publish` job authenticates by OIDC only, and the workflow check refuses `NPM_TOKEN` again.
+ADR 0001 section 9 forbids any publish command in a workflow. It now allows one place, under these checks:
+
+- The push and pull-request triggers and the DCO job remain required for `ci.yml`, not for `release.yml`.
+- The check reads each workflow's jobs by indentation (a small reader for the subset of YAML the workflows use, with only `node:*` APIs so that it runs under Bun and Node), not line by line.
+- In `release.yml`: the only trigger is `workflow_dispatch`; top-level `permissions` is `{}`; `id-token: write`, `environment: npm` and `secrets.NPM_TOKEN` appear only in the job named `publish`; that job has `if:` testing `inputs.publish`; its only publish command is `npm publish ./<file>.tgz`.
+- Everywhere else, including every other workflow, the scripts in `scripts/` and every `package.json` `scripts` field: no publish command, no `id-token: write`, no publish token, no Tiptap registry. Actions stay pinned by commit and images by digest.
+
+### 6. Provenance from the first version
+
+- Trusted publishing cannot be configured before a package exists (fact 3). The **first publication** of each package therefore authenticates with a **granular npm token**: "read and write" on the `@belisama` scope (the packages do not exist yet), "Bypass 2FA" on (otherwise a 2FA account cannot publish with it), expiry of one day, stored as the secret `NPM_TOKEN` of the environment `npm` only. The `publish` job passes `--provenance`, so `0.1.0` is signed from GitHub Actions like every later version. The token reaches npm through the environment variable `npm_config_//registry.npmjs.org/:_authToken`, in the `publish` job only.
+- **Deadline.** npm removes direct publication with a granular token in January 2027 (fact 4). If the first publication slips past it, the fallback is **staged publishing** from the same job (`npm stage publish`, approved by the maintainer on npmjs.com with 2FA), which leaves a public `0.0.0-stage` placeholder; publishing from his workstation without provenance stays the last resort. Either fallback is recorded when used.
+- **After the first publication**, the maintainer sets each package to require 2FA and refuse tokens, deletes the secret and revokes the token at once. Because a trusted-publisher configuration expires two days after its creation unless a publication succeeds, he configures it (repository `belenos-org/belisama`, workflow `release.yml`, environment `npm`) **only when the next release is ready**, and that release is published within the two days; from then on the `publish` job uses OIDC only, and the workflow check refuses `NPM_TOKEN` again.
 - `repository.url` in each manifest stays `git+https://github.com/belenos-org/belisama.git` with its `directory`, which provenance requires to match the repository.
 
-### 6. Lifting `private`
+### 7. Lifting `private`
 
-- `"private": true` stays in every manifest until the maintainer says "yes" to the first publication. Lifting it, setting the first version and the changelog are then one commit, checked by the gates, before the release workflow runs.
+- `"private": true` stays in every manifest until the maintainer says "yes" to the first publication. Lifting it, the first version (`changeset version`) and the changelogs are then one commit, checked by the gates, pushed with his approval, before the release workflow runs.
 
-### 7. What only the maintainer can do
+### 8. What only the maintainer can do
 
-In this order, once he has said "yes" to publishing:
+Once he has said "yes" to publishing, in this order:
 
-1. Turn on two-factor authentication on his npm account if it is not on (publishing from the command line and the package settings require it).
-2. Create the GitHub environment `npm` in `belenos-org/belisama` with himself as required reviewer and `main` as the only deployment branch, **before** any secret is added (a workflow that names a missing environment creates it without protection).
-3. Create the one-day granular token and store it as that environment's `NPM_TOKEN`.
-4. Dispatch the release workflow, check what `pack` printed, approve `publish`.
-5. Configure trusted publishing for each package, require 2FA and refuse tokens, delete the secret, revoke the token.
+1. Log in to npm again (`npm login`; the session token was invalid on 2026-12-01) so that the agent can check his membership of the `belisama` organisation (`npm org ls belisama`, plan P-T2); turn on two-factor authentication on his npm account if it is off.
+2. Turn on two-factor authentication on his GitHub account, which becomes the root of trust of the release (recommended; `belenos-org` does not require it yet, his choice of 2026-12-01).
+3. Create the GitHub environment `npm` in `belenos-org/belisama`: himself as required reviewer, self-review allowed (he is the only maintainer, so this is one-person control), "allow administrators to bypass" **unticked**, `main` as the only deployment branch; **before** any secret is added.
+4. Create the one-day token of section 6 and store it as that environment's `NPM_TOKEN`.
+5. Approve the push of the release commit and of its tag; dispatch the release workflow with `publish: true`; check what `pack` printed (versions `0.1.0`, the file lists, the ranges `^…`) against the local `scripts/check-pack.ts --release` output the agent gives him; approve `publish`.
+6. Right after: require 2FA and refuse tokens on each package, delete the secret, revoke the token. Configure trusted publishing when the next release is ready (section 6).
 
 ## Options not chosen
 
 - **`changeset publish` or `bun publish`.** The first leaves `workspace:` ranges under Bun; the second has no provenance and no OIDC (fact 2).
-- **Publishing from the maintainer's workstation.** It works with 2FA, but gives no provenance and publishes a tarball that no gate on a clean runner produced.
-- **A placeholder version** (`0.0.0`, or npm's staged publishing, which publishes a public `0.0.0-stage` placeholder for a new package) to configure trusted publishing before `0.1.0`: an empty version on the registry for no gain over a one-day token.
-- **Staged publishing for every version** (the registry holds a version until the maintainer approves it with 2FA): a second approval on top of the GitHub environment. Worth adding later if the GitHub account is ever considered the weaker link; it needs npm 11.15 or later and 2FA.
-- **Exact pins in published manifests** (the current ADR 0002 rule): reproducibility already comes from the lockfile, and exact pins cause the duplicate-copy failures of fact 5 in hosts.
+- **Publishing from the maintainer's workstation.** No provenance, and a tarball that no gate on a clean runner produced. Kept only as the last resort of section 6.
+- **A placeholder version or staged publishing for the first version**, to configure trusted publishing before `0.1.0`: an empty version on the registry for no gain while token publication still works. It becomes the fallback after January 2027.
+- **Staged publishing for every version** (a second approval, with 2FA on npmjs.com, on top of the GitHub environment): worth adding if the GitHub account is ever considered the weaker link.
+- **Exact pins in published manifests** (the current rule): reproducibility already comes from the lockfile, and exact pins cause the duplicate-copy failures of fact 6 in hosts.
 - **`core` as a regular dependency of `blocks`**: it installs a second `core` whenever the host's version differs.
+
+## Amendments
+
+- **ADR 0001 section 9**: one workflow may publish, under section 5's checks. **Section 10**: "publication in `0.x` happens once the library is stable" becomes "when the maintainer approves it" (his answer of 2026-11-30 at 16:36 already moved it earlier); the provenance mechanism and the registry account are decided here.
+- **ADR 0002 section 2**: the `prosemirror-*` modules are declared with caret ranges whose lower bound is the locked version; the lockfile pins the repository.
+- **ADR 0004 section 1**: `blocks` declares `core` as a peer dependency (`workspace:^`), and its `prosemirror-*` modules with the same ranges as `core`.
+- **FR-G4**: "at exact versions" becomes "with a caret range whose lower bound is the version locked in `bun.lock`".
 
 ## Consequences
 
-- New plan tasks under P-T4: ranges and peer dependency (dependency check, ADR amendments, lockfile); Changesets `fixed` group and changelogs; `release.yml` and the workflow-check change; a dry run of the release workflow up to the end of `pack` (the `publish` job cannot run without his approval). Then the commit that lifts `private` and sets `0.1.0`, after his "yes".
-- The licence check keeps covering the locked tree; a consumer's own resolution may pick a later patch or minor of a `prosemirror-*` module. That residual risk (a licence change in a minor release of ProseMirror, MIT since 2015) is accepted and recorded.
-- `@belisama/vue` and `@belisama/ai` follow the same rules when they are published: peer dependency on `core` (and `vue` for the adapter), caret ranges on third parties, the same workflow.
+- New plan tasks under P-T4 (see the [plan](../context/plan.md#publication-readiness)): P-T4a, the tarball gate (done, `b0f230a`); P-T4b, ranges and peer dependencies (dependency check, `bunfig.toml`, lockfile, READMEs' install lines); P-T4c, Changesets `fixed` group, changelogs, the `major` check, the release mode and `--out` of the tarball gate; P-T4d, `release.yml` and the new workflow check, then a dry run (`publish: false`) once pushed. Then, after his "yes", the release commit (section 7) and his steps (section 8).
+- **Residual risk of caret ranges.** Exact pins never controlled the transitive tree (`prosemirror-markdown` already pulls `markdown-it` `^15`, which pulls `argparse`); carets add that a host may resolve a newer minor or patch of a `prosemirror-*` module than the one tested here, and in theory one under another licence. Accepted: ProseMirror follows semantic versioning and has been MIT since 2015; the licence check keeps covering the locked tree. A periodic resolution without the lockfile may be added in M4.
+- **The token route has a deadline** (January 2027): the first publication should happen before then, or use the fallback of section 6.
+- The Bun-packed tarball published by npm with OIDC is not tested end to end; the `publish` job's integrity comparison after publication is the check.
+- `@belisama/vue` and `@belisama/ai` follow the same rules when they are published.
+
+## Review
+
+Independent review of the proposal (delegated, read-only, 2026-12-01 at 22:15): **accept with findings**, no blocker. Answers:
+
+- **M1** (trusted-publisher configurations expire after two days): section 6 now configures trusted publishing only when the next release is ready, and secures the packages at once after the first publication.
+- **M2** (the token needs "Bypass 2FA"; token publication ends in January 2027): section 6 names the option, records the deadline and the fallbacks; Consequences repeat the deadline.
+- **M3** (the pinned Node 22 image has npm 10.9.9; `ci-local.sh` hides the OIDC variables): section 1 and section 4 use a Node 24 image pinned by digest, run directly on the runner; section 6 says how the token reaches npm.
+- **M4** (a dry run could reach an auto-created, unprotected environment): the `publish` input, default `false`, guards the `publish` job, and the workflow check requires that guard.
+- **M5** (a `major` changeset on `0.1.0` gives `1.0.0`): section 3 records breaking changes as `minor` and adds a check.
+- **M6** (the workflow check cannot express the amendment; scripts could hide a publish command): section 5 specifies a job-aware reader, scans `scripts/` and the `package.json` scripts, and states the amendment of ADR 0001 section 9. `Bun.YAML` is not used, because the repository tooling must run under Node too (ADR 0001).
+- **Minor 1** (dependency-check rule, `bunfig.toml`, peers only): section 2. **Minor 2** (residual risk understated): Consequences. **Minor 3** (`CHANGELOG.md` not shipped): section 3 and the release mode of section 1. **Minor 4** (peer behaviour for hosts; Bun 1.4.5 to check): section 2. **Minor 5** (release-job safety): section 4. **Minor 6** (environment settings, self-review, GitHub 2FA): section 8. **Minor 7** (missing steps: npm membership, push, tags): sections 3 and 8. **Minor 8** (ADR 0001 sections 9 and 10 amended without saying so): Amendments.
+- **Nits**: fact 7 says "observed"; the token is scoped to `@belisama`; `pack` tests the branch too; section 8 names what to check; the plan's "pre-release" wording is corrected; `--out` keeps the checked tarballs.
