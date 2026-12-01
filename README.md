@@ -33,7 +33,7 @@ These facts were checked on the npm registry and on the vendors' own pages on 20
 
 ### belisama and lugos
 
-[lugos](https://github.com/bioinfornatics/lugos) is a sibling project by the same maintainer: a small free-software TypeScript SDK for AI agents, under the same licence and the same rules — no toll, no telemetry, every outside service behind an adapter that the application supplies. The two stand alone. `core`, `blocks` and `vue` never depend on lugos, and lugos never depends on belisama. Only the optional AI package of milestone M5 may build on lugos, so that suggestions made by a model reach the editor through adapters that the application controls, and are reviewed like any other suggestion.
+[lugos](https://github.com/belenos-org/lugos) is a sibling project by the same maintainer: a small free-software TypeScript SDK for AI agents, under the same licence and the same rules — no toll, no telemetry, every outside service behind an adapter that the application supplies. The two stand alone. `core`, `blocks` and `vue` never depend on lugos, and lugos never depends on belisama. Only the optional AI package of milestone M5 may build on lugos, so that suggestions made by a model reach the editor through adapters that the application controls, and are reviewed like any other suggestion.
 
 ---
 

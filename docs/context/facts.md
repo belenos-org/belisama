@@ -176,6 +176,10 @@ Gathered by a delegated read-only research task on 2026-11-30 and used by [ADR 0
 - `gh repo create belenos-org/belisama --public` created the repository; `main` was pushed at 21:16; `PUT repos/belenos-org/belisama/private-vulnerability-reporting` then `GET` gave `enabled: true`. GitHub reports the licence as `NOASSERTION`: its licence detection does not recognise CeCILL-C.
 - `.github/workflows/ci.yml` ran for the first time (run `46735816701`): `dco` passed; `gates` failed in `test-bun` on `scanNetwork > checks the sources of core, blocks and vue, and the demo, only`, whose expected list followed the directory order of the local file system. The violations are now sorted by path and line; run `46736075399` passed every stage (`dco`, `install`, `check`, `test-bun` 511 pass, `test-node` 511 passed, coverage table printed).
 
+## 1n. lugos in the umbrella organisation (2026-12-01, 21:54 CET)
+
+- `gh api repos/belenos-org/lugos` returns the public repository `belenos-org/lugos`, and `repos/bioinfornatics/lugos` now redirects to it. The lugos working copy's remote is `https://github.com/belenos-org/lugos.git`; its commit `24ab91c` (21:41) points its links there, and its README has a section *lugos and belisama*. belisama's README link to lugos is updated accordingly.
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
