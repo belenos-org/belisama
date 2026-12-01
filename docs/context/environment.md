@@ -2,11 +2,11 @@
 
 ## Machine and paths
 
-- Repository: `/home/jmercier/Codes/me/belisama`, branch `main`, **local only (no remote)**.
+- Repository: `/home/jmercier/Codes/me/belenos-org/belisama` (moved on 2026-12-01 at 21:23: the projects of the umbrella organisation live under `~/Codes/me/belenos-org/`, as on GitHub), branch `main`, remote `origin` = `https://github.com/belenos-org/belisama.git`. A symbolic link keeps the old path `~/Codes/me/belisama` working for sessions started there; it can be removed once none uses it. Older documents cite the old paths.
 - OS: Linux (GNOME on Wayland). The shell is bash.
 - Containers: **podman** 5.8.9, rootless. Mount with `:Z` (SELinux).
 - Sibling repositories, **read-only from a belisama session**:
-  - `/home/jmercier/Codes/me/lugos` — the model for this repository's structure and tooling, and later, probably, a dependency of the optional AI package (never of `core`, `blocks` or `vue`);
+  - `/home/jmercier/Codes/me/belenos-org/lugos` (moved with belisama; old path kept by a symbolic link) — the model for this repository's structure and tooling, and later, probably, a dependency of the optional AI package (never of `core`, `blocks` or `vue`);
   - `/home/jmercier/Codes/me/familly` — the first consumer's infrastructure and design notes.
 
 ## Toolchain (as in lugos; in place since M0 task T2)
