@@ -164,6 +164,13 @@ Gathered by a delegated read-only research task on 2026-11-30 and used by [ADR 0
 - **MDN `SpeechRecognition`** (page modified 2026-11-16): "On some browsers, speech recognition uses a server-based recognition engine by default. Your audio is sent to a web service for recognition processing"; `processLocally` asks for on-device recognition; not Baseline. Safari support not verified.
 - **Not verified:** the licence of `debug`; why the `suggest-changes` package document was modified on 2026-10-14 without a release; Safari's support of `SpeechRecognition`.
 
+## 1l. GitHub organisations and npm names, checked for the repository's location (2026-12-01, 19:56–20:02 CET)
+
+- `gh api users/belenos`, `users/belisama` and `users/lugos` return existing personal accounts (created in 2012, 2021 and 2012): these names cannot be organisations. `belenos-dev`, `belenosjs`, `belenos-oss`, `belenos-org` and `belenoshq` answered 404 at 19:56.
+- At 20:02, `gh api orgs/belenos-org`, `orgs/belisama-org` and `orgs/lugos-org` return organisations created on 2026-12-01 between 18:59 and 19:01 UTC, on the free plan, with no repository and two-factor authentication not required; `gh api user/memberships/orgs/<org>` gives `active admin` for `bioinfornatics` on each.
+- npm: `https://registry.npmjs.org/-/org/belisama/package` answers 200 (`{}`) since 2026-12-01 (it was 404 on 2026-11-30): the scope exists. `npm whoami` and `npm org ls belisama` fail with E401 (the session's token is no longer valid), so membership is not verified. `@belenos` answered 404 (free) at 19:56.
+- Separate GitHub and npm names are common: `@vue/runtime-core` 3.5.46 points to `github.com/vuejs/core`; `@tanstack/query-core` and `@tanstack/react-query` 5.108.4 (prefixed names under one scope) point to `github.com/TanStack/query` (npm registry, 2026-12-01).
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
