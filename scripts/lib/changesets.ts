@@ -9,7 +9,7 @@ export type ChangesetFile = { path: string; content: string }
 export type ChangesetViolation = { path: string; reason: string }
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---/
-const BUMP = /^\s*["']([^"']+)["']\s*:\s*(major|minor|patch|none)\s*$/
+const BUMP = /^\s*(["']?)([^"'#\s]+)\1\s*:\s*(["']?)(major|minor|patch|none)\3\s*(?:#.*)?$/
 
 /** `versions` maps each workspace package to its current version. */
 export function checkChangesets(
@@ -26,8 +26,14 @@ export function checkChangesets(
       continue
     }
     for (const line of header.split(/\r?\n/)) {
-      const [, name, bump] = BUMP.exec(line) ?? []
-      if (name === undefined) continue
+      if (line.trim() === '' || line.trim().startsWith('#')) continue
+      const [, , name, , bump] = BUMP.exec(line) ?? []
+      if (name === undefined) {
+        report(
+          `cannot read ${JSON.stringify(line.trim())}: write "<package>": major, minor or patch`,
+        )
+        continue
+      }
       const version = versions.get(name)
       if (version === undefined) {
         report(`${name} is not a package of the workspace`)

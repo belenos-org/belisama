@@ -33,6 +33,12 @@ describe('checkWorkflow', () => {
       'npm publish',
       'bun publish --access public',
       'bunx changeset publish',
+      'npx npm@11 publish',
+      'npm -w packages/core publish',
+      'pnpm -r publish',
+      'lerna publish',
+      'npx semantic-release',
+      'npx release-it',
     ]) {
       expect(checkWorkflow(`${workflow}      - run: ${command}\n`), command).toEqual([
         `publish command found: "${command}"`,
@@ -155,6 +161,7 @@ describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
   it('refuses top-level permissions other than {}', () => {
     expect(check(release.replace('permissions: {}\n', 'permissions: write-all\n'))).toEqual([
       'release.yml must set top-level permissions to {}',
+      'top level: write-all is refused',
     ])
   })
 
@@ -182,10 +189,56 @@ describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
         '{{ secrets.NPM_TOKEN }}\n      id-token: write\n',
     )
     expect(check(leaky)).toEqual([
-      'job pack: environment: npm is only for the publish job',
+      'job pack: an environment is only for the publish job',
       'job pack: publish command found: "npm publish ./x.tgz"',
       'job pack: NPM_TOKEN is only for the publish job',
       'job pack: id-token: write is only for the publish job',
+    ])
+  })
+
+  it('reads quoted and commented job keys as jobs, and refuses what they hide', () => {
+    const sneaky =
+      `${release}  "sneaky": # x
+    runs-on: ubuntu-24.04
+    environment: { name: npm }
+    permissions: write-all
+    steps:
+      - run: echo $` +
+      `{{ secrets.npm_token }}
+`
+    expect(check(sneaky)).toEqual([
+      "job sneaky must run only if github.ref == 'refs/heads/main'",
+      'job sneaky: an environment is only for the publish job',
+      'job sneaky: write-all is refused',
+      'job sneaky: NPM_TOKEN is only for the publish job',
+    ])
+    expect(check(`${release}  odd: { runs-on: x }\n`)).toEqual([
+      'release.yml: cannot read the job line "  odd: { runs-on: x }"',
+    ])
+  })
+
+  it('refuses the token at the top level and a quoted extra trigger', () => {
+    expect(
+      check(release.replace('permissions: {}\n', 'permissions: {}\nenv:\n  NPM_TOKEN: x\n')),
+    ).toEqual(['top level: NPM_TOKEN is only for the publish job'])
+    expect(
+      check(release.replace('  workflow_dispatch:\n', '  "push":\n  workflow_dispatch:\n')),
+    ).toEqual(['release.yml must run on workflow_dispatch only'])
+  })
+
+  it('requires the guard and the dependency on pack at the level of the publish job', () => {
+    const stepGuard = release
+      .replace("    if: inputs.publish && github.ref == 'refs/heads/main'\n", '')
+      .replace(
+        '      - env:\n',
+        "      - if: inputs.publish && github.ref == 'refs/heads/main'\n        env:\n",
+      )
+    expect(check(stepGuard)).toEqual([
+      "job publish must run only if inputs.publish && github.ref == 'refs/heads/main'",
+    ])
+    expect(check(release.replace('    needs: pack\n', ''))).toEqual(['job publish must need pack'])
+    expect(check(release.replace("    if: github.ref == 'refs/heads/main'\n", ''))).toEqual([
+      "job pack must run only if github.ref == 'refs/heads/main'",
     ])
   })
 
@@ -243,7 +296,7 @@ describe('checkWorkflow on any other workflow', () => {
       checkWorkflow(`${workflow}    permissions:\n      id-token: write\n    environment: npm\n`),
     ).toEqual([
       'id-token: write is only for the publish job of release.yml',
-      'environment: npm is only for the publish job of release.yml',
+      'an environment is only for the publish job of release.yml',
     ])
   })
 })

@@ -12,7 +12,7 @@ import {
 } from '../lib/pack.ts'
 
 /** A minimal ustar archive, gzipped, as `bun pm pack` and `npm pack` produce. */
-function tarball(files: Record<string, string>): Uint8Array {
+function tarball(files: Record<string, string>, types: Record<string, string> = {}): Uint8Array {
   const blocks: Uint8Array[] = []
   const encoder = new TextEncoder()
   for (const [path, text] of Object.entries(files)) {
@@ -24,7 +24,7 @@ function tarball(files: Record<string, string>): Uint8Array {
     field(124, `${body.length.toString(8).padStart(11, '0')}\0`)
     field(136, '00000000000\0')
     field(148, '        ')
-    field(156, '0')
+    field(156, types[path] ?? '0')
     field(257, 'ustar\0')
     field(263, '00')
     const sum = header.reduce((total, byte) => total + byte, 0)
@@ -56,6 +56,11 @@ const manifest = (overrides: Record<string, unknown> = {}) =>
     },
     dependencies: { 'prosemirror-state': '1.4.4' },
     peerDependencies: { '@belisama/core': '0.1.0' },
+    repository: {
+      type: 'git',
+      url: 'git+https://github.com/belenos-org/belisama.git',
+      directory: 'packages/blocks',
+    },
     ...overrides,
   })
 
@@ -90,6 +95,21 @@ describe('readTarball', () => {
     expect(packed.files.get('dist/y.js')).toBe('export const y = 1\n')
   })
 
+  it('refuses entries other than files and directories, such as links and pax headers', () => {
+    for (const type of ['1', '2', 'x', 'g', 'L']) {
+      expect(
+        () =>
+          readTarball(tarball({ ...good(), 'package/dist/odd': '' }, { 'package/dist/odd': type })),
+        type,
+      ).toThrow(
+        `the tarball holds package/dist/odd of type ${type}: only files and directories are allowed`,
+      )
+    }
+    expect(() =>
+      readTarball(tarball({ ...good(), 'package/dist/sub/': '' }, { 'package/dist/sub/': '5' })),
+    ).not.toThrow()
+  })
+
   it('refuses an archive without a package.json', () => {
     expect(() => readTarball(tarball({ 'package/README.md': '#' }))).toThrow(
       'the tarball has no package/package.json',
@@ -115,6 +135,31 @@ describe('checkPacked', () => {
       'dependencies.b is "file:../b", which only resolves inside the workspace',
       'peerDependencies.@belisama/core is "workspace:^", which only resolves inside the workspace',
       'optionalDependencies.c is "catalog:", which only resolves inside the workspace',
+    ])
+  })
+
+  it('refuses ranges that do not come from the registry', () => {
+    const files = good()
+    files['package/package.json'] = manifest({
+      dependencies: {
+        a: 'git+https://example.com/a.git',
+        b: 'github:user/b',
+        c: 'https://example.com/c.tgz',
+        d: 'npm:other@1.0.0',
+        e: '*',
+        f: 'latest',
+        'prosemirror-state': '^1.4.4',
+      },
+      peerDependencies: { '@belisama/core': '' },
+    })
+    expect(reasons(files)).toEqual([
+      'dependencies.a is "git+https://example.com/a.git", which is not a version range on the registry',
+      'dependencies.b is "github:user/b", which is not a version range on the registry',
+      'dependencies.c is "https://example.com/c.tgz", which is not a version range on the registry',
+      'dependencies.d is "npm:other@1.0.0", which is not a version range on the registry',
+      'dependencies.e is "*", which is not a version range on the registry',
+      'dependencies.f is "latest", which is not a version range on the registry',
+      'peerDependencies.@belisama/core is "", which is not a version range on the registry',
     ])
   })
 
@@ -227,6 +272,25 @@ describe('checkPacked in release mode (ADR 0006, section 1)', () => {
 
   it('accepts a versioned, public tarball with its changelog', () => {
     expect(release({})).toEqual([])
+  })
+
+  it('requires the repository that provenance checks, and no publishConfig', () => {
+    expect(
+      release({
+        repository: { type: 'git', url: 'git+https://github.com/someone/fork.git' },
+        publishConfig: { registry: 'https://example.com' },
+      }),
+    ).toEqual([
+      'repository must be {"type":"git","url":"git+https://github.com/belenos-org/belisama.git","directory":"packages/<name>"}',
+      'publishConfig is set: publication settings belong to the release workflow',
+    ])
+    expect(
+      release({
+        repository: { type: 'git', url: 'git+https://github.com/belenos-org/belisama.git' },
+      }),
+    ).toEqual([
+      'repository must be {"type":"git","url":"git+https://github.com/belenos-org/belisama.git","directory":"packages/<name>"}',
+    ])
   })
 
   it('refuses the placeholder version, a private manifest and a missing changelog', () => {

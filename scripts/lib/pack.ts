@@ -10,6 +10,8 @@ export type PackedManifest = {
   name?: string
   version?: string
   private?: boolean
+  repository?: unknown
+  publishConfig?: unknown
   license?: string
   exports?: unknown
   scripts?: Record<string, string>
@@ -23,6 +25,11 @@ export type PackViolation = { package: string; reason: string }
 
 const RANGE_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'] as const
 const WORKSPACE_ONLY = /^(workspace|link|file|catalog|portal):/
+/** A semantic-version range on the registry: no URL, alias, tag or wildcard. */
+const COMPARATOR = String.raw`(?:[\^~]|[<>]=?)?\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.-]+)?`
+const REGISTRY_RANGE = new RegExp(`^${COMPARATOR}(?:\\s+(?:\\|\\|\\s+)?${COMPARATOR})*$`)
+/** The repository that provenance checks against (ADR 0006, section 6). */
+const REPOSITORY_URL = 'git+https://github.com/belenos-org/belisama.git'
 const REQUIRED = ['README.md', 'LICENSE', 'LICENSE.fr'] as const
 const TOP_LEVEL = new Set(['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'LICENSE.fr'])
 const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare'] as const
@@ -43,7 +50,12 @@ export function readTarball(gzipped: Uint8Array): Packed {
     const size = Number.parseInt(text(offset + 124, 12).trim() || '0', 8)
     const type = text(offset + 156, 1)
     const body = offset + 512
-    if ((type === '0' || type === '') && path.startsWith('package/')) {
+    if (type !== '0' && type !== '' && type !== '5') {
+      throw new Error(
+        `the tarball holds ${path} of type ${type}: only files and directories are allowed`,
+      )
+    }
+    if (type !== '5' && path.startsWith('package/')) {
       files.set(path.slice('package/'.length), decoder.decode(archive.subarray(body, body + size)))
     }
     offset = body + Math.ceil(size / 512) * 512
@@ -84,6 +96,22 @@ export function checkPacked(
   if (release && manifest.private === true) {
     reasons.push('private is true: lift it in the release commit')
   }
+  if (release) {
+    const repository = manifest.repository as Record<string, unknown> | undefined
+    const directory = `packages/${name.replace(/^@belisama\//, '')}`
+    if (
+      repository?.type !== 'git' ||
+      repository.url !== REPOSITORY_URL ||
+      repository.directory !== directory
+    ) {
+      reasons.push(
+        `repository must be {"type":"git","url":"${REPOSITORY_URL}","directory":"packages/<name>"}`,
+      )
+    }
+    if (manifest.publishConfig !== undefined) {
+      reasons.push('publishConfig is set: publication settings belong to the release workflow')
+    }
+  }
   if (manifest.license !== 'CECILL-C') reasons.push('license must be "CECILL-C"')
   for (const script of INSTALL_SCRIPTS) {
     if (manifest.scripts?.[script] !== undefined) {
@@ -97,6 +125,10 @@ export function checkPacked(
       if (WORKSPACE_ONLY.test(range)) {
         reasons.push(
           `${field}.${dependency} is ${JSON.stringify(range)}, which only resolves inside the workspace`,
+        )
+      } else if (!REGISTRY_RANGE.test(range)) {
+        reasons.push(
+          `${field}.${dependency} is ${JSON.stringify(range)}, which is not a version range on the registry`,
         )
       }
     }

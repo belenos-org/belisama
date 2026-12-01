@@ -5,20 +5,30 @@
 
 const USES = /^\s*-?\s*uses:\s*([^\s#]+)/gm
 const PINNED_ACTION = /@[0-9a-f]{40}$/
-const PUBLISH = /\b(?:npm|bun|pnpm|yarn)\s+(?:stage\s+)?publish\b|\bchangeset\s+publish\b/
+// Any package manager that publishes, whatever comes between it and `publish` on the command
+// (`npx npm@11 publish`, `npm -w x publish`, `pnpm -r publish`), and the release tools.
+const PUBLISH =
+  /\b(?:npm|pnpm|yarn|bun)(?:@\S+)?\b[^\n;&|]*\bpublish\b|\b(?:changeset|lerna)\s+publish\b|\bsemantic-release\b|\brelease-it\b/
 /** The only publish command allowed, in the `publish` job of release.yml: a checked tarball. */
 const ALLOWED_PUBLISH = /^npm publish \.\/[\w./${}-]+\.tgz(?:\s+--[a-z-]+(?:\s+[a-z]+)?)*$/
 const RELEASE = 'release.yml'
 const PUBLISH_JOB = 'publish'
 const PUBLISH_GUARD = "inputs.publish && github.ref == 'refs/heads/main'"
+const MAIN_GUARD = "github.ref == 'refs/heads/main'"
 const ID_TOKEN = /\bid-token:\s*write\b/
-const NPM_ENVIRONMENT = /^\s*environment:\s*npm\s*$/
-const NPM_TOKEN = /\bNPM_TOKEN\b/
+const NPM_ENVIRONMENT = /^ {4}environment: npm\s*$/
+const ANY_ENVIRONMENT = /^\s*environment\s*:/
+const WRITE_ALL = /\bwrite-all\b/
+// Secret names are case-insensitive in GitHub Actions.
+const NPM_TOKEN = /\bNPM_TOKEN\b/i
+/** A key at indentation 2: plain, or quoted, optionally followed by a comment. */
+const KEY_AT_2 = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+)):\s*(?:#.*)?$/
 // Outside the publish job of release.yml, the npm token is refused too.
-const RELEASE_SECRETS = /\b(?:NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/
+const RELEASE_SECRETS = /\b(?:NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/i
 const PINNED_IMAGE = /@sha256:[0-9a-f]{64}$/
 // A publish token or a private Tiptap registry has no use in a CI that never publishes.
-const FORBIDDEN_SECRETS = /\b(?:NPM_TOKEN|NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/
+const FORBIDDEN_SECRETS =
+  /\b(?:NPM_TOKEN|NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/i
 // Every way an image is referenced here: registry URLs, *_IMAGE variables,
 // `container:` and `image:` keys, and docker:// actions.
 const IMAGE_REFERENCES = [
@@ -42,18 +52,26 @@ function checkActionPins(text: string): string[] {
   return problems
 }
 
-/** The lines of each top-level section (`on`, `jobs`, ...) and of each job, by indentation. */
+const keyOf = (match: RegExpExecArray | null): string | undefined =>
+  match === null ? undefined : (match[1] ?? match[2] ?? match[3])
+
+/**
+ * The lines of each top-level section (`on`, `jobs`, ...) and of each job, by indentation. Any
+ * line at indentation 2 under `jobs` that is not a job key is returned as unreadable.
+ */
 function readSections(text: string): {
   sections: Map<string, string[]>
   jobs: { name: string; lines: string[] }[]
+  unreadable: string[]
 } {
   const sections = new Map<string, string[]>()
   const jobs: { name: string; lines: string[] }[] = []
+  const unreadable: string[] = []
   let section: string[] = []
   let inJobs = false
   let job: string[] | undefined
   for (const line of text.split('\n')) {
-    const top = /^([A-Za-z_-]+):/.exec(line)
+    const top = /^["']?([A-Za-z_-]+)["']?:/.exec(line)
     if (top?.[1] !== undefined) {
       section = [line]
       sections.set(top[1], section)
@@ -62,15 +80,18 @@ function readSections(text: string): {
       continue
     }
     section.push(line)
-    const jobKey = inJobs ? /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line) : null
-    if (jobKey?.[1] !== undefined) {
+    const atJobLevel = inJobs && /^ {2}\S/.test(line) && !/^ {2}#/.test(line)
+    const name = atJobLevel ? keyOf(KEY_AT_2.exec(line)) : undefined
+    if (name !== undefined) {
       job = []
-      jobs.push({ name: jobKey[1], lines: job })
+      jobs.push({ name, lines: job })
+    } else if (atJobLevel) {
+      unreadable.push(line)
     } else if (job !== undefined) {
       job.push(line)
     }
   }
-  return { sections, jobs }
+  return { sections, jobs, unreadable }
 }
 
 /** The lines of the block that `key:` opens in `lines`, by indentation. */
@@ -88,13 +109,17 @@ function blockOf(lines: readonly string[], key: RegExp): string[] {
 
 function checkRelease(text: string): string[] {
   const problems: string[] = []
-  const { sections, jobs } = readSections(text)
+  const { sections, jobs, unreadable } = readSections(text)
   const on = sections.get('on') ?? []
-  const triggers = on.flatMap((line) => /^ {2}([a-z_]+):/.exec(line)?.[1] ?? [])
+  const inline = /^["']?on["']?:\s*(\S.*)$/.exec(on[0] ?? '')?.[1]
+  const triggers = [
+    ...(inline === undefined ? [] : [inline]),
+    ...on.flatMap((line) => keyOf(/^ {2}(?:"([^"]+)"|'([^']+)'|([\w-]+)):/.exec(line)) ?? []),
+  ]
   if (triggers.length !== 1 || triggers[0] !== 'workflow_dispatch') {
     problems.push(`${RELEASE} must run on workflow_dispatch only`)
   }
-  const input = blockOf(on, /^\s+publish:\s*$/)
+  const input = blockOf(on, /^ {6}publish:\s*$/)
   if (!input.includes('type: boolean') || !input.includes('default: false')) {
     problems.push(`${RELEASE} needs a boolean input "publish" that defaults to false`)
   }
@@ -102,9 +127,12 @@ function checkRelease(text: string): string[] {
     problems.push(`${RELEASE} must set top-level permissions to {}`)
   }
   const publish = jobs.find(({ name }) => name === PUBLISH_JOB)?.lines ?? []
-  if (!publish.some((line) => line.trim() === `if: ${PUBLISH_GUARD}`)) {
+  // Job level only (indentation 4): a guard on a step would still let the job reach the
+  // environment on every dispatch.
+  if (!publish.includes(`    if: ${PUBLISH_GUARD}`)) {
     problems.push(`job ${PUBLISH_JOB} must run only if ${PUBLISH_GUARD}`)
   }
+  if (!publish.includes('    needs: pack')) problems.push(`job ${PUBLISH_JOB} must need pack`)
   if (!publish.some((line) => NPM_ENVIRONMENT.test(line))) {
     problems.push(`job ${PUBLISH_JOB} must use the environment npm`)
   }
@@ -113,11 +141,15 @@ function checkRelease(text: string): string[] {
     problems.push(`job ${PUBLISH_JOB} may only have the permission id-token: write`)
   }
   for (const { name, lines } of jobs) {
+    const isPublishJob = name === PUBLISH_JOB
+    if (!isPublishJob && !lines.includes(`    if: ${MAIN_GUARD}`)) {
+      problems.push(`job ${name} must run only if ${MAIN_GUARD}`)
+    }
     for (const line of lines) {
-      const isPublishJob = name === PUBLISH_JOB
-      if (!isPublishJob && NPM_ENVIRONMENT.test(line)) {
-        problems.push(`job ${name}: environment: npm is only for the ${PUBLISH_JOB} job`)
+      if (!isPublishJob && ANY_ENVIRONMENT.test(line)) {
+        problems.push(`job ${name}: an environment is only for the ${PUBLISH_JOB} job`)
       }
+      if (WRITE_ALL.test(line)) problems.push(`job ${name}: write-all is refused`)
       if (PUBLISH.test(line)) {
         const command = commandOf(line)
         if (!isPublishJob) {
@@ -136,6 +168,21 @@ function checkRelease(text: string): string[] {
       }
     }
   }
+  for (const [key, lines] of sections) {
+    if (key === 'jobs') continue
+    for (const line of lines) {
+      if (NPM_TOKEN.test(line))
+        problems.push(`top level: NPM_TOKEN is only for the ${PUBLISH_JOB} job`)
+      if (WRITE_ALL.test(line)) problems.push('top level: write-all is refused')
+      if (ANY_ENVIRONMENT.test(line) || ID_TOKEN.test(line)) {
+        problems.push(`top level: ${line.trim()} is only for the ${PUBLISH_JOB} job`)
+      }
+      if (PUBLISH.test(line) && !line.trim().startsWith('#')) {
+        problems.push(`top level: publish command found: "${commandOf(line)}"`)
+      }
+    }
+  }
+  for (const line of unreadable) problems.push(`${RELEASE}: cannot read the job line "${line}"`)
   const checkouts = text.match(/uses:\s*actions\/checkout@/g)?.length ?? 0
   const kept = text.match(/persist-credentials:\s*false/g)?.length ?? 0
   if (checkouts !== kept) {
@@ -168,8 +215,8 @@ export function checkWorkflow(text: string, name = 'ci.yml'): string[] {
     if (ID_TOKEN.test(line)) {
       problems.push(`id-token: write is only for the ${PUBLISH_JOB} job of ${RELEASE}`)
     }
-    if (NPM_ENVIRONMENT.test(line)) {
-      problems.push(`environment: npm is only for the ${PUBLISH_JOB} job of ${RELEASE}`)
+    if (ANY_ENVIRONMENT.test(line)) {
+      problems.push(`an environment is only for the ${PUBLISH_JOB} job of ${RELEASE}`)
     }
   }
   if (!/^\s+push:/m.test(text) || !/^\s+pull_request:/m.test(text)) {

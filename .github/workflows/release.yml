@@ -71,6 +71,8 @@ jobs:
       # Node 24.23.0 with npm 11.21.3: provenance, trusted publishing (ADR 0006, section 1).
       image: docker.io/library/node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
     env:
+      # npm names the builder of the provenance statement from it; pass it into the container.
+      RUNNER_ENVIRONMENT: ${{ runner.environment }}
       VERSION: ${{ needs.pack.outputs.version }}
       CORE: ${{ needs.pack.outputs.core }}
       BLOCKS: ${{ needs.pack.outputs.blocks }}
@@ -108,5 +110,14 @@ jobs:
           fi
       - name: Check what the registry serves
         run: |
-          test "$(npm view "@belisama/core@$VERSION" dist.integrity)" = "$CORE"
-          test "$(npm view "@belisama/blocks@$VERSION" dist.integrity)" = "$BLOCKS"
+          # The registry may take a moment to serve a new version; a rerun is safe anyway.
+          for pair in "core:$CORE" "blocks:$BLOCKS"; do
+            name=${pair%%:*}
+            expected=${pair#*:}
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              served=$(npm view "@belisama/$name@$VERSION" dist.integrity 2> /dev/null || true)
+              [ "$served" = "$expected" ] && break
+              [ "$attempt" = 10 ] && { echo "@belisama/$name@$VERSION: served $served, expected $expected"; exit 1; }
+              sleep 6
+            done
+          done

@@ -50,7 +50,11 @@ try {
   mkdirSync(tarballs)
   for (const directory of readdirSync(join(root, 'packages')).sort()) {
     const path = join(root, 'packages', directory)
-    if (!existsSync(join(path, 'package.json')) || !existsSync(join(path, 'dist'))) continue
+    if (!existsSync(join(path, 'package.json'))) continue
+    if (!existsSync(join(path, 'dist'))) {
+      failures.push({ package: directory, reason: 'no dist/: run the build first' })
+      continue
+    }
     const before = new Set(readdirSync(tarballs))
     const pack = run('bun', ['pm', 'pack', '--destination', tarballs, '--quiet'], path)
     const created = readdirSync(tarballs).filter((file) => !before.has(file))

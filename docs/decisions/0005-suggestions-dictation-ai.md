@@ -25,7 +25,7 @@ What the sources show:
   - `@belisama/core/suggestions`: the suggestion plugin, its commands and its state;
   - `@belisama/core/dictation`: the dictation plugin and its controller.
 - **Rejected:** a separate non-AI package (`@belisama/review`): a fourth package for two plugins that need `core`'s guard, validators and announcer; and putting them in `@belisama/ai`: `@belisama/vue` could not offer controls without depending on the AI package, and suggestions from people would need an AI package.
-- `core` gains one dependency, **`prosemirror-changeset`** 2.4.6, used only by `./suggestions` (MIT; its only dependency, `prosemirror-transform`, is already pinned). See section 8 for the amendments.
+- `core` gains one dependency, **`prosemirror-changeset`** 2.4.6 (declared `^2.4.6` and locked at 2.4.6, by [ADR 0006](0006-releases.md) section 2, 2026-12-01), used only by `./suggestions` (MIT; its only dependency, `prosemirror-transform`, is already pinned). See section 8 for the amendments.
 - **`@belisama/ai`** (section 7) holds only what involves a model or a recogniser: requesting and turning a model's structured answer into suggestions, and a transcript into dictation, through ports the host supplies. It is optional; nothing else depends on it.
 
 ### 2. The suggestion, as data
@@ -108,7 +108,7 @@ type SuggestionState = 'pending' | 'applied' | 'ignored' | 'stale'
 
 ### 8. Amendments
 
-- **ADR 0002, section 2** (approved ProseMirror modules) gains `prosemirror-changeset`, pinned at exactly **2.4.6**, used only by `./suggestions`; `dependency-graph.json` and its comment follow.
+- **ADR 0002, section 2** (approved ProseMirror modules) gains `prosemirror-changeset`, locked at **2.4.6** and declared `^2.4.6` (ADR 0006, section 2), used only by `./suggestions`; `dependency-graph.json` and its comment follow.
 - **ADR 0002, section 5** (size and code lines): the 3,000-line target keeps applying to the modules of `core`'s existing entries (2,294 code lines today); `./suggestions` gets its own budget of 900 code lines and `./dictation` of 200. The size check measures each new entry with the modules already shipped by `.` and the `prosemirror-*` modules external, so that the numbers are their own: `./suggestions` ≤ 15 KB with `prosemirror-changeset`, `./dictation` ≤ 3 KB; `@belisama/ai` ≤ 8 KB of its own code. `SIZE_TARGETS` gains these keys.
 - **ADR 0003's list of entry points** gains `./suggestions` and `./dictation`.
 - **ADR 0001's package list** gains `@belisama/ai` (`packages/ai`).

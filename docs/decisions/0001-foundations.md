@@ -83,7 +83,7 @@ The toolchain is **identical to lugos's**: Bun, Biome, TypeScript, Vitest and `s
 | Biome | 2.6.9 | MIT OR Apache-2.0 | Formatter and linter |
 | Changesets | `@changesets/cli` 3.1.0 | MIT | Changelog and versioning |
 
-Dependencies are pinned to exact versions, the lockfile is committed, installs use `--frozen-lockfile`, `DO_NOT_TRACK=1` is set and `bunfig.toml` sets `telemetry = false`.
+Dependencies are pinned to exact versions (since [ADR 0006](0006-releases.md), 2026-12-01: the committed lockfile pins the installed versions and published manifests declare caret ranges on them), the lockfile is committed, installs use `--frozen-lockfile`, `DO_NOT_TRACK=1` is set and `bunfig.toml` sets `telemetry = false`.
 
 ### 5. Tests and coverage
 

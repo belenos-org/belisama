@@ -48,6 +48,23 @@ describe('checkChangesets', () => {
     ])
   })
 
+  it('reads quoted bumps and comments, and names a line it cannot read', () => {
+    expect(
+      checkChangesets(
+        [
+          changeset(
+            '---\n\'@belisama/core\': major # breaking\n"@belisama/blocks": "major"\n@belisama/core minor\n---\n',
+          ),
+        ],
+        versions,
+      ).map((v) => v.reason),
+    ).toEqual([
+      '@belisama/core is at 0.1.0: record a breaking change as "minor" until 1.0.0, not "major"',
+      '@belisama/blocks is at 0.1.0: record a breaking change as "minor" until 1.0.0, not "major"',
+      'cannot read "@belisama/core minor": write "<package>": major, minor or patch',
+    ])
+  })
+
   it('refuses a changeset without front matter', () => {
     expect(checkChangesets([changeset('just text\n')], versions)).toEqual([
       {
