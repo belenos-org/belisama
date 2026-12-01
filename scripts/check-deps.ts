@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: CECILL-C
 // Usage: bun scripts/check-deps.ts — exits 1 and lists every violation (ADR 0001, section 8).
 import { readFileSync } from 'node:fs'
-import { checkGraph, type Graph, scanWorkspace, validateGraph } from './lib/deps.ts'
+import { checkGraph, type Graph, lockedVersions, scanWorkspace, validateGraph } from './lib/deps.ts'
 
 const graph = JSON.parse(readFileSync('dependency-graph.json', 'utf8')) as Graph
+const locked = lockedVersions(readFileSync('bun.lock', 'utf8'))
 const packages = await scanWorkspace('.')
-const violations = [...validateGraph(graph), ...checkGraph(graph, packages)]
+const violations = [...validateGraph(graph), ...checkGraph(graph, packages, locked)]
 
 for (const { package: name, reason } of violations) console.error(`deps: ${name}: ${reason}`)
 console.log(`deps: ${packages.length} package(s) checked, ${violations.length} violation(s)`)

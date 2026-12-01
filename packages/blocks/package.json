@@ -32,9 +32,11 @@
     "LICENSE",
     "LICENSE.fr"
   ],
+  "peerDependencies": {
+    "@belisama/core": "workspace:^"
+  },
   "dependencies": {
-    "@belisama/core": "workspace:*",
-    "prosemirror-model": "1.25.13",
-    "prosemirror-state": "1.4.4"
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4"
   }
 }

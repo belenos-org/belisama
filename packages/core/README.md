@@ -11,8 +11,10 @@
 Not published yet. Once it is published:
 
 ```sh
-bun add @belisama/core
+npm install @belisama/core
 ```
+
+Its ProseMirror modules are declared as caret ranges, so a host that also imports `prosemirror-*` shares one copy of each with the editor.
 
 ## Minimal example
 

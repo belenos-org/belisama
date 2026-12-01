@@ -34,8 +34,8 @@ export const AI_FREE_PACKAGES: ReadonlySet<string> = new Set([
   '@belisama/vue',
 ])
 /**
- * The packages whose external edges must be ProseMirror modules: core, and blocks at the exact
- * versions core pins (ADR 0004, section 1).
+ * The packages whose external edges must be ProseMirror modules: core, and blocks with the ranges
+ * core declares (ADR 0004, section 1, as amended by ADR 0006, section 2).
  */
 const PROSEMIRROR_ONLY: ReadonlyMap<string, string> = new Map([
   ['@belisama/core', 'core'],
@@ -43,8 +43,13 @@ const PROSEMIRROR_ONLY: ReadonlyMap<string, string> = new Map([
 ])
 const CORE = '@belisama/core'
 const PROSEMIRROR_MODULE = /^prosemirror-[a-z]+(?:-[a-z]+)*$/
-/** An exact semantic version, with an optional pre-release: no range, tag or wildcard. */
-const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+/**
+ * A caret range on one full version (ADR 0006, section 2): the lockfile pins the repository, the
+ * caret lets a host share one copy of each module.
+ */
+const CARET_RANGE = /^\^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
+/** The only range of an @belisama/* edge: a peer dependency on the same minor version. */
+const WORKSPACE_PEER = 'workspace:^'
 
 const AI_PACKAGES = new Set([
   'ai',
@@ -153,7 +158,32 @@ export function validateGraph(graph: Graph): GraphViolation[] {
   return violations
 }
 
-export function checkGraph(graph: Graph, packages: readonly WorkspacePackage[]): GraphViolation[] {
+/**
+ * The version of each top-level package in a `bun.lock` text. Nested copies (`a/b` keys) and
+ * workspace packages are left out. bun.lock allows trailing commas, so it is read line by line.
+ */
+export function lockedVersions(lock: string): Map<string, string> {
+  const versions = new Map<string, string>()
+  for (const match of lock.matchAll(
+    /^\s*"((?:@[^/"]+\/)?[^/"@]+)": \["(?:@[^/"]+\/)?[^/"@]+@([^"]+)"/gm,
+  )) {
+    const [, name, version] = match
+    if (name !== undefined && version !== undefined && !version.startsWith('workspace:')) {
+      versions.set(name, version)
+    }
+  }
+  return versions
+}
+
+/**
+ * Checks every package against the graph. With `locked` (from `lockedVersions`), each caret range
+ * must start at the locked version (FR-G4 as amended by ADR 0006).
+ */
+export function checkGraph(
+  graph: Graph,
+  packages: readonly WorkspacePackage[],
+  locked?: ReadonlyMap<string, string>,
+): GraphViolation[] {
   const violations: GraphViolation[] = []
   const manifests = new Map(packages.map((p) => [p.name, p.manifest]))
 
@@ -181,29 +211,48 @@ export function checkGraph(graph: Graph, packages: readonly WorkspacePackage[]):
           report(`dependency on ${dependency} is not an allowed edge`)
         } else if (peers.includes(dependency) && field !== 'peerDependencies') {
           report(`${dependency} must be a peer dependency, not in ${field}`)
-        } else if (
-          field !== 'peerDependencies' &&
-          !dependency.startsWith(SCOPE) &&
-          !EXACT_VERSION.test(manifest[field]?.[dependency] ?? '')
-        ) {
-          // FR-G4: third-party runtime edges are pinned; peers stay ranges by nature.
+        } else if (dependency.startsWith(SCOPE)) {
+          // One copy of core in the host: @belisama/* edges are peers (ADR 0006, section 2).
           const range = manifest[field]?.[dependency] ?? ''
-          report(`${dependency} must be pinned to an exact version, not ${JSON.stringify(range)}`)
+          if (field !== 'peerDependencies') {
+            report(`${dependency} must be a peer dependency ("${WORKSPACE_PEER}"), not in ${field}`)
+          } else if (range !== WORKSPACE_PEER) {
+            report(
+              `${dependency} must be the peer range "${WORKSPACE_PEER}", not ${JSON.stringify(range)}`,
+            )
+          }
+        } else if (field !== 'peerDependencies') {
+          // FR-G4: third-party runtime edges are caret ranges on the locked version; peers stay
+          // ranges of the host's choosing.
+          const range = manifest[field]?.[dependency] ?? ''
+          const version = CARET_RANGE.exec(range)?.[1]
+          const lockedVersion = locked?.get(dependency)
+          if (version === undefined) {
+            report(
+              `${dependency} must be a caret range on the locked version, not ${JSON.stringify(range)}`,
+            )
+          } else if (locked !== undefined && lockedVersion === undefined) {
+            report(`${dependency} is not locked in bun.lock`)
+          } else if (lockedVersion !== undefined && lockedVersion !== version) {
+            report(
+              `${dependency} must start at the version locked in bun.lock, "^${lockedVersion}", not ${JSON.stringify(range)}`,
+            )
+          }
         }
       }
     }
 
     if (name !== CORE && PROSEMIRROR_ONLY.has(name)) {
-      // One copy of each ProseMirror module for the host: the versions core pins.
-      const pinned = manifests.get(CORE)?.dependencies ?? {}
-      for (const [dependency, version] of Object.entries(manifest.dependencies ?? {})) {
+      // One copy of each ProseMirror module for the host: the ranges core declares.
+      const declaredByCore = manifests.get(CORE)?.dependencies ?? {}
+      for (const [dependency, range] of Object.entries(manifest.dependencies ?? {})) {
         if (!PROSEMIRROR_MODULE.test(dependency)) continue
-        const expected = pinned[dependency]
+        const expected = declaredByCore[dependency]
         if (expected === undefined) {
-          report(`${dependency} must be at the version core pins, but core does not depend on it`)
-        } else if (version !== expected) {
+          report(`${dependency} must have the range core declares, but core does not depend on it`)
+        } else if (range !== expected) {
           report(
-            `${dependency} must be at the version core pins, ${expected}, not ${JSON.stringify(version)}`,
+            `${dependency} must have the range core declares, ${JSON.stringify(expected)}, not ${JSON.stringify(range)}`,
           )
         }
       }

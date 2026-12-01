@@ -2,5 +2,5 @@
 # No telemetry or crash reports on any OS (ADR 0001, section 4).
 telemetry = false
 
-[install]
-exact = true
+# No `exact = true`: published manifests declare caret ranges on the locked versions, and the
+# committed bun.lock pins the repository (ADR 0006, section 2).

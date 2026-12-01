@@ -8,9 +8,13 @@ The generic blocks of an article — a figure, a gallery, a quote with attributi
 
 ## Install
 
+Not published yet. Once it is published:
+
 ```sh
 npm install @belisama/core @belisama/blocks
 ```
+
+`@belisama/core` is a peer dependency: the host installs it once, beside `blocks`, so that both share one copy of the editor. Upgrade the two together; they always carry the same version.
 
 ## Minimal example
 

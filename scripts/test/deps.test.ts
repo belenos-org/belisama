@@ -8,6 +8,7 @@ import {
   checkGraph,
   type Graph,
   isAiDependency,
+  lockedVersions,
   scanWorkspace,
   specifiersOf,
   validateGraph,
@@ -30,13 +31,13 @@ const core = (overrides: Partial<WorkspacePackage> = {}): WorkspacePackage => ({
 })
 const blocks = (overrides: Partial<WorkspacePackage> = {}): WorkspacePackage => ({
   name: '@belisama/blocks',
-  manifest: { dependencies: { '@belisama/core': 'workspace:*' } },
+  manifest: { peerDependencies: { '@belisama/core': 'workspace:^' } },
   files: [],
   ...overrides,
 })
 const vue = (overrides: Partial<WorkspacePackage> = {}): WorkspacePackage => ({
   name: '@belisama/vue',
-  manifest: { dependencies: { '@belisama/core': 'workspace:*' }, peerDependencies: { vue: '3' } },
+  manifest: { peerDependencies: { '@belisama/core': 'workspace:^', vue: '3' } },
   files: [],
   ...overrides,
 })
@@ -171,7 +172,10 @@ describe('checkGraph', () => {
   })
 
   it('requires vue to be a peer dependency of the Vue adapter', () => {
-    const manifest = { dependencies: { '@belisama/core': 'workspace:*', vue: '3.5.46' } }
+    const manifest = {
+      peerDependencies: { '@belisama/core': 'workspace:^' },
+      dependencies: { vue: '3.5.46' },
+    }
     expect(checkGraph(graph, [core(), vue({ manifest })])).toEqual([
       { package: '@belisama/vue', reason: 'vue must be a peer dependency, not in dependencies' },
     ])
@@ -189,7 +193,7 @@ describe('checkGraph', () => {
       core({ manifest: { devDependencies: { '@lugos/testing': '0.0.0' } } }),
       blocks({
         manifest: {
-          dependencies: { '@belisama/core': 'workspace:*' },
+          peerDependencies: { '@belisama/core': 'workspace:^' },
           optionalDependencies: { '@anthropic-ai/sdk': '1.0.0' },
         },
       }),
@@ -278,13 +282,13 @@ describe('ProseMirror edges of blocks (ADR 0004, section 1)', () => {
   const pinnedCore = core({
     manifest: {
       exports: { '.': './src/index.ts' },
-      dependencies: { 'prosemirror-model': '1.25.13' },
+      dependencies: { 'prosemirror-model': '^1.25.13' },
     },
     files: [{ path: 'src/index.ts', content: "import 'prosemirror-model'" }],
   })
   const importing = (dependencies: Record<string, string>) =>
     blocks({
-      manifest: { dependencies: { '@belisama/core': 'workspace:*', ...dependencies } },
+      manifest: { peerDependencies: { '@belisama/core': 'workspace:^' }, dependencies },
       files: [
         {
           path: 'src/a.ts',
@@ -295,24 +299,24 @@ describe('ProseMirror edges of blocks (ADR 0004, section 1)', () => {
       ],
     })
 
-  it('FR-B1: accepts a prosemirror-* module at the exact version core pins', () => {
+  it('FR-B1: accepts a prosemirror-* module with the range core declares', () => {
     expect(
-      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-model': '1.25.13' })]),
+      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-model': '^1.25.13' })]),
     ).toEqual([])
   })
 
-  it('FR-B1: refuses another version, or a module that core does not pin', () => {
+  it('FR-B1: refuses another range, or a module that core does not declare', () => {
     expect(
-      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-model': '1.25.12' })]).map(
+      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-model': '^1.25.12' })]).map(
         (v) => v.reason,
       ),
-    ).toEqual(['prosemirror-model must be at the version core pins, 1.25.13, not "1.25.12"'])
+    ).toEqual(['prosemirror-model must have the range core declares, "^1.25.13", not "^1.25.12"'])
     expect(
-      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-state': '1.4.4' })]).map(
+      checkGraph(withEdges, [pinnedCore, importing({ 'prosemirror-state': '^1.4.4' })]).map(
         (v) => v.reason,
       ),
     ).toEqual([
-      'prosemirror-state must be at the version core pins, but core does not depend on it',
+      'prosemirror-state must have the range core declares, but core does not depend on it',
     ])
   })
 
@@ -351,7 +355,7 @@ describe('third-party imports in src', () => {
   })
 
   it('accepts an allowed, declared package and a declared peer', () => {
-    const manifest = { exports: {}, dependencies: { 'prosemirror-model': '1.25.13' } }
+    const manifest = { exports: {}, dependencies: { 'prosemirror-model': '^1.25.13' } }
     const files = [{ path: 'src/schema.ts', content: "import { Schema } from 'prosemirror-model'" }]
     const vueFiles = [
       {
@@ -362,21 +366,61 @@ describe('third-party imports in src', () => {
     expect(checkGraph(graph, [core({ manifest, files }), vue({ files: vueFiles })])).toEqual([])
   })
 
-  it('FR-G4: refuses a third-party runtime dependency that is not pinned to an exact version', () => {
+  it('FR-G4: refuses a third-party runtime dependency that is not a caret range on a version (ADR 0006)', () => {
     const files = [{ path: 'src/schema.ts', content: "import { Schema } from 'prosemirror-model'" }]
-    for (const range of ['^1.25.13', '~1.25.13', '>=1', '*', 'latest', '1.x', '']) {
+    for (const range of [
+      '1.25.13',
+      '~1.25.13',
+      '>=1',
+      '*',
+      'latest',
+      '1.x',
+      '',
+      '^1.25',
+      '^1.25.13 || ^2',
+    ]) {
       const manifest = { exports: {}, dependencies: { 'prosemirror-model': range } }
       expect(checkGraph(graph, [core({ manifest, files })]), range).toEqual([
         {
           package: '@belisama/core',
-          reason: `prosemirror-model must be pinned to an exact version, not ${JSON.stringify(range)}`,
+          reason: `prosemirror-model must be a caret range on the locked version, not ${JSON.stringify(range)}`,
         },
       ])
     }
   })
 
+  it('FR-G4: with the lockfile, requires the locked version as the lower bound (ADR 0006)', () => {
+    const files = [{ path: 'src/schema.ts', content: "import { Schema } from 'prosemirror-model'" }]
+    const locked = new Map([['prosemirror-model', '1.25.13']])
+    const check = (range: string, lock = locked) =>
+      checkGraph(
+        graph,
+        [core({ manifest: { exports: {}, dependencies: { 'prosemirror-model': range } }, files })],
+        lock,
+      ).map((v) => v.reason)
+    expect(check('^1.25.13')).toEqual([])
+    expect(check('^1.25.12')).toEqual([
+      'prosemirror-model must start at the version locked in bun.lock, "^1.25.13", not "^1.25.12"',
+    ])
+    expect(check('^1.25.13', new Map())).toEqual(['prosemirror-model is not locked in bun.lock'])
+  })
+
+  it('requires @belisama/* edges to be "workspace:^" peer dependencies (ADR 0006)', () => {
+    const reasons = (manifest: WorkspacePackage['manifest']) =>
+      checkGraph(graph, [core(), blocks({ manifest })]).map((v) => v.reason)
+    expect(reasons({ dependencies: { '@belisama/core': 'workspace:*' } })).toEqual([
+      '@belisama/core must be a peer dependency ("workspace:^"), not in dependencies',
+    ])
+    expect(reasons({ optionalDependencies: { '@belisama/core': 'workspace:^' } })).toEqual([
+      '@belisama/core must be a peer dependency ("workspace:^"), not in optionalDependencies',
+    ])
+    expect(reasons({ peerDependencies: { '@belisama/core': 'workspace:*' } })).toEqual([
+      '@belisama/core must be the peer range "workspace:^", not "workspace:*"',
+    ])
+  })
+
   it('FR-G4: refuses a declared third-party dependency that no published source imports', () => {
-    const manifest = { exports: {}, dependencies: { 'prosemirror-model': '1.25.13' } }
+    const manifest = { exports: {}, dependencies: { 'prosemirror-model': '^1.25.13' } }
     const files = [
       { path: 'test/a.test.ts', content: "import { Schema } from 'prosemirror-model'" },
     ]
@@ -438,6 +482,26 @@ describe('scanWorkspace', () => {
         package: '@belisama/core',
         reason: 'src/index.ts imports ../../blocks/src/index.ts, outside its package',
       },
+    ])
+  })
+})
+
+describe('lockedVersions', () => {
+  it('reads the version of each top-level package in bun.lock, not nested copies', () => {
+    const lock = `{
+  "lockfileVersion": 1,
+  "workspaces": { "": { "name": "w" } },
+  "packages": {
+    "@biomejs/biome": ["@biomejs/biome@2.6.9", "", {}, "sha512-a"],
+    "prosemirror-model": ["prosemirror-model@1.25.13", "", { "dependencies": { "orderedmap": "^2.0.0" } }, "sha512-b"],
+    "@belisama/core": ["@belisama/core@workspace:packages/core"],
+    "markdown-it/argparse": ["argparse@2.0.1", "", {}, "sha512-c"],
+  }
+}
+`
+    expect([...lockedVersions(lock)]).toEqual([
+      ['@biomejs/biome', '2.6.9'],
+      ['prosemirror-model', '1.25.13'],
     ])
   })
 })

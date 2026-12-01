@@ -40,7 +40,7 @@ Blocks that belong to one product's content model are not accepted here. Build t
 
 - Allowed licences, for the whole tree including development tools: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, CeCILL-B and CeCILL-C.
 - `@tiptap-pro/*`, any private editor registry and any dependency that calls home or bundles a hosted service are refused, whatever their licence.
-- Dependencies are pinned to exact versions, and the lockfile is committed.
+- The committed lockfile pins every installed version. Published manifests declare third-party packages as caret ranges whose lower bound is the locked version, and `@belisama/*` packages as `workspace:^` peer dependencies, so that a host installs one copy of each (ADR 0006, section 2); the dependency check enforces both.
 - A new package needs an ADR in [`docs/decisions/`](docs/decisions/).
 
 ## Security
