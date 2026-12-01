@@ -9,6 +9,7 @@ import { specifiersOf } from './deps.ts'
 export type PackedManifest = {
   name?: string
   version?: string
+  private?: boolean
   license?: string
   exports?: unknown
   scripts?: Record<string, string>
@@ -66,11 +67,23 @@ const packageOf = (specifier: string): string => {
   return (specifier.startsWith('@') ? parts.slice(0, 2) : parts.slice(0, 1)).join('/')
 }
 
-/** The rules every published tarball keeps; the reasons come in a stable order. */
-export function checkPacked({ manifest, files }: Packed): PackViolation[] {
+/**
+ * The rules every published tarball keeps; the reasons come in a stable order. In `release` mode
+ * (ADR 0006, section 1) the tarball must also be versioned, public and carry its changelog.
+ */
+export function checkPacked(
+  { manifest, files }: Packed,
+  { release = false }: { release?: boolean } = {},
+): PackViolation[] {
   const name = manifest.name ?? '(unnamed)'
   const reasons: string[] = []
   if (!manifest.version) reasons.push('version is missing')
+  if (release && manifest.version === '0.0.0') {
+    reasons.push('version 0.0.0 is the unpublished placeholder: run changeset version')
+  }
+  if (release && manifest.private === true) {
+    reasons.push('private is true: lift it in the release commit')
+  }
   if (manifest.license !== 'CECILL-C') reasons.push('license must be "CECILL-C"')
   for (const script of INSTALL_SCRIPTS) {
     if (manifest.scripts?.[script] !== undefined) {
@@ -88,7 +101,7 @@ export function checkPacked({ manifest, files }: Packed): PackViolation[] {
       }
     }
   }
-  for (const required of REQUIRED) {
+  for (const required of release ? [...REQUIRED, 'CHANGELOG.md'] : REQUIRED) {
     if (!files.has(required)) reasons.push(`${required} is missing`)
   }
   for (const { path, target } of exportTargets(manifest.exports)) {

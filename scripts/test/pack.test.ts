@@ -216,3 +216,30 @@ describe('consumerEntries', () => {
     ).toEqual(['@belisama/core', '@belisama/core/markdown', '@belisama/core/html'])
   })
 })
+
+describe('checkPacked in release mode (ADR 0006, section 1)', () => {
+  const release = (overrides: Record<string, unknown>, changelog = true) => {
+    const files = good()
+    files['package/package.json'] = manifest(overrides)
+    if (changelog) files['package/CHANGELOG.md'] = '# @belisama/blocks\n'
+    return checkPacked(pack(files), { release: true }).map((v) => v.reason)
+  }
+
+  it('accepts a versioned, public tarball with its changelog', () => {
+    expect(release({})).toEqual([])
+  })
+
+  it('refuses the placeholder version, a private manifest and a missing changelog', () => {
+    expect(release({ version: '0.0.0', private: true }, false)).toEqual([
+      'version 0.0.0 is the unpublished placeholder: run changeset version',
+      'private is true: lift it in the release commit',
+      'CHANGELOG.md is missing',
+    ])
+  })
+
+  it('ignores those rules outside release mode', () => {
+    const files = good()
+    files['package/package.json'] = manifest({ version: '0.0.0', private: true })
+    expect(checkPacked(pack(files)).map((v) => v.reason)).toEqual([])
+  })
+})

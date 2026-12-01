@@ -29,6 +29,7 @@
     "dist",
     "!dist/.tsbuildinfo",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "LICENSE.fr"
   ],

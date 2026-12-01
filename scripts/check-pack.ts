@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: CECILL-C
-// Usage: bun scripts/check-pack.ts — after the build. Packs every package with `bun pm pack`,
+// Usage: bun scripts/check-pack.ts [--release] [--out <dir>] — after the build. Packs every package with `bun pm pack`,
 // the tool that rewrites `workspace:` ranges for publication (decision of 2026-12-01), checks
 // each tarball (scripts/lib/pack.ts), then installs the tarballs in a scratch consumer that sees
 // only the declared dependencies, imports every entry with no DOM, and type-checks a consumer
 // under the `nodenext` and `bundler` resolutions with skipLibCheck off. Exits 1 on any failure.
-// It spawns `bun`, so it runs in the Bun image, offline.
+// It spawns `bun`, so it runs in the Bun image, offline. `--release` adds the rules of a release
+// (ADR 0006, section 1: a version, not private, a changelog); `--out` keeps the checked tarballs,
+// the files the release workflow publishes, and a summary of each is printed.
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -29,6 +33,10 @@ import {
 } from './lib/pack.ts'
 
 const root = resolve('.')
+const release = process.argv.includes('--release')
+const outIndex = process.argv.indexOf('--out')
+const out = outIndex === -1 ? undefined : process.argv[outIndex + 1]
+if (outIndex !== -1 && out === undefined) throw new Error('--out needs a directory')
 const scratch = mkdtempSync(join(tmpdir(), 'belisama-pack-'))
 const failures: PackViolation[] = []
 const run = (command: string, args: string[], cwd: string) =>
@@ -49,10 +57,28 @@ try {
       failures.push({ package: directory, reason: `bun pm pack failed: ${pack.stderr.trim()}` })
       continue
     }
-    packed.push(readTarball(readFileSync(join(tarballs, created[0]))))
+    const bytes = readFileSync(join(tarballs, created[0]))
+    const tarball = readTarball(bytes)
+    packed.push(tarball)
     directories.push(path)
+    const { name, version } = tarball.manifest
+    const ranges = { ...tarball.manifest.peerDependencies, ...tarball.manifest.dependencies }
+    console.log(
+      `pack: ${name}@${version} ${created[0]} sha512-${createHash('sha512').update(bytes).digest('base64')}`,
+    )
+    console.log(
+      `pack:   ${tarball.files.size} file(s): ${[...tarball.files.keys()].sort().join(' ')}`,
+    )
+    console.log(`pack:   ranges: ${JSON.stringify(ranges)}`)
+    if (out !== undefined) {
+      mkdirSync(out, { recursive: true })
+      copyFileSync(join(tarballs, created[0]), join(out, created[0]))
+    }
   }
-  failures.push(...packed.flatMap(checkPacked), ...checkLockstep(packed))
+  failures.push(
+    ...packed.flatMap((tarball) => checkPacked(tarball, { release })),
+    ...checkLockstep(packed),
+  )
 
   // A consumer that sees the tarballs and, beside them, only what their manifests declare.
   const consumer = join(scratch, 'consumer')
