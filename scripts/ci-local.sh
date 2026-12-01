@@ -7,7 +7,7 @@
 # run never sees a stale dist.
 # `dco` reads the history with the host's git (the slim images have no git).
 #
-# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|demo|all]   (default: all)
+# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|demo|release-pack|all]   (default: all)
 # `lock` re-resolves bun.lock after a manifest change, in the same pinned image; it is not part
 # of `all`, which always installs from the committed lockfile. `demo` (offline, not part of
 # `all`) builds the demo page (demo/) into dist/demo/ for the manual checks. The M0 spikes and their
@@ -67,6 +67,13 @@ test_node() {
   run --network=none "$NODE_IMAGE" sh -c 'node scripts/build.ts && node node_modules/vitest/vitest.mjs run --coverage'
 }
 
+release_pack() {
+  stage release-pack
+  # The tarballs the release workflow publishes (ADR 0006, section 1): built, checked in release
+  # mode, kept in dist/tarballs. Not part of `all`, which runs before it.
+  run --network=none "$BUN_IMAGE" sh -c 'rm -rf dist/tarballs && bun scripts/build.ts && bun scripts/check-pack.ts --release --out dist/tarballs'
+}
+
 demo() {
   stage demo
   run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun scripts/build-demo.ts'
@@ -80,9 +87,10 @@ case "${1:-all}" in
   test-bun) test_bun ;;
   test-node) test_node ;;
   demo) demo ;;
+  release-pack) release_pack ;;
   all) dco && install && check && test_bun && test_node ;;
   *)
-    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, demo or all)" >&2
+    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, demo, release-pack or all)" >&2
     exit 2
     ;;
 esac

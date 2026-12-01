@@ -1,20 +1,38 @@
 // SPDX-License-Identifier: CECILL-C
-// Usage: bun scripts/check-workflow.ts — checks .github/workflows/*.yml and the image pins
-// of scripts/ci-local.sh (ADR 0001, section 9).
+// Usage: bun scripts/check-workflow.ts — checks .github/workflows/*.yml, the image pins of
+// scripts/ci-local.sh, and that no script or manifest hides a publish command (ADR 0001,
+// section 9, amended by ADR 0006, section 5).
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { checkImagePins, checkWorkflow } from './lib/workflow.ts'
+import { checkImagePins, checkWorkflow, publishCommandsIn } from './lib/workflow.ts'
 
 const directory = '.github/workflows'
 const workflows = readdirSync(directory).filter((name) => /\.ya?ml$/.test(name))
+// The tests of scripts/ and this checker's rules name publish commands on purpose; neither runs
+// in a release.
+const scripts = ['scripts', 'scripts/lib'].flatMap((folder) =>
+  readdirSync(folder)
+    .filter((name) => /\.(?:ts|sh)$/.test(name))
+    .map((name) => join(folder, name))
+    .filter((path) => path !== join('scripts', 'lib', 'workflow.ts')),
+)
+const manifests = [
+  'package.json',
+  ...readdirSync('packages').map((name) => join('packages', name, 'package.json')),
+]
 const problems = [
   ...(workflows.length === 0 ? [`${directory}: no workflow found`] : []),
   ...workflows.flatMap((name) =>
-    checkWorkflow(readFileSync(join(directory, name), 'utf8')).map((p) => `${name}: ${p}`),
+    checkWorkflow(readFileSync(join(directory, name), 'utf8'), name).map((p) => `${name}: ${p}`),
   ),
   ...checkImagePins(readFileSync('scripts/ci-local.sh', 'utf8')).map((p) => `ci-local.sh: ${p}`),
+  ...[...scripts, ...manifests].flatMap((path) =>
+    publishCommandsIn(path, readFileSync(path, 'utf8')),
+  ),
 ]
 
 for (const problem of problems) console.error(`workflow: ${problem}`)
-console.log(`workflow: ${workflows.length} workflow(s) checked, ${problems.length} problem(s)`)
+console.log(
+  `workflow: ${workflows.length} workflow(s), ${scripts.length} script(s) and ${manifests.length} manifest(s) checked, ${problems.length} problem(s)`,
+)
 process.exitCode = problems.length === 0 ? 0 : 1

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // The CI definition pins what it runs, never publishes and checks the DCO (ADR 0001, section 9).
 import { describe, expect, it } from 'vitest'
-import { checkImagePins, checkWorkflow } from '../lib/workflow.ts'
+import { checkImagePins, checkWorkflow, publishCommandsIn } from '../lib/workflow.ts'
 
 const SHA = '3d3c42e5aac5ba805825da76410c181273ba90b1'
 const DIGEST = `sha256:${'b'.repeat(64)}`
@@ -98,5 +98,172 @@ describe('checkImagePins', () => {
     expect(checkImagePins("IMAGE='docker.io/oven/bun:1.4.5-slim'")).toEqual([
       'image "docker.io/oven/bun:1.4.5-slim" is not pinned by digest',
     ])
+  })
+})
+
+// biome-ignore-start lint/suspicious/noTemplateCurlyInString: GitHub Actions expression syntax
+const release = `name: release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  pack:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@${SHA} # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-local.sh all
+  publish:
+    needs: pack
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    environment: npm
+    permissions:
+      id-token: write
+    container:
+      image: docker.io/library/node:24@${DIGEST}
+    steps:
+      - env:
+          NPM_TOKEN: \${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish ./tarballs/belisama-core-$VERSION.tgz --access public --provenance
+`
+// biome-ignore-end lint/suspicious/noTemplateCurlyInString: GitHub Actions expression syntax
+
+describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
+  const check = (text: string) => checkWorkflow(text, 'release.yml')
+
+  it('accepts a dispatch-only workflow whose guarded publish job alone may publish', () => {
+    expect(check(release)).toEqual([])
+  })
+
+  it('refuses another trigger, and a missing or false-by-default publish input', () => {
+    expect(
+      check(release.replace('  workflow_dispatch:\n', '  push:\n  workflow_dispatch:\n')),
+    ).toEqual(['release.yml must run on workflow_dispatch only'])
+    expect(check(release.replace('        default: false\n', '        default: true\n'))).toEqual([
+      'release.yml needs a boolean input "publish" that defaults to false',
+    ])
+  })
+
+  it('refuses top-level permissions other than {}', () => {
+    expect(check(release.replace('permissions: {}\n', 'permissions: write-all\n'))).toEqual([
+      'release.yml must set top-level permissions to {}',
+    ])
+  })
+
+  it('refuses a publish job without its guard, its environment or with more permissions', () => {
+    expect(
+      check(release.replace("if: inputs.publish && github.ref == 'refs/heads/main'", 'if: true')),
+    ).toEqual(["job publish must run only if inputs.publish && github.ref == 'refs/heads/main'"])
+    expect(check(release.replace('    environment: npm\n', ''))).toEqual([
+      'job publish must use the environment npm',
+    ])
+    expect(
+      check(
+        release.replace(
+          '      id-token: write\n',
+          '      id-token: write\n      contents: write\n',
+        ),
+      ),
+    ).toEqual(['job publish may only have the permission id-token: write'])
+  })
+
+  it('keeps the token, the OIDC permission, the environment and publishing out of other jobs', () => {
+    const leaky = release.replace(
+      '      - run: scripts/ci-local.sh all\n',
+      '    environment: npm\n      - run: npm publish ./x.tgz\n        env:\n          T: $' +
+        '{{ secrets.NPM_TOKEN }}\n      id-token: write\n',
+    )
+    expect(check(leaky)).toEqual([
+      'job pack: environment: npm is only for the publish job',
+      'job pack: publish command found: "npm publish ./x.tgz"',
+      'job pack: NPM_TOKEN is only for the publish job',
+      'job pack: id-token: write is only for the publish job',
+    ])
+  })
+
+  it('accepts only "npm publish ./<file>.tgz" with flags as a publish command', () => {
+    for (const command of [
+      'npm publish',
+      'npm publish packages/core',
+      'bun publish ./a.tgz',
+      'npm publish ./a.tgz && curl https://example.com',
+      'npm stage publish ./a.tgz',
+    ]) {
+      expect(
+        check(
+          release.replace(
+            'npm publish ./tarballs/belisama-core-$VERSION.tgz --access public --provenance',
+            command,
+          ),
+        ),
+        command,
+      ).toEqual([
+        `job publish: publish command must be "npm publish ./<file>.tgz [--flag ...]", not "${command}"`,
+      ])
+    }
+  })
+
+  it('refuses caches and checkouts that keep credentials', () => {
+    expect(
+      check(
+        release.replace('          persist-credentials: false\n', '          fetch-depth: 0\n'),
+      ),
+    ).toEqual(['release.yml: every actions/checkout needs persist-credentials: false'])
+    expect(
+      check(
+        release.replace(
+          '      - run: scripts/ci-local.sh all\n',
+          `      - uses: actions/cache@${SHA}\n`,
+        ),
+      ),
+    ).toEqual(['release.yml must not use a cache'])
+  })
+
+  it('still refuses NODE_AUTH_TOKEN and unpinned actions and images', () => {
+    expect(check(`${release}          NODE_AUTH_TOKEN: x\n`)).toEqual([
+      'publish token or Tiptap registry found: "NODE_AUTH_TOKEN"',
+    ])
+    expect(check(release.replace(`@${DIGEST}`, ''))).toEqual([
+      'image "docker.io/library/node:24" is not pinned by digest',
+    ])
+  })
+})
+
+describe('checkWorkflow on any other workflow', () => {
+  it('refuses the OIDC permission and the release environment', () => {
+    expect(
+      checkWorkflow(`${workflow}    permissions:\n      id-token: write\n    environment: npm\n`),
+    ).toEqual([
+      'id-token: write is only for the publish job of release.yml',
+      'environment: npm is only for the publish job of release.yml',
+    ])
+  })
+})
+
+describe('publishCommandsIn', () => {
+  it('finds publish commands in scripts and in package.json scripts', () => {
+    expect(
+      publishCommandsIn(
+        'scripts/release.sh',
+        '#!/bin/sh\nbun run build\nnpm publish --access public\n',
+      ),
+    ).toEqual(['scripts/release.sh: publish command found: "npm publish --access public"'])
+    expect(
+      publishCommandsIn(
+        'packages/core/package.json',
+        JSON.stringify({ scripts: { release: 'changeset publish', build: 'tsc' } }),
+      ),
+    ).toEqual([
+      'packages/core/package.json: publish command found in scripts.release: "changeset publish"',
+    ])
+    expect(publishCommandsIn('scripts/build.ts', 'console.log("built")\n')).toEqual([])
   })
 })

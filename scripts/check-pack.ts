@@ -45,6 +45,7 @@ const run = (command: string, args: string[], cwd: string) =>
 try {
   const packed: Packed[] = []
   const directories: string[] = []
+  const kept: string[] = []
   const tarballs = join(scratch, 'tarballs')
   mkdirSync(tarballs)
   for (const directory of readdirSync(join(root, 'packages')).sort()) {
@@ -70,10 +71,7 @@ try {
       `pack:   ${tarball.files.size} file(s): ${[...tarball.files.keys()].sort().join(' ')}`,
     )
     console.log(`pack:   ranges: ${JSON.stringify(ranges)}`)
-    if (out !== undefined) {
-      mkdirSync(out, { recursive: true })
-      copyFileSync(join(tarballs, created[0]), join(out, created[0]))
-    }
+    kept.push(created[0])
   }
   failures.push(
     ...packed.flatMap((tarball) => checkPacked(tarball, { release })),
@@ -151,6 +149,11 @@ try {
     }
   }
 
+  // Only tarballs that passed every check leave the scratch directory.
+  if (out !== undefined && failures.length === 0) {
+    mkdirSync(out, { recursive: true })
+    for (const file of kept) copyFileSync(join(tarballs, file), join(out, file))
+  }
   for (const { package: name, reason } of failures) console.error(`pack: ${name}: ${reason}`)
   console.log(
     `pack: ${packed.length} tarball(s), ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} imported and type-checked, ${failures.length} violation(s)`,
