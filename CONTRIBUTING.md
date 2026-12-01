@@ -10,6 +10,7 @@ Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering 
 - Every commit must carry a `Signed-off-by:` line certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/). Add it with `git commit -s`. The `dco` stage of `scripts/ci-local.sh` refuses commits without it.
 - Every source file (`.ts`, `.js`, `.mjs`, `.vue`) starts with `// SPDX-License-Identifier: CECILL-C` (or `<!-- SPDX-License-Identifier: CECILL-C -->` in a Vue single-file component), and every `package.json` declares `"license": "CECILL-C"`.
 - Every package directory holds byte-identical copies of the root `LICENSE` and `LICENSE.fr`, listed in its `files`, so that each npm archive carries the licence text. The SPDX check fails when a copy is missing or differs: copy the root files again.
+- The `check` stage packs every package with `bun pm pack` and checks what a consumer would install: no `workspace:` range left, only `package.json`, `README.md`, `CHANGELOG.md`, the licences and `dist/` shipped, every export target present, every package imported by `dist/` declared in the manifest, and every entry importable without a DOM and type-checked with `skipLibCheck` off. A failure there means the published package would be broken even if the workspace works.
 
 ## Workflow
 

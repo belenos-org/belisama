@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: CECILL-C
+// The packed tarballs are what a consumer installs: they are checked before any publication
+// (plan task P-T4). The tarballs here are built in memory, so nothing is written to disk.
+import { gzipSync } from 'node:zlib'
+import { describe, expect, it } from 'vitest'
+import {
+  checkLockstep,
+  checkPacked,
+  consumerEntries,
+  type Packed,
+  readTarball,
+} from '../lib/pack.ts'
+
+/** A minimal ustar archive, gzipped, as `bun pm pack` and `npm pack` produce. */
+function tarball(files: Record<string, string>): Uint8Array {
+  const blocks: Uint8Array[] = []
+  const encoder = new TextEncoder()
+  for (const [path, text] of Object.entries(files)) {
+    const body = encoder.encode(text)
+    const header = new Uint8Array(512)
+    const field = (offset: number, value: string) => header.set(encoder.encode(value), offset)
+    field(0, path)
+    field(100, '0000644\0')
+    field(124, `${body.length.toString(8).padStart(11, '0')}\0`)
+    field(136, '00000000000\0')
+    field(148, '        ')
+    field(156, '0')
+    field(257, 'ustar\0')
+    field(263, '00')
+    const sum = header.reduce((total, byte) => total + byte, 0)
+    field(148, `${sum.toString(8).padStart(6, '0')}\0 `)
+    blocks.push(header, body, new Uint8Array((512 - (body.length % 512)) % 512))
+  }
+  blocks.push(new Uint8Array(1024))
+  const size = blocks.reduce((total, block) => total + block.length, 0)
+  const archive = new Uint8Array(size)
+  let offset = 0
+  for (const block of blocks) {
+    archive.set(block, offset)
+    offset += block.length
+  }
+  return gzipSync(archive)
+}
+
+const LICENCES = { 'package/LICENSE': 'en', 'package/LICENSE.fr': 'fr' }
+
+const manifest = (overrides: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    name: '@belisama/blocks',
+    version: '0.1.0',
+    license: 'CECILL-C',
+    type: 'module',
+    exports: {
+      '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+      './style.css': './dist/style.css',
+    },
+    dependencies: { 'prosemirror-state': '1.4.4' },
+    peerDependencies: { '@belisama/core': '0.1.0' },
+    ...overrides,
+  })
+
+const good = (): Record<string, string> => ({
+  'package/package.json': manifest(),
+  'package/README.md': '# blocks',
+  ...LICENCES,
+  'package/dist/index.js':
+    "// SPDX-License-Identifier: CECILL-C\nimport { x } from '@belisama/core'\nimport { EditorState } from 'prosemirror-state'\nimport { y } from './y.js'\n",
+  'package/dist/index.d.ts': "import type { Plugin } from 'prosemirror-state'\n",
+  'package/dist/y.js': 'export const y = 1\n',
+  'package/dist/style.css': '.a{}',
+})
+
+const pack = (files: Record<string, string>): Packed => readTarball(tarball(files))
+const reasons = (files: Record<string, string>) => checkPacked(pack(files)).map((v) => v.reason)
+
+describe('readTarball', () => {
+  it('reads the manifest and every file under package/', () => {
+    const packed = pack(good())
+    expect(packed.manifest.name).toBe('@belisama/blocks')
+    expect([...packed.files.keys()].sort()).toEqual([
+      'LICENSE',
+      'LICENSE.fr',
+      'README.md',
+      'dist/index.d.ts',
+      'dist/index.js',
+      'dist/style.css',
+      'dist/y.js',
+      'package.json',
+    ])
+    expect(packed.files.get('dist/y.js')).toBe('export const y = 1\n')
+  })
+
+  it('refuses an archive without a package.json', () => {
+    expect(() => readTarball(tarball({ 'package/README.md': '#' }))).toThrow(
+      'the tarball has no package/package.json',
+    )
+  })
+})
+
+describe('checkPacked', () => {
+  it('accepts a well-formed tarball', () => {
+    expect(reasons(good())).toEqual([])
+  })
+
+  it('refuses ranges that only mean something inside the workspace', () => {
+    const files = good()
+    files['package/package.json'] = manifest({
+      dependencies: { 'prosemirror-state': 'workspace:*', a: 'link:../a', b: 'file:../b' },
+      peerDependencies: { '@belisama/core': 'workspace:^' },
+      optionalDependencies: { c: 'catalog:' },
+    })
+    expect(reasons(files)).toEqual([
+      'dependencies.prosemirror-state is "workspace:*", which only resolves inside the workspace',
+      'dependencies.a is "link:../a", which only resolves inside the workspace',
+      'dependencies.b is "file:../b", which only resolves inside the workspace',
+      'peerDependencies.@belisama/core is "workspace:^", which only resolves inside the workspace',
+      'optionalDependencies.c is "catalog:", which only resolves inside the workspace',
+    ])
+  })
+
+  it('names missing licence, readme and export targets', () => {
+    const files = good()
+    delete files['package/LICENSE.fr']
+    delete files['package/README.md']
+    delete files['package/dist/style.css']
+    expect(reasons(files)).toEqual([
+      'README.md is missing',
+      'LICENSE.fr is missing',
+      'exports["./style.css"] points to ./dist/style.css, which is not in the tarball',
+    ])
+  })
+
+  it('names export targets in nested conditions', () => {
+    const files = good()
+    delete files['package/dist/index.d.ts']
+    expect(reasons(files)).toEqual([
+      'exports["."].types points to ./dist/index.d.ts, which is not in the tarball',
+    ])
+  })
+
+  it('refuses files that a consumer must not receive', () => {
+    const files = {
+      ...good(),
+      'package/dist/.tsbuildinfo': '{}',
+      'package/src/index.ts': '',
+      'package/test/a.test.ts': '',
+      'package/.npmrc': '',
+    }
+    expect(reasons(files)).toEqual([
+      '.npmrc is shipped: only package.json, README.md, CHANGELOG.md, the licences and dist/ may be',
+      'dist/.tsbuildinfo is shipped: build state is not for consumers',
+      'src/index.ts is shipped: only package.json, README.md, CHANGELOG.md, the licences and dist/ may be',
+      'test/a.test.ts is shipped: only package.json, README.md, CHANGELOG.md, the licences and dist/ may be',
+    ])
+  })
+
+  it('refuses imports of packages the manifest does not declare', () => {
+    const files = good()
+    files['package/dist/index.js'] +=
+      "import 'prosemirror-view'\nimport { a } from '@scope/x/deep'\n"
+    files['package/dist/index.d.ts'] += "export type V = import('prosemirror-model').Node\n"
+    expect(reasons(files)).toEqual([
+      'dist/index.d.ts imports prosemirror-model, which is not a dependency or a peer dependency',
+      'dist/index.js imports prosemirror-view, which is not a dependency or a peer dependency',
+      'dist/index.js imports @scope/x/deep, which is not a dependency or a peer dependency',
+    ])
+  })
+
+  it('refuses install scripts, a missing licence field and a missing version', () => {
+    const files = good()
+    files['package/package.json'] = manifest({
+      license: undefined,
+      version: '',
+      scripts: { postinstall: 'node x', build: 'tsc' },
+    })
+    expect(reasons(files)).toEqual([
+      'version is missing',
+      'license must be "CECILL-C"',
+      "scripts.postinstall runs on the consumer's machine: no install scripts",
+    ])
+  })
+})
+
+describe('checkLockstep', () => {
+  const core = (version: string) =>
+    pack({
+      ...good(),
+      'package/package.json': manifest({ name: '@belisama/core', version, peerDependencies: {} }),
+    })
+
+  it('accepts ranges that select the packed version of each @belisama package', () => {
+    expect(checkLockstep([core('0.1.0'), pack(good())])).toEqual([])
+    const caret = pack({
+      ...good(),
+      'package/package.json': manifest({ peerDependencies: { '@belisama/core': '^0.1.0' } }),
+    })
+    expect(checkLockstep([core('0.1.0'), caret])).toEqual([])
+  })
+
+  it('names a range that misses the packed version', () => {
+    expect(
+      checkLockstep([core('0.2.0'), pack(good())]).map((v) => `${v.package}: ${v.reason}`),
+    ).toEqual([
+      '@belisama/blocks: peerDependencies.@belisama/core is "0.1.0", but @belisama/core is packed at 0.2.0',
+    ])
+  })
+})
+
+describe('consumerEntries', () => {
+  it('lists the script entries a consumer can import, without stylesheets', () => {
+    expect(
+      consumerEntries({
+        name: '@belisama/core',
+        exports: { '.': {}, './markdown': {}, './html': {}, './style.css': './dist/style.css' },
+      }),
+    ).toEqual(['@belisama/core', '@belisama/core/markdown', '@belisama/core/html'])
+  })
+})

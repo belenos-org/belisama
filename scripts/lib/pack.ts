@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: CECILL-C
+// Checks of the packed tarballs, the files a consumer installs (plan task P-T4). The workspace
+// can be right while the tarball is wrong: a `workspace:` range left in place, build state or
+// sources shipped, an export target missing, or an import of a package the manifest does not
+// declare (it then works only where a package manager happens to hoist it). Only node:* APIs.
+import { gunzipSync } from 'node:zlib'
+import { specifiersOf } from './deps.ts'
+
+export type PackedManifest = {
+  name?: string
+  version?: string
+  license?: string
+  exports?: unknown
+  scripts?: Record<string, string>
+  dependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
+  optionalDependencies?: Record<string, string>
+}
+/** A tarball read in memory: its manifest and its text files, by path under `package/`. */
+export type Packed = { manifest: PackedManifest; files: Map<string, string> }
+export type PackViolation = { package: string; reason: string }
+
+const RANGE_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'] as const
+const WORKSPACE_ONLY = /^(workspace|link|file|catalog|portal):/
+const REQUIRED = ['README.md', 'LICENSE', 'LICENSE.fr'] as const
+const TOP_LEVEL = new Set(['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'LICENSE.fr'])
+const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare'] as const
+const SCRIPT = /\.(?:m?js|d\.m?ts)$/
+
+/** Reads a gzipped ustar archive; every entry must sit under `package/`, as npm requires. */
+export function readTarball(gzipped: Uint8Array): Packed {
+  const archive = gunzipSync(gzipped)
+  const decoder = new TextDecoder()
+  const text = (from: number, length: number) =>
+    decoder.decode(archive.subarray(from, from + length)).replace(/\0.*$/s, '')
+  const files = new Map<string, string>()
+  let offset = 0
+  while (offset + 512 <= archive.length && archive[offset] !== 0) {
+    const prefix = text(offset + 345, 155)
+    const name = text(offset, 100)
+    const path = prefix === '' ? name : `${prefix}/${name}`
+    const size = Number.parseInt(text(offset + 124, 12).trim() || '0', 8)
+    const type = text(offset + 156, 1)
+    const body = offset + 512
+    if ((type === '0' || type === '') && path.startsWith('package/')) {
+      files.set(path.slice('package/'.length), decoder.decode(archive.subarray(body, body + size)))
+    }
+    offset = body + Math.ceil(size / 512) * 512
+  }
+  const manifest = files.get('package.json')
+  if (manifest === undefined) throw new Error('the tarball has no package/package.json')
+  return { manifest: JSON.parse(manifest) as PackedManifest, files }
+}
+
+/** Every string target of an `exports` map, with the path that leads to it. */
+function exportTargets(exports: unknown, path = ''): { path: string; target: string }[] {
+  if (typeof exports === 'string') return [{ path, target: exports }]
+  if (exports === null || typeof exports !== 'object') return []
+  return Object.entries(exports).flatMap(([key, value]) =>
+    exportTargets(value, path === '' ? `exports[${JSON.stringify(key)}]` : `${path}.${key}`),
+  )
+}
+
+const packageOf = (specifier: string): string => {
+  const parts = specifier.split('/')
+  return (specifier.startsWith('@') ? parts.slice(0, 2) : parts.slice(0, 1)).join('/')
+}
+
+/** The rules every published tarball keeps; the reasons come in a stable order. */
+export function checkPacked({ manifest, files }: Packed): PackViolation[] {
+  const name = manifest.name ?? '(unnamed)'
+  const reasons: string[] = []
+  if (!manifest.version) reasons.push('version is missing')
+  if (manifest.license !== 'CECILL-C') reasons.push('license must be "CECILL-C"')
+  for (const script of INSTALL_SCRIPTS) {
+    if (manifest.scripts?.[script] !== undefined) {
+      reasons.push(`scripts.${script} runs on the consumer's machine: no install scripts`)
+    }
+  }
+  const declared = new Set<string>()
+  for (const field of RANGE_FIELDS) {
+    for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
+      declared.add(dependency)
+      if (WORKSPACE_ONLY.test(range)) {
+        reasons.push(
+          `${field}.${dependency} is ${JSON.stringify(range)}, which only resolves inside the workspace`,
+        )
+      }
+    }
+  }
+  for (const required of REQUIRED) {
+    if (!files.has(required)) reasons.push(`${required} is missing`)
+  }
+  for (const { path, target } of exportTargets(manifest.exports)) {
+    if (!files.has(target.replace(/^\.\//, ''))) {
+      reasons.push(`${path} points to ${target}, which is not in the tarball`)
+    }
+  }
+  const paths = [...files.keys()].sort()
+  for (const path of paths) {
+    if (path === 'dist/.tsbuildinfo' || path.endsWith('.tsbuildinfo')) {
+      reasons.push(`${path} is shipped: build state is not for consumers`)
+    } else if (!TOP_LEVEL.has(path) && !path.startsWith('dist/')) {
+      reasons.push(
+        `${path} is shipped: only package.json, README.md, CHANGELOG.md, the licences and dist/ may be`,
+      )
+    }
+  }
+  for (const path of paths) {
+    if (!path.startsWith('dist/') || !SCRIPT.test(path)) continue
+    const seen = new Set<string>()
+    for (const specifier of specifiersOf(path, files.get(path) ?? '')) {
+      if (specifier.startsWith('.') || specifier.startsWith('node:')) continue
+      const target = packageOf(specifier)
+      if (target === manifest.name || declared.has(target) || seen.has(specifier)) continue
+      seen.add(specifier)
+      reasons.push(`${path} imports ${specifier}, which is not a dependency or a peer dependency`)
+    }
+  }
+  return reasons.map((reason) => ({ package: name, reason }))
+}
+
+/** Each @belisama/* range in a packed manifest must select the version packed beside it. */
+export function checkLockstep(packed: readonly Packed[]): PackViolation[] {
+  const versions = new Map(packed.map(({ manifest }) => [manifest.name, manifest.version]))
+  const violations: PackViolation[] = []
+  for (const { manifest } of packed) {
+    for (const field of RANGE_FIELDS) {
+      for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
+        const version = versions.get(dependency)
+        if (version === undefined || range.replace(/^[\^~]/, '') === version) continue
+        violations.push({
+          package: manifest.name ?? '(unnamed)',
+          reason: `${field}.${dependency} is ${JSON.stringify(range)}, but ${dependency} is packed at ${version}`,
+        })
+      }
+    }
+  }
+  return violations
+}
+
+/** The specifiers a consumer imports: the package and each sub-path, stylesheets aside. */
+export function consumerEntries(manifest: { name?: string; exports?: unknown }): string[] {
+  const name = manifest.name ?? ''
+  const exports = manifest.exports
+  if (exports === null || typeof exports !== 'object') return [name]
+  return Object.keys(exports)
+    .filter((key) => !key.endsWith('.css'))
+    .map((key) => (key === '.' ? name : `${name}/${key.replace(/^\.\//, '')}`))
+}
