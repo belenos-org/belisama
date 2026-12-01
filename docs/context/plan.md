@@ -353,7 +353,7 @@ The maintainer's answers of 2026-11-30 at 16:36: the first consumer depends on b
 |---|---|---|---|
 | P-T1 | Licence copies in every package, checked; repository metadata in the manifests; both licence texts re-verified over HTTPS — **done** on 2026-11-30 at 16:46 ([decisions](decisions.md), [facts](facts.md#1j-npm-scope-github-and-licence-texts-checked-for-publication-2026-11-30-1636-1645-cet)) | Agent | — |
 | P-T2 | Create the npm organisation `belisama` on npmjs.com, free plan for public packages (the command line cannot); the agent then verifies it with `npm org ls belisama` — **done** by the maintainer on 2026-12-01 (reported at 20:01; the scope exists on the registry; membership to verify once his npm session is valid again) | Maintainer | — |
-| P-T3 | Create the public repository `belisama-org/belisama` (organisation chosen on 2026-12-01 at 20:01), push `main`, turn on private vulnerability reporting, update `SECURITY.md`, watch the first run of `.github/workflows/ci.yml` | Agent, after his explicit "yes" | P-T1 |
+| P-T3 | Create the public repository `belenos-org/belisama` (option A, chosen on 2026-12-01 at 21:14), push `main`, turn on private vulnerability reporting, update `SECURITY.md`, watch the first run of `.github/workflows/ci.yml` | Agent, after his explicit "yes" | P-T1 |
 | P-T4 | First `0.x` pre-release of `@belisama/core` and `@belisama/blocks`: versions and changelog (Changesets), dist-tag, provenance from GitHub Actions, `npm pack` contents reviewed, `private` lifted | Agent prepares; publication after his explicit "yes" | P-T2, P-T3 |
 
 ## Abandonment and change criteria

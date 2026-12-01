@@ -27,7 +27,7 @@
 ## Identities
 
 - **Git author:** `PhD Jonathan MERCIER <jonathan@mercier.paris>`, the personal identity, loaded from `~/.gitconfig-personal` through `includeIf "gitdir:~/Codes/me/"`. Checked on 2026-11-29 with `git config user.email`. Commits carry `Signed-off-by` (`git commit -s`).
-- **GitHub CLI:** use only the **personal** account (`bioinfornatics`, as for lugos). Check `gh auth status` before any remote operation. Never use a professional account for this project. The repository will live in the organisation `belisama-org` (decision of 2026-12-01, 20:01), which this personal account administers; `belenos-org` and `lugos-org` belong to it too.
+- **GitHub CLI:** use only the **personal** account (`bioinfornatics`, as for lugos). Check `gh auth status` before any remote operation. Never use a professional account for this project. The repository lives in the umbrella organisation `belenos-org` (option A, decision of 2026-12-01, 21:14), which this personal account administers; lugos is to join it.
 - **npm:** check `npm whoami` and the registry (`https://registry.npmjs.org/`) before anything related to publishing. Never publish to a company registry. No `.npmrc` may point to a private editor registry.
 
 ## Actions that need explicit approval

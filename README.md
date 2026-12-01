@@ -182,7 +182,7 @@ belisama is meant to be built in the open, with the people who use it.
 - **A promise that does not change.** Every feature, now and later, is free software in this repository. There will be no paid tier, no "pro" package and no hosted service to unlock: what you contribute stays free for everyone.
 - **Decisions in the open.** Design decisions are recorded as ADRs in [`docs/decisions/`](docs/decisions/), with their context, options and consequences. Proposals are welcome as issues.
 - **Ways to help.** Try it and report what breaks, especially input methods, screen readers and narrow screens. Build blocks for your own content model with the public extension API and share them as your own packages. Improve the documentation and the default strings. Review accessibility.
-- **Where.** The public repository, issues and discussions will be on GitHub, in the [`belisama-org`](https://github.com/belisama-org) organisation. [`belenos-org`](https://github.com/belenos-org) gathers the free-software projects that share these promises, belisama and lugos. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+- **Where.** The repository, issues and discussions are on GitHub at [`belenos-org/belisama`](https://github.com/belenos-org/belisama). The [`belenos-org`](https://github.com/belenos-org) organisation gathers the free-software projects that share these promises: belisama and lugos. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 - **Governance.** For now, one maintainer, Jonathan Mercier, takes the decisions and records the reasons. As regular contributors arrive, the way decisions are taken will be revisited in an ADR.
 
 ## Contributing

@@ -4,7 +4,7 @@
 
 **Please do not open a public issue for a security problem.**
 
-belisama has no public repository yet. Once it has one, report problems through the private vulnerability reporting of its host (for example the repository's **Security** tab, **Report a vulnerability**), so that only the maintainer can read the report. Until then, contact the maintainer privately.
+Report problems through GitHub's private vulnerability reporting: open the [**Security** tab of `belenos-org/belisama`](https://github.com/belenos-org/belisama/security) and choose **Report a vulnerability**, so that only the maintainers can read the report.
 
 Please include:
 

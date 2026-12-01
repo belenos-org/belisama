@@ -6,14 +6,14 @@
   "type": "module",
   "license": "CECILL-C",
   "author": "Jonathan Mercier",
-  "homepage": "https://github.com/belisama-org/belisama/tree/main/packages/blocks#readme",
+  "homepage": "https://github.com/belenos-org/belisama/tree/main/packages/blocks#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/belisama-org/belisama.git",
+    "url": "git+https://github.com/belenos-org/belisama.git",
     "directory": "packages/blocks"
   },
   "bugs": {
-    "url": "https://github.com/belisama-org/belisama/issues"
+    "url": "https://github.com/belenos-org/belisama/issues"
   },
   "sideEffects": [
     "**/*.css"
