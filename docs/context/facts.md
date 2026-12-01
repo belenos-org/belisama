@@ -171,6 +171,11 @@ Gathered by a delegated read-only research task on 2026-11-30 and used by [ADR 0
 - npm: `https://registry.npmjs.org/-/org/belisama/package` answers 200 (`{}`) since 2026-12-01 (it was 404 on 2026-11-30): the scope exists. `npm whoami` and `npm org ls belisama` fail with E401 (the session's token is no longer valid), so membership is not verified. `@belenos` answered 404 (free) at 19:56.
 - Separate GitHub and npm names are common: `@vue/runtime-core` 3.5.46 points to `github.com/vuejs/core`; `@tanstack/query-core` and `@tanstack/react-query` 5.108.4 (prefixed names under one scope) point to `github.com/TanStack/query` (npm registry, 2026-12-01).
 
+## 1m. First runs on GitHub (2026-12-01, 21:16–21:18 CET)
+
+- `gh repo create belenos-org/belisama --public` created the repository; `main` was pushed at 21:16; `PUT repos/belenos-org/belisama/private-vulnerability-reporting` then `GET` gave `enabled: true`. GitHub reports the licence as `NOASSERTION`: its licence detection does not recognise CeCILL-C.
+- `.github/workflows/ci.yml` ran for the first time (run `46735816701`): `dco` passed; `gates` failed in `test-bun` on `scanNetwork > checks the sources of core, blocks and vue, and the demo, only`, whose expected list followed the directory order of the local file system. The violations are now sorted by path and line; run `46736075399` passed every stage (`dco`, `install`, `check`, `test-bun` 511 pass, `test-node` 511 passed, coverage table printed).
+
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 
 - **Tiptap's paid parts** are distributed through a private registry (`@tiptap-pro`, `registry.tiptap.dev`, `TIPTAP_PRO_TOKEN`): AI Toolkit, Review/Track Changes, Comments, Snapshots, Compare, Conversion, Pages and others [1][2][4]. Track Changes costs about 2,988 USD a year; the AI Toolkit is "talk to sales" [1].
