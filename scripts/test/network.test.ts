@@ -82,7 +82,7 @@ describe('scanNetwork', () => {
   let root = ''
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('checks the sources of core, blocks and vue, and the demo, only', async () => {
+  it('checks the sources of core, blocks and vue, and the demo, only, in path order', async () => {
     root = mkdtempSync(join(tmpdir(), 'belisama-network-'))
     const put = (path: string, content: string) => {
       mkdirSync(join(root, path, '..'), { recursive: true })
@@ -100,12 +100,13 @@ describe('scanNetwork', () => {
 
     const violations = await scanNetwork(root)
 
+    // The order must not depend on the file system's directory order (it differed on GitHub).
     expect(violations.map(({ path, line }) => `${path}:${line}`)).toEqual([
-      'packages/core/src/planted.ts:1',
-      'packages/blocks/src/planted.ts:1',
-      'packages/vue/src/Planted.vue:2',
       'demo/main.ts:1',
       'demo/nested/view.ts:1',
+      'packages/blocks/src/planted.ts:1',
+      'packages/core/src/planted.ts:1',
+      'packages/vue/src/Planted.vue:2',
     ])
   })
 })

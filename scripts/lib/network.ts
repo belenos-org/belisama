@@ -93,5 +93,6 @@ export async function scanNetwork(root: string): Promise<NetworkViolation[]> {
       violations.push(...checkNetwork(path, await readFile(file, 'utf8')))
     }
   }
-  return violations
+  // In path order, then line order, whatever the file system's directory order.
+  return violations.sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1))
 }
