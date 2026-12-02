@@ -330,6 +330,58 @@ Automated, on happy-dom under Bun and Node, offline; each has a test whose name 
 
 M2 exits when every criterion above has a green test under both runners, NFR-B1 to NFR-B3 hold, MC-3 is recorded and the maintainer accepts the M2 report (accepted on 2026-12-02 at 15:40).
 
+## M3 — specification
+
+**Status: proposed** by the agent on 2026-12-02 at 16:20 CET with [ADR 0008](../decisions/0008-vue-adapter.md), when the maintainer started M3 (15:40). The code of `packages/vue` is the maintainer's (AGENTS.md, *Authorship rule*); the criteria say **what** the adapter does, not how he names or writes it, and the names below are only illustrative. Agents write the `core` change, the tooling, the tests he asks for, the end-to-end tests and the reviews.
+
+### Goal
+
+A Vue 3 host mounts belisama with Vue components: the editor, its reactive state, a replaceable slash menu and Vue node views, with no component library and nothing that `core` does not already allow.
+
+### Scope
+
+1. **`core`**: `onUpdate` (ADR 0008, section 4).
+2. **Package** `@belisama/vue` (ADR 0008, sections 1 and 7): manifest, edges, build, checks, README.
+3. **The adapter** (the maintainer): an editor component, reactive state, a slash-menu component, a way to turn a Vue component into a node view, and the demo page.
+4. **Tests**: unit tests under both runners and end-to-end tests (M4-T7).
+
+### Non-goals
+
+Suggestion and dictation controls (M5-T7, after M3); a styled kit or a component library (the host's); React or any other framework; server rendering of the editor's content (a server-rendered host shows the HTML of `@belisama/core/html` (`renderHTML`) and mounts the editor on the client).
+
+### Criteria
+
+- **FR-VU1 (mount).** A component mounts an editor in its element on mount and destroys it on unmount; after unmount, no listener, live region or node-view application remains (test: mount, unmount, count).
+- **FR-VU2 (content).** The document is read and written as JSON through the component (for instance `v-model`): a change in the editor emits the new JSON once; a new value from the host replaces the document without emitting it back.
+- **FR-VU3 (options).** Strings, ports, extensions, `features`, `idPrefix` and the other `createEditor` options reach the editor; options read only at creation are documented as such.
+- **FR-VU4 (reactive state).** The state a toolbar needs — which commands can run, which marks and block types are active, the menu's state — updates after every transaction, selection moves included (through `onUpdate`), and never writes to the editor during a composition.
+- **FR-VU5 (commands).** Every change goes through `editor.run`; nothing in `packages/vue` calls `view.dispatch` or imports `prosemirror-*` (dependency-graph check, plus a test that a command run during a composition reports `queued`).
+- **FR-VU6 (slash menu).** A slash-menu component renders `MenuState` and can be replaced by the host's (a slot or a prop); with the default one, ADR 0003's ARIA mapping holds (`aria-controls`, `aria-activedescendant`, options with `role="option"` and `aria-selected`), the active option follows the keys, and choosing by click or tap calls `editor.menu.select`.
+- **FR-VU7 (node views).** A Vue component can be registered as the node view of a node name; it receives the node, its position getter and `run`, updates when its node changes, and is unmounted when the node view is destroyed; `contentDOM` is supported for nodes with content.
+- **FR-VU8 (no side effect, no network).** Importing the package touches no DOM and starts nothing; the network check passes; no remote resource is loaded.
+- **FR-VU9 (demo).** A demo page mounts the editor through the adapter with the generic blocks and one host-defined block shown by a Vue node view.
+- **NFR-VU1.** At most **10 KB** minified and gzip -9 on top of `core` (ADR 0002, section 5), `vue` excluded.
+- **NFR-VU2.** Coverage thresholds set from the first measurement, then held.
+- **NFR-VU3.** The README has the sections of AGENTS.md and a type-checked minimal example (DOC-1).
+- **MC-6** (maintainer, on the Vue demo): MC-2's slash-menu steps and MC-3's block steps once more, by keyboard and with Orca, in Chromium.
+
+### Tasks
+
+| Task | Content | Owner | Depends on |
+|---|---|---|---|
+| M3-T1 | ADR 0008 and this specification, independently reviewed; the maintainer answers ADR 0008's questions 1 and 2 | Agent, then maintainer | — |
+| M3-T2 | `core`: `onUpdate`, test-first, README and changeset | Agent | M3-T1 (section 4) |
+| M3-T3 | `packages/vue` tooling: manifest, edges, `tsconfig`, build, size entry, coverage, pack consumer, test helper (ADR 0008, sections 3 and 7); for option B of section 2, the SFC toolchain | Agent | M3-T1 (question 1), the maintainer's first file |
+| M3-T4 | The editor component, content and options (FR-VU1 to FR-VU3) | Maintainer | M3-T3 |
+| M3-T5 | Reactive state and commands (FR-VU4, FR-VU5) | Maintainer | M3-T2, M3-T4 |
+| M3-T6 | Slash-menu component (FR-VU6) | Maintainer | M3-T4 |
+| M3-T7 | Vue node views (FR-VU7) and the demo page (FR-VU9) | Maintainer | M3-T4 |
+| M3-T8 | Tests against the adapter under both runners, as the maintainer asks; reviews of each step | Agent | each of M3-T4 to M3-T7 |
+| M3-T9 | End-to-end tests of the adapter (M4-T7); gates; independent judge; M3 report | Agent | M3-T7 |
+| M3-T10 | MC-6 | Maintainer | M3-T9 |
+
+M3 exits when every criterion above has a green test under both runners (FR-VU9 through the end-to-end tests), NFR-VU1 to NFR-VU3 hold, MC-6 is recorded and the maintainer accepts the M3 report.
+
 ## M4 — specification
 
 Proposed on 2026-12-02 at 06:57 CET, with [ADR 0007](../decisions/0007-end-to-end-tests.md) (end-to-end tests), and revised at 07:02 after an independent review; ADR 0007 was accepted on 2026-12-02 at 07:30 (section 7: option A), and with it this specification. M4 hardens what exists: `core` and `blocks` now, `vue` once the maintainer has written it (M3), and the M5 entry points once ADR 0005 is accepted. Its automated part starts while M1 to M3 wait for the maintainer, because it needs neither his code nor his checks (his message of 2026-12-02 at 06:49: "Ensuite continue ce qui n'est pas bloqué, sans t'arrêter si rien ne bloque"; precedents: M2 started before M1's exit, the M5 ADR during M3); its exit still needs his manual checks. **The end-to-end tasks (M4-T2 to M4-T5) wait for his answer to ADR 0007 section 7** (the browser's licence status); DOC-1 and DOC-2 do not.
