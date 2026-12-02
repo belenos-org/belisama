@@ -114,6 +114,49 @@ describe('composition guard', () => {
     expect(settled).toEqual(['done'])
   })
 
+  it('FR-I1: a queued change that throws is settled refused, the queue goes on, and the error is thrown apart', async () => {
+    const settled: string[] = []
+    const editor = open({ onSettled: ({ outcome }) => settled.push(outcome) })
+    const { view } = editor
+    const updateState = view.updateState.bind(view)
+    let fail = true
+    view.updateState = (state) => {
+      if (fail) {
+        fail = false
+        throw new Error('boom')
+      }
+      updateState(state)
+    }
+    // Errors thrown in a microtask are caught here instead of failing the run.
+    const thrown: unknown[] = []
+    const queueMicrotask = globalThis.queueMicrotask
+    globalThis.queueMicrotask = (callback) =>
+      queueMicrotask(() => {
+        try {
+          callback()
+        } catch (error) {
+          thrown.push(error)
+        }
+      })
+    try {
+      compose(editor, 'compositionstart')
+      expect(editor.setJSON(paragraphs('abc'))).toBe('queued')
+      expect(editor.setJSON(paragraphs('def'))).toBe('queued')
+      compose(editor, 'compositionend')
+      await settle()
+      expect(settled).toEqual(['refused', 'done'])
+      expect(editor.getJSON()).toEqual(paragraphs('def'))
+      expect(thrown).toEqual([new Error('boom')])
+      // A later, unrelated request neither throws it nor waits for the next exit.
+      expect(editor.setJSON(paragraphs('z'))).toBe('done')
+      expect(editor.getJSON()).toEqual(paragraphs('z'))
+      await settle()
+      expect(thrown).toHaveLength(1)
+    } finally {
+      globalThis.queueMicrotask = queueMicrotask
+    }
+  })
+
   it('FR-I1: runs the queue when ProseMirror leaves a composition without compositionend', async () => {
     const settled: string[] = []
     const editor = open({ onSettled: ({ outcome }) => settled.push(outcome) })
@@ -180,6 +223,37 @@ describe('guardComposition', () => {
     await settle()
     expect(settled).toEqual([{ name: 'stale', outcome: 'refused' }])
     guard.destroy()
+  })
+
+  it('FR-I1: an onSettled that throws neither stops the queue nor reaches a later caller', async () => {
+    const editor = open()
+    const order: string[] = []
+    const guard = guardComposition(editor.view, ({ name }) => {
+      order.push(`settled ${name}`)
+      if (name === 'first') throw new Error('host')
+    })
+    const thrown: unknown[] = []
+    const queueMicrotask = globalThis.queueMicrotask
+    globalThis.queueMicrotask = (callback) =>
+      queueMicrotask(() => {
+        try {
+          callback()
+        } catch (error) {
+          thrown.push(error)
+        }
+      })
+    try {
+      compose(editor, 'compositionstart')
+      guard.run('first', () => order.push('first') > 0)
+      guard.run('second', () => order.push('second') > 0)
+      compose(editor, 'compositionend')
+      await settle()
+      expect(order).toEqual(['first', 'settled first', 'second', 'settled second'])
+      expect(thrown).toEqual([new Error('host')])
+    } finally {
+      globalThis.queueMicrotask = queueMicrotask
+      guard.destroy()
+    }
   })
 
   it('FR-SU14: a queued change that runs another change through the guard runs it at once, before the next queued one', async () => {

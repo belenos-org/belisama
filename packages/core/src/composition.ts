@@ -4,7 +4,8 @@
 // after `compositionend` and after ProseMirror has read the composed text. A change requested while
 // that queue is replayed (by the host, from a callback) is queued after it, not run at once; the
 // one exception is a change that the running one requests before it has dispatched anything (its own
-// `runCommand`), which runs at once, as part of it.
+// `runCommand`), which runs at once, as part of it. A queued change that throws is settled
+// `refused`, the queue goes on, and the first error is thrown afterwards in a microtask.
 import type { EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 
@@ -49,20 +50,33 @@ export function guardComposition(
   const flush = () => {
     if (flushing) return
     flushing = true
+    const errors: unknown[] = []
     try {
       while (!view.composing && queue.length > 0) {
         const { name, change } = queue.shift() as Queued
         start = view.state
-        let applied: boolean
+        let applied = false
         try {
           applied = change()
+        } catch (error) {
+          errors.push(error) // refused; the queue goes on
         } finally {
           start = undefined
         }
-        onSettled?.({ name, outcome: applied ? 'done' : 'refused' })
+        try {
+          onSettled?.({ name, outcome: applied ? 'done' : 'refused' })
+        } catch (error) {
+          errors.push(error)
+        }
       }
     } finally {
       flushing = false
+    }
+    // Thrown apart, after the queue: never into an unrelated caller that happened to flush it.
+    if (errors.length > 0) {
+      queueMicrotask(() => {
+        throw errors[0]
+      })
     }
   }
   // Registered after ProseMirror's own listeners (the view exists already) and run in a
