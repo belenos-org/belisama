@@ -2,6 +2,8 @@
 
 Written by the agent on 2026-12-02 (M5-T6) for the maintainer. M5 is **done on the agent's side**: every automated criterion of the [M5 specification](../context/plan.md#m5--specification) has a green test under Bun and under Node, and NFR-S1 to NFR-S5 hold. Three things remain before M5 **exits**: the **independent judge** of M5 (its verdict goes in the last section, *pending* for now), the maintainer's manual check **MC-4** (M5-T8, below), and his acceptance of this report. The Vue suggestion controls (M5-T7) are his code and wait for M3.
 
+> **Report accepted by the maintainer on 2026-12-02 at 15:40** ("les rapports sont acceptés"). The milestone exits once its manual checks are recorded.
+
 M5 started when the maintainer accepted [ADR 0005](../decisions/0005-suggestions-dictation-ai.md) on 2026-12-02 at 07:30. Its specification was written at 07:46, and the agent's tasks ran from 07:48 to 10:35.
 
 ## Outcome
@@ -201,7 +203,7 @@ On `main`, local, not pushed:
 1. **MC-4** (M5-T8), below.
 2. **M5-T7, the Vue suggestion controls**, his code, on `suggestionsOf` and the commands, once `@belisama/vue` exists (M3). Agents may review and test them.
 3. **The first release of `@belisama/ai`**: a later decision of his (it is private at `0.0.0`). It comes with or after the minor version of `core` that ships `./suggestions` and `./dictation` (see *Known limits*), through ADR 0006's workflow and his explicit "yes".
-4. **Acceptance of this report**, and his veto on any decision above.
+4. ~~**Acceptance of this report**~~ — accepted on 2026-12-02 at 15:40; his veto on any decision above.
 
 ## Manual check for the maintainer (M5-T8)
 
@@ -288,4 +290,4 @@ Nits:
 
 Also answered: MC-4 step A.7 now says that focus returns to the editor after each control, so each button needs its own Tab sequence.
 
-Nothing was left unanswered. MC-4 (M5-T8) and the maintainer's acceptance of this report remain.
+Nothing was left unanswered. MC-4 (M5-T8) remains; the maintainer accepted this report on 2026-12-02 at 15:40.

@@ -2,6 +2,8 @@
 
 Written by the agent on 2026-11-30 (M2-T9) for the maintainer. M2 is **done on the agent's side**: every automated criterion of the [M2 specification](../context/plan.md#m2--specification) has a green test under Bun and under Node, and NFR-B1 and NFR-B2 hold. M2 **exits** only when the maintainer has run and recorded the manual check MC-3 (M2-T10, below), which also closes NFR-B3, and accepted this report. M2 started on 2026-11-30 at 11:27, before M1's exit, while the maintainer runs M1-T13 (decision of 11:27); M1's own exit is unchanged.
 
+> **Report accepted by the maintainer on 2026-12-02 at 15:40** ("les rapports sont acceptés"). The milestone exits once its manual checks are recorded.
+
 ## Outcome
 
 - **`@belisama/blocks`** (private, not published): the generic blocks of an article on `core`'s public extension API only.

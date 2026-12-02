@@ -2,6 +2,8 @@
 
 Written by the agent on 2026-12-02 (M4-T6) for the maintainer. M4's **automated part is done**: every end-to-end criterion of the [M4 specification](../context/plan.md#m4--specification) (E2E-C1 to E2E-A2) has green tests in headless Chromium, offline, in the `e2e` stage; DOC-1 has a green check and DOC-2 is written and judged. The independent judge of this part answered **accept with findings**; every finding is answered below. Three things remain before M4 **exits**: M4-T7's Vue part (after M3, which is the maintainer's), his manual check **MC-5** (M4-T8), and his acceptance of this report.
 
+> **Report accepted by the maintainer on 2026-12-02 at 15:40** ("les rapports sont acceptés"). The milestone exits once its manual checks are recorded and M4-T7 is done for what exists.
+
 M4 started on its automated part when the maintainer accepted [ADR 0007](../decisions/0007-end-to-end-tests.md) on 2026-12-02 at 07:30 (section 7: option A). DOC-1 and DOC-2 ran from 07:05 to 07:16, the end-to-end work from 11:00 to 11:56, and the answers to the judge from 12:06 to 12:22.
 
 ## Outcome
@@ -111,9 +113,9 @@ On `main`, local, not pushed:
 
 ## What remains for the maintainer
 
-1. **MC-5** (M4-T8): a screen reader (Orca or NVDA) on the demo, an operating-system IME or French dead keys in Firefox as well as Chromium, and the features added since M2. MC-1 to MC-3 keep their milestones; MC-4 covers the M5 entries.
+1. **MC-5** (M4-T8; its steps, and one session for MC-1 to MC-5, in [manual-checks.md](manual-checks.md), 2026-12-02 15:55): a screen reader (Orca or NVDA) on the demo, an operating-system IME or French dead keys in Firefox as well as Chromium, and the features added since M2. MC-1 to MC-3 keep their milestones; MC-4 covers the M5 entries.
 2. **M3, the Vue adapter**, his code; then M4-T7's Vue part, end-to-end tests of `@belisama/vue`, which an agent may write against his adapter.
-3. **Acceptance of this report**, and his veto on any decision above. M4 exits when M4-T7 is done for what exists, MC-5 is recorded and he accepts this report.
+3. ~~**Acceptance of this report**~~ — accepted on 2026-12-02 at 15:40; his veto on any decision above. M4 exits when M4-T7 is done for what exists, MC-5 is recorded and he accepts this report.
 
 ## The judge of M4's automated part
 

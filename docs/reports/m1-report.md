@@ -2,6 +2,8 @@
 
 Written by the agent on 2026-11-30 (M1-T12) for the maintainer. M1 is **done on the agent's side**: every automated criterion of the [M1 specification](../context/plan.md#m1--specification-approved) has a green test under Bun and under Node, and NFR-1 to NFR-4 hold. M1 **exits** only when the maintainer has run and recorded the [manual checks](#manual-checks-for-the-maintainer) (M1-T13: MC-1, MC-2 and the AZERTY heading keys, which also close NFR-5) and accepted this report ([exit rule](../context/plan.md#tasks)).
 
+> **Report accepted by the maintainer on 2026-12-02 at 15:40** ("les rapports sont acceptés"). The milestone exits once its manual checks are recorded.
+
 ## Outcome
 
 - `@belisama/core` ([README](../../packages/core/README.md)) provides: the base schema built on the public extension API (`defineNode`, `defineMark`); 14 commands, a keymap and input rules; history and gap cursor; link allow-list and cleaned paste; canonical JSON with typed errors; a composition guard (`done`, `queued`, `refused`); a headless slash menu with its ARIA attributes and polite announcements; three entries — `.` (editor), `./markdown` and `./html` (server rendering without a DOM) — and `./style.css` (one `@layer belisama`, ProseMirror's required rules, a theming contract of semantic and component tokens).
@@ -90,7 +92,7 @@ To list them: `grep -rn "FR-L4" packages/core/test scripts/test`.
 | No network API in library code (lint and test) | 0 violations |
 | Coverage thresholds | 98.19 % / 92.67 % |
 | Workstation checklist recorded by the maintainer | **pending** (M1-T13) |
-| Maintainer accepts this report | **pending** |
+| Maintainer accepts this report | **accepted by the maintainer on 2026-12-02 at 15:40** ("les rapports sont acceptés") |
 
 ## The spikes' shared suite
 
