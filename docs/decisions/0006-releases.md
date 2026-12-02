@@ -75,6 +75,8 @@ ADR 0001 section 9 forbids any publish command in a workflow. It now allows one 
 
 ### 8. What only the maintainer can do
 
+> **Note of 2026-12-02, 12:56.** The maintainer keeps two-factor authentication off on npm for now: step 1's 2FA and step 6's package-level "require 2FA and refuse tokens" are deferred ([decisions](../context/decisions.md)). At his request the agent ran steps 3 and 5 with `gh`; the token of step 4 needs his npm password.
+
 Once he has said "yes" to publishing, in this order:
 
 1. Log in to npm again (`npm login`; the session token was invalid on 2026-12-01) so that the agent can check his membership of the `belisama` organisation (`npm org ls belisama`, plan P-T2); turn on two-factor authentication on his npm account if it is off.
