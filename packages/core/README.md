@@ -449,6 +449,7 @@ The editable area has the class `belisama-editor`, `role="textbox"`, `aria-multi
 - No network call, no telemetry, no AI client.
 - No business rules: belisama provides mechanisms, and applications decide policies.
 - No UI kit: the slash menu is headless and the stylesheet styles only what core renders. Toolbars, dialogs and the menu's look belong to the application, which can share core's theming tokens (decision of 2026-11-30, 10:17).
+- No underline: the inline marks are `strong`, `em`, `code` and `link`, so a pasted underline is dropped (CommonMark has no underline, and on the web underlined text reads as a link). An application that needs one can add a mark with `defineMark` and its own Markdown rule. Known issue [#1](https://github.com/belenos-org/belisama/issues/1).
 - No upload, storage or media handling: images and galleries come with `@belisama/blocks` (M2), and the application supplies the files and their addresses.
 
 ## Licence

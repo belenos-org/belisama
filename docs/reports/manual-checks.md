@@ -107,7 +107,8 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 |---|---|---|---|---|---|---|
 | 2026-12-02 | MC-1 step 1 (touch: tap, long press, no horizontal scroll, toolbar, link panel and menu by touch) | Chromium 157 | 360 × 800, 768 × 1024, 1280 × 800 (DevTools device mode, touch) | — | pass | Reported by the maintainer at 23:17 ("je valide"); recorded by the agent |
 | 2026-12-02 | MC-1 step 3 (operating-system dead keys: fête, naïf, ê in a paragraph, a heading, a list item and the slash-menu query; Bold in 3 s queued during a dead key, then applied after it) | Chromium 157 | desktop window | French AZERTY, dead keys; no desktop IME | pass | Reported by the maintainer at 23:22 ("validé"); recorded by the agent |
-| | MC-1 steps 2, 4, 5 | | | | | |
+| 2026-12-02 | MC-1 step 4 (real paste), partial | Chromium 157 | desktop window | — | bold and italic kept; underline dropped | Reported by the maintainer at 23:25. The underline is dropped by design (no `underline` mark in the schema): known issue [#1](https://github.com/belenos-org/belisama/issues/1), backlog (his decision of 23:27). Still to record: links, lists, each source (Writer or Word, Google Docs, web page), and that Google Docs keeps only the bold word bold |
+| | MC-1 steps 2, 5 | | | | | |
 | 2026-12-02 | MC-1 AZERTY heading keys (Ctrl+Alt+&, é, " give headings 1 to 3) | Chromium 157 | desktop window | French AZERTY | pass | Reported by the maintainer at 23:19 ("validé"); recorded by the agent |
 | | MC-2 | | | | | |
 | | MC-3 steps 1–6 | | | | | |
