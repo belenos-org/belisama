@@ -523,6 +523,9 @@ describe('FR-SU13, FR-SU14: history and compositions', () => {
       { id: 'two', state: 'ignored' },
       { id: 'three', state: 'refused', reason: 'stale' },
       { id: 'four', state: 'applied' },
+      // applyAll and ignoreAll reported three as queued too: each refuses it.
+      { id: 'three', state: 'refused', reason: 'stale' },
+      { id: 'three', state: 'refused', reason: 'stale' },
     ])
     expect(heldIds(editor)).toEqual(['three'])
   })
@@ -616,6 +619,44 @@ describe('FR-SU17: outcomes', () => {
       { id: 'b', state: 'pending' },
       { id: 'a', state: 'applied' },
       { id: 'b', state: 'ignored' },
+    ])
+  })
+
+  it('FR-SU17: every id reported queued by applyAll or ignoreAll ends applied, ignored or refused', async () => {
+    const feature = suggestions({ onEvent: (event) => events.push(event) })
+    const events: SuggestionEvent[] = []
+    const editor = open(doc(p('One two three four')), { features: [feature] })
+    add(
+      editor,
+      onText(editor, 'one', 'One', { text: '1' }),
+      onText(editor, 'two', 'two', { text: '2' }),
+      onText(editor, 'three', 'three', { text: '3' }),
+      onText(editor, 'four', 'four', { text: '4' }),
+    )
+    events.length = 0
+    const { view } = editor
+    const applyAll = feature.commands?.applyAll as unknown as () => Command
+    compose(editor, 'compositionstart')
+    expect(editor.run('applyAll')).toBe('queued')
+    expect(editor.run('ignoreAll')).toBe('queued')
+    expect(applyAll()(view.state, view.dispatch, view)).toBe(true) // queued through runCommand
+    // The composition changes the text under "two": it is stale when they run.
+    edit(editor, (tr) => tr.insertText('X', find(editor, 'two') + 1))
+    compose(editor, 'compositionend')
+    await settle()
+    expect(editor.getJSON()).toEqual(doc(p('1 tXwo 3 4')))
+    const queued = ['four', 'three', 'two', 'one'].map((id) => ({ id, state: 'queued' }))
+    expect(events).toEqual([
+      ...queued,
+      ...queued,
+      ...queued,
+      { id: 'two', state: 'stale' },
+      { id: 'four', state: 'applied' },
+      { id: 'three', state: 'applied' },
+      { id: 'one', state: 'applied' },
+      { id: 'two', state: 'refused', reason: 'stale' },
+      { id: 'two', state: 'refused', reason: 'stale' },
+      { id: 'two', state: 'refused', reason: 'stale' },
     ])
   })
 })

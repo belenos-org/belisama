@@ -101,8 +101,8 @@ type Meta = {
   readonly remove?: readonly string[]
   readonly as?: 'applied' | 'ignored'
   readonly reached?: Reached
-  /** A queued apply found the suggestion stale. */
-  readonly refused?: string
+  /** Queued calls found these suggestions stale. */
+  readonly refused?: readonly string[]
 }
 
 const KEY = new PluginKey<Value>('belisama-suggestions')
@@ -230,8 +230,7 @@ function apply(tr: Transaction, value: Value, state: EditorState): Value {
     held = held.filter((one) => !gone.has(one.id))
     for (const id of meta.remove) events.push({ id, state: meta.as ?? 'ignored' })
   }
-  if (meta?.refused !== undefined)
-    events.push({ id: meta.refused, state: 'refused', reason: 'stale' })
+  for (const id of meta?.refused ?? []) events.push({ id, state: 'refused', reason: 'stale' })
   if (tr.docChanged) {
     held = held.map((one) => {
       const next = remap(one, tr)
@@ -346,6 +345,12 @@ const addSuggestions =
     return true
   }
 
+/** Those of `ids` still held but stale: a queued call that reported them refuses them. */
+const staleOf = (state: EditorState, ids: readonly string[]): string[] =>
+  (KEY.getState(state)?.held ?? [])
+    .filter((one) => ids.includes(one.id) && !fresh(state.doc, one))
+    .map((one) => one.id)
+
 /** A transaction of plugin metadata only, out of the history and without closing its group. */
 const only = (state: EditorState, meta: Meta) =>
   state.tr.setMeta(KEY, meta).setMeta('addToHistory', false)
@@ -355,7 +360,7 @@ const only = (state: EditorState, meta: Meta) =>
  * position, skipping those that overlap one already taken: one transaction.
  */
 const replacing =
-  (ids?: readonly string[]): Command =>
+  (ids?: readonly string[], refused: readonly string[] = []): Command =>
   (state, dispatch) => {
     const tr = state.tr
     const taken: string[] = []
@@ -369,7 +374,9 @@ const replacing =
       done.push(one)
     }
     if (taken.length === 0) return false
-    dispatch?.(tr.setMeta(KEY, { remove: taken, as: 'applied' } satisfies Meta).scrollIntoView())
+    dispatch?.(
+      tr.setMeta(KEY, { remove: taken, as: 'applied', refused } satisfies Meta).scrollIntoView(),
+    )
     return true
   }
 
@@ -394,11 +401,17 @@ const ignoreSuggestion = (id?: string): Command => {
 }
 
 /** Ignores every pending suggestion: state-only. */
-const ignoreAll = (): Command => (state, dispatch) => {
-  const ids = pendingOf(state).map((one) => one.id)
-  if (ids.length === 0) return false
-  dispatch?.(only(state, { remove: ids, as: 'ignored' }))
-  return true
+const ignoreAll = (): Command => {
+  let asked: readonly string[] = [] // bound by a check: the ids its queued call reported
+  return (state, dispatch) => {
+    const ids = pendingOf(state).map((one) => one.id)
+    const refused = staleOf(state, asked)
+    asked = dispatch ? [] : ids
+    if (dispatch && ids.length + refused.length > 0) {
+      dispatch(only(state, { remove: ids, as: 'ignored', refused }))
+    }
+    return ids.length > 0
+  }
 }
 
 /** Puts the caret in the next or previous suggestion, wrapping around: a selection change only. */
@@ -466,7 +479,7 @@ export function suggestions(options: SuggestionsOptions = {}): Feature {
       if (!held) return false
       const ok = fresh(state.doc, held)
       if (!dispatch || !ok) {
-        if (dispatch && !view?.composing) dispatch(only(state, { refused: held.id }))
+        if (dispatch && !view?.composing) dispatch(only(state, { refused: [held.id] }))
         return ok
       }
       return run(
@@ -480,11 +493,29 @@ export function suggestions(options: SuggestionsOptions = {}): Feature {
     }
   }
 
+  /** Applies the pending ones, and refuses those of `asked` that are stale: one undo step. */
+  const applying =
+    (asked: readonly string[]): Command =>
+    (state, dispatch) => {
+      const refused = staleOf(state, asked)
+      if (replacing(undefined, refused)(state, dispatch)) return true
+      if (dispatch && refused.length > 0) dispatch(only(state, { refused }))
+      return false
+    }
+
   /** Applies every pending suggestion that overlaps none already taken: one undo step. */
-  const applyAll = (): Command => (state, dispatch, view) => {
-    const ids = pendingOf(state).map((one) => one.id)
-    if (!replacing()(state)) return false
-    return dispatch ? run('applyAll', ids, replacing(), state, dispatch, view) : true
+  const applyAll = (): Command => {
+    let asked: readonly string[] = [] // bound by a check: the ids its queued call reported
+    return (state, dispatch, view) => {
+      const ids = pendingOf(state).map((one) => one.id)
+      const reported = [...asked, ...ids]
+      asked = dispatch ? [] : ids
+      if (!replacing()(state)) {
+        if (dispatch && !view?.composing) applying(reported)(state, dispatch)
+        return false
+      }
+      return dispatch ? run('applyAll', ids, applying(reported), state, dispatch, view) : true
+    }
   }
 
   return {
