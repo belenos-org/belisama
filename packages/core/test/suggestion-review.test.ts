@@ -435,6 +435,69 @@ describe('FR-SU19: commands, keys and the current suggestion', () => {
     expect(heldIds(editor)).toEqual([])
   })
 
+  it('FR-SU19: a command checked and then run again, as a toolbar button, acts on the suggestion current when it runs (S1)', () => {
+    const feature = suggestions()
+    const editor = open(doc(p('One two three four')), { features: [feature] })
+    add(
+      editor,
+      onText(editor, 'one', 'One', { text: '1' }),
+      onText(editor, 'two', 'two', { text: '2' }),
+      onText(editor, 'three', 'three', { text: '3' }),
+      onText(editor, 'four', 'four', { text: '4' }),
+    )
+    const commands = feature.commands as Record<string, () => Command>
+    const apply = commands.applySuggestion?.() as Command
+    const ignore = commands.ignoreSuggestion?.() as Command
+    const { view } = editor
+    // Enabled checks with the caret in one suggestion, then in another, then a click.
+    caret(editor, find(editor, 'One') + 1)
+    expect(apply(view.state)).toBe(true)
+    expect(ignore(view.state, undefined, view)).toBe(true)
+    caret(editor, find(editor, 'two') + 1)
+    expect(apply(view.state)).toBe(true)
+    expect(ignore(view.state, undefined, view)).toBe(true)
+    expect(apply(view.state, view.dispatch, view)).toBe(true)
+    expect(editor.getJSON()).toEqual(doc(p('One 2 three four')))
+    caret(editor, find(editor, 'four') + 1)
+    expect(ignore(view.state, view.dispatch, view)).toBe(true)
+    expect(heldIds(editor)).toEqual(['one', 'three'])
+  })
+
+  it('FR-SU18: applyAll and ignoreAll checked, then run outside a composition, refuse no id they did not queue (S1)', () => {
+    const events: SuggestionEvent[] = []
+    const feature = suggestions({ onEvent: (event) => events.push(event) })
+    const editor = open(doc(p('One two three four')), { features: [feature] })
+    add(
+      editor,
+      onText(editor, 'one', 'One', { text: '1' }),
+      onText(editor, 'two', 'two', { text: '2' }),
+      onText(editor, 'three', 'three', { text: '3' }),
+      onText(editor, 'four', 'four', { text: '4' }),
+    )
+    const commands = feature.commands as Record<string, () => Command>
+    const applyAll = commands.applyAll?.() as Command
+    const ignoreAll = commands.ignoreAll?.() as Command
+    const { view } = editor
+    expect(applyAll(view.state, undefined, view)).toBe(true)
+    expect(ignoreAll(view.state)).toBe(true)
+    edit(editor, (tr) => tr.insertText('X', find(editor, 'two') + 1)) // two is stale
+    edit(editor, (tr) => tr.insertText('X', find(editor, 'four') + 1)) // four is stale
+    events.length = 0
+    expect(applyAll(view.state, view.dispatch, view)).toBe(true)
+    expect(events).toEqual([
+      { id: 'three', state: 'applied' },
+      { id: 'one', state: 'applied' },
+    ])
+    events.length = 0
+    edit(editor, (tr) => tr.delete(find(editor, 'tXwo') + 1, find(editor, 'tXwo') + 2))
+    expect(ignoreAll(view.state, view.dispatch, view)).toBe(true)
+    expect(events).toEqual([
+      { id: 'two', state: 'pending' },
+      { id: 'two', state: 'ignored' },
+    ])
+    expect(heldIds(editor)).toEqual(['four'])
+  })
+
   it('FR-SU19: the seven commands run through editor.run and editor.can, and no key is bound to them', () => {
     const { editor, events } = editorWith(doc(p('Hello very long world')))
     for (const name of [

@@ -17,7 +17,7 @@ import {
   type Transaction,
 } from 'prosemirror-state'
 import { ReplaceStep } from 'prosemirror-transform'
-import { Decoration, DecorationSet } from 'prosemirror-view'
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import type { Feature, FeatureContext } from './editor.ts'
 import type { NodeJSON } from './json.ts'
 import { runCommand } from './runner.ts'
@@ -396,19 +396,29 @@ const replacing =
   }
 
 /**
- * What a command made with `id` acts on next: without an id, a check (no `dispatch`) binds the
- * current suggestion, so that the call it queues acts on what the person saw; a run unbinds it, so
- * that a command used again, as in a keymap, takes the current one each time.
+ * Whether a call binds what its command acts on next: a check made during a composition, as
+ * `editor.run` makes before it queues the call, so that the queued call acts on what the person
+ * saw. Any other call takes the current suggestions, and drops the binding.
  */
-const rebind = (id: unknown, held: Held | undefined, dispatch: unknown) =>
-  id ?? (dispatch ? undefined : held?.id)
+const binds = (dispatch: unknown, view: EditorView | undefined) =>
+  !dispatch && view?.composing === true
+
+/** What a command made with `id` acts on: the bound suggestion for a run, else the current one. */
+function boundTarget(
+  id: unknown,
+  bound: { id?: unknown },
+  ...[state, dispatch, view]: Parameters<Command>
+) {
+  const held = targetOf(state, dispatch ? bound.id : id)
+  bound.id = id ?? (binds(dispatch, view) ? held?.id : undefined)
+  return held
+}
 
 /** Ignores one suggestion, pending or stale: state-only. */
 const ignoreSuggestion = (id?: string): Command => {
-  let bound: unknown = id
-  return (state, dispatch) => {
-    const held = targetOf(state, bound)
-    bound = rebind(id, held, dispatch)
+  const bound = { id: id as unknown }
+  return (state, dispatch, view) => {
+    const held = boundTarget(id, bound, state, dispatch, view)
     if (!held) return false
     dispatch?.(only(state, { remove: [held.id], as: 'ignored' }))
     return true
@@ -417,11 +427,12 @@ const ignoreSuggestion = (id?: string): Command => {
 
 /** Ignores every pending suggestion: state-only. */
 const ignoreAll = (): Command => {
-  let asked: readonly string[] = [] // bound by a check: the ids its queued call reported
-  return (state, dispatch) => {
+  // The ids its queued call reported, bound by a check during a composition.
+  let asked: readonly string[] = []
+  return (state, dispatch, view) => {
     const ids = pendingOf(state).map((one) => one.id)
     const refused = staleOf(state, asked)
-    asked = dispatch ? [] : ids
+    asked = binds(dispatch, view) ? ids : []
     if (dispatch && ids.length + refused.length > 0) {
       dispatch(only(state, { remove: ids, as: 'ignored', refused }))
     }
@@ -487,10 +498,9 @@ export function suggestions(options: SuggestionsOptions = {}): Feature {
 
   /** Applies one pending suggestion; a stale one is refused, and reported when the call was queued. */
   const applySuggestion = (id?: string): Command => {
-    let bound: unknown = id
+    const bound = { id: id as unknown }
     return (state, dispatch, view) => {
-      const held = targetOf(state, bound)
-      bound = rebind(id, held, dispatch)
+      const held = boundTarget(id, bound, state, dispatch, view)
       if (!held) return false
       const ok = fresh(state.doc, held)
       if (!dispatch || !ok) {
@@ -520,11 +530,12 @@ export function suggestions(options: SuggestionsOptions = {}): Feature {
 
   /** Applies every pending suggestion that overlaps none already taken: one undo step. */
   const applyAll = (): Command => {
-    let asked: readonly string[] = [] // bound by a check: the ids its queued call reported
+    // The ids its queued call reported, bound by a check during a composition.
+    let asked: readonly string[] = []
     return (state, dispatch, view) => {
       const ids = pendingOf(state).map((one) => one.id)
       const reported = [...asked, ...ids]
-      asked = dispatch ? [] : ids
+      asked = binds(dispatch, view) ? ids : []
       if (!replacing()(state)) {
         if (dispatch && !view?.composing) applying(reported)(state, dispatch)
         return false
