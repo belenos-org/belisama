@@ -64,7 +64,7 @@ describe('the repository graph', () => {
     ])
   })
 
-  it('is valid: core on prosemirror-*, blocks and vue on core, vue as a peer, no ai package', () => {
+  it('is valid: core on prosemirror-*, blocks, vue and ai on core, vue as a peer', () => {
     const repository = JSON.parse(
       readFileSync(resolve(import.meta.dirname, '../../dependency-graph.json'), 'utf8'),
     ) as Graph
@@ -73,8 +73,32 @@ describe('the repository graph', () => {
       '@belisama/core',
       '@belisama/blocks',
       '@belisama/vue',
+      '@belisama/ai',
     ])
     expect(repository.packages['@belisama/vue']?.peer).toEqual(['vue'])
+  })
+
+  it('FR-AI5: ai has one edge, to core, and no third-party package: no @lugos/*, no AI SDK', () => {
+    const root = resolve(import.meta.dirname, '../..')
+    const repository = JSON.parse(
+      readFileSync(join(root, 'dependency-graph.json'), 'utf8'),
+    ) as Graph
+    expect(repository.packages['@belisama/ai']).toEqual({
+      belisama: ['@belisama/core'],
+      external: [],
+    })
+    const manifest = JSON.parse(readFileSync(join(root, 'packages/ai/package.json'), 'utf8'))
+    expect([manifest.dependencies, manifest.optionalDependencies]).toEqual([undefined, undefined])
+    expect(manifest.peerDependencies).toEqual({ '@belisama/core': 'workspace:^' })
+    expect([manifest.private, manifest.sideEffects, manifest.license]).toEqual([
+      true,
+      false,
+      'CECILL-C',
+    ])
+    // No package depends on ai: it stays optional (ADR 0005, section 1).
+    for (const [name, rules] of Object.entries(repository.packages)) {
+      expect([name, rules.belisama.includes('@belisama/ai')]).toEqual([name, false])
+    }
   })
 })
 

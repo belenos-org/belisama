@@ -82,7 +82,7 @@ describe('scanNetwork', () => {
   let root = ''
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('checks the sources of core, blocks and vue, and the demo, only, in path order', async () => {
+  it('FR-AI5: checks the sources of core, blocks, vue and ai, and the demo, only, in path order', async () => {
     root = mkdtempSync(join(tmpdir(), 'belisama-network-'))
     const put = (path: string, content: string) => {
       mkdirSync(join(root, path, '..'), { recursive: true })
@@ -92,6 +92,7 @@ describe('scanNetwork', () => {
     put('packages/core/src/nested/ok.ts', 'export const ok = 1\n')
     put('packages/blocks/src/planted.ts', "navigator.sendBeacon('/b')\n")
     put('packages/vue/src/Planted.vue', "<script setup>\nnew WebSocket('wss://x')\n</script>\n")
+    put('packages/ai/src/planted.ts', "export const ask = () => globalThis['fetch']('/model')\n")
     put('demo/main.ts', 'new XMLHttpRequest()\n')
     put('demo/nested/view.ts', "new EventSource('/e')\n")
     put('packages/core/test/a.test.ts', "fetch('/allowed-in-tests-by-this-check')\n")
@@ -104,6 +105,7 @@ describe('scanNetwork', () => {
     expect(violations.map(({ path, line }) => `${path}:${line}`)).toEqual([
       'demo/main.ts:1',
       'demo/nested/view.ts:1',
+      'packages/ai/src/planted.ts:1',
       'packages/blocks/src/planted.ts:1',
       'packages/core/src/planted.ts:1',
       'packages/vue/src/Planted.vue:2',

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
 // Node 22 run of the same test files that `bun test` runs (ADR 0001, section 5).
-// Vitest enforces the coverage thresholds of core and blocks, including branches.
+// Vitest enforces the coverage thresholds of core, blocks and ai, including branches.
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
@@ -8,12 +8,17 @@ export default defineConfig({
     include: ['packages/*/test/**/*.test.ts', 'scripts/test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['packages/core/src/**/*.ts', 'packages/blocks/src/**/*.ts'],
+      include: [
+        'packages/core/src/**/*.ts',
+        'packages/blocks/src/**/*.ts',
+        'packages/ai/src/**/*.ts',
+      ],
       reporter: ['text'],
-      // NFR-1 for core and NFR-B1 for blocks, each package on its own.
+      // NFR-1 for core, NFR-B1 for blocks and the same for ai, each package on its own.
       thresholds: {
         'packages/core/src/**/*.ts': { lines: 90, branches: 85 },
         'packages/blocks/src/**/*.ts': { lines: 90, branches: 85 },
+        'packages/ai/src/**/*.ts': { lines: 90, branches: 85 },
       },
     },
   },

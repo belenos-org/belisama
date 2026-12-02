@@ -1,0 +1,36 @@
+{
+  "name": "@belisama/ai",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Optional adapters between a model or a speech recogniser, supplied by the host, and the suggestions and dictation of the belisama editor.",
+  "type": "module",
+  "license": "CECILL-C",
+  "author": "Jonathan Mercier",
+  "homepage": "https://github.com/belenos-org/belisama/tree/main/packages/ai#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/belenos-org/belisama.git",
+    "directory": "packages/ai"
+  },
+  "bugs": {
+    "url": "https://github.com/belenos-org/belisama/issues"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "LICENSE.fr"
+  ],
+  "peerDependencies": {
+    "@belisama/core": "workspace:^"
+  }
+}

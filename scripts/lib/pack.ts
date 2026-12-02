@@ -193,3 +193,14 @@ export function consumerEntries(manifest: { name?: string; exports?: unknown }):
     .filter((key) => !key.endsWith('.css'))
     .map((key) => (key === '.' ? name : `${name}/${key.replace(/^\.\//, '')}`))
 }
+
+/**
+ * The packages a release publishes: those of the Changesets `fixed` groups, which move in
+ * lockstep (ADR 0006, section 3). Others, such as the private `@belisama/ai` until its first
+ * release is decided, are left out of a release.
+ */
+export function releasedPackages(config: unknown): ReadonlySet<string> {
+  const fixed = (config as { fixed?: unknown } | null)?.fixed
+  const groups = Array.isArray(fixed) ? fixed.filter((group) => Array.isArray(group)) : []
+  return new Set(groups.flat().filter((name): name is string => typeof name === 'string'))
+}

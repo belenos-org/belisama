@@ -29,7 +29,7 @@
   },
   "overrides": [
     {
-      "includes": ["packages/core/**", "packages/blocks/**"],
+      "includes": ["packages/core/**", "packages/blocks/**", "packages/ai/**"],
       "linter": {
         "rules": {
           "correctness": {
@@ -40,14 +40,14 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "vue": "core and blocks are framework-agnostic: Vue code belongs in packages/vue.",
-                  "react": "core and blocks are framework-agnostic: no React.",
-                  "react-dom": "core and blocks are framework-agnostic: no React."
+                  "vue": "core, blocks and ai are framework-agnostic: Vue code belongs in packages/vue.",
+                  "react": "core, blocks and ai are framework-agnostic: no React.",
+                  "react-dom": "core, blocks and ai are framework-agnostic: no React."
                 },
                 "patterns": [
                   {
                     "group": ["vue/**", "@vue/**", "react/**", "react-dom/**"],
-                    "message": "core and blocks are framework-agnostic: no Vue or React module."
+                    "message": "core, blocks and ai are framework-agnostic: no Vue or React module."
                   }
                 ]
               }
@@ -67,7 +67,12 @@
       }
     },
     {
-      "includes": ["packages/core/src/**", "packages/blocks/src/**", "packages/vue/src/**"],
+      "includes": [
+        "packages/core/src/**",
+        "packages/blocks/src/**",
+        "packages/vue/src/**",
+        "packages/ai/src/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -75,11 +80,11 @@
               "level": "error",
               "options": {
                 "deniedGlobals": {
-                  "fetch": "No network I/O in core, blocks and vue: the application fetches and hands the data over.",
-                  "XMLHttpRequest": "No network I/O in core, blocks and vue.",
-                  "WebSocket": "No network I/O in core, blocks and vue.",
-                  "EventSource": "No network I/O in core, blocks and vue.",
-                  "WebTransport": "No network I/O in core, blocks and vue."
+                  "fetch": "No network I/O in core, blocks, vue and ai: the application fetches and hands the data over.",
+                  "XMLHttpRequest": "No network I/O in core, blocks, vue and ai.",
+                  "WebSocket": "No network I/O in core, blocks, vue and ai.",
+                  "EventSource": "No network I/O in core, blocks, vue and ai.",
+                  "WebTransport": "No network I/O in core, blocks, vue and ai."
                 }
               }
             }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
-// No network I/O in core, blocks and vue (AGENTS.md principle 4, ADR 0001, section 6). Biome's
+// No network I/O in core, blocks and vue (AGENTS.md principle 4, ADR 0001, section 6), nor in ai,
+// whose model and recogniser are ports the host supplies (ADR 0005, section 7). Biome's
 // noRestrictedGlobals refuses the bare globals; this check also catches member and computed
 // access (`window.fetch`, `navigator.sendBeacon`, `globalThis['fetch']`) and remote or computed
 // dynamic imports, on tokens, so that comments never trigger it.
@@ -8,7 +9,7 @@ import { join, relative, sep } from 'node:path'
 import { type Token, tokenize } from './lexer.ts'
 
 /** The packages that never open a connection. */
-export const NETWORK_FREE_PACKAGES = ['core', 'blocks', 'vue'] as const
+export const NETWORK_FREE_PACKAGES = ['core', 'blocks', 'vue', 'ai'] as const
 /** Web APIs that send or receive data over the network. */
 export const NETWORK_APIS: ReadonlySet<string> = new Set([
   'fetch',

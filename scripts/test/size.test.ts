@@ -131,6 +131,22 @@ describe('the suggestions entry (ADR 0005, section 8)', () => {
   })
 })
 
+describe('the AI package (ADR 0005, section 8)', () => {
+  it('NFR-S2: refuses @belisama/ai above 8 KB of its own code, and network APIs in it', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: '@belisama/ai .', gzip: 8_000 }),
+        bundle({ name: '@belisama/ai .', gzip: 8_001, code: 'fetch(u)' }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '@belisama/ai .: 8001 bytes minified and gzip -9, above the target of 8000',
+      '@belisama/ai .: names network APIs: fetch',
+    ])
+  })
+})
+
 describe('the dictation entry (ADR 0005, section 8)', () => {
   it('NFR-S2: refuses ./dictation above 3 KB', () => {
     const report: SizeReport = {

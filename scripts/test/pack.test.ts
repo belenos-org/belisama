@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // The packed tarballs are what a consumer installs: they are checked before any publication
 // (plan task P-T4). The tarballs here are built in memory, so nothing is written to disk.
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import {
@@ -9,6 +10,7 @@ import {
   consumerEntries,
   type Packed,
   readTarball,
+  releasedPackages,
 } from '../lib/pack.ts'
 
 /** A minimal ustar archive, gzipped, as `bun pm pack` and `npm pack` produce. */
@@ -305,5 +307,24 @@ describe('checkPacked in release mode (ADR 0006, section 1)', () => {
     const files = good()
     files['package/package.json'] = manifest({ version: '0.0.0', private: true })
     expect(checkPacked(pack(files)).map((v) => v.reason)).toEqual([])
+  })
+})
+
+describe('releasedPackages (ADR 0006, section 3)', () => {
+  it('a release packs the packages of the Changesets fixed groups only: ai waits for its own decision', () => {
+    const config = { fixed: [['@belisama/core', '@belisama/blocks']], ignore: ['@belisama/ai'] }
+    expect([...releasedPackages(config)]).toEqual(['@belisama/core', '@belisama/blocks'])
+    const repository = JSON.parse(
+      readFileSync(new URL('../../.changeset/config.json', import.meta.url), 'utf8'),
+    )
+    expect([...releasedPackages(repository)]).toEqual(['@belisama/core', '@belisama/blocks'])
+    expect(repository.ignore).toEqual(['@belisama/ai'])
+  })
+
+  it('reads nothing from a malformed configuration', () => {
+    for (const config of [null, 'x', {}, { fixed: 'x' }, { fixed: [['a', 1], 'b'] }]) {
+      expect([...releasedPackages(config)].every((name) => typeof name === 'string')).toBe(true)
+    }
+    expect([...releasedPackages({ fixed: [['a', 1], 'b'] })]).toEqual(['a'])
   })
 })

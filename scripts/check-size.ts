@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: CECILL-C
 // Usage: bun scripts/check-size.ts — build first. Bundles each JavaScript entry of core's
-// package.json, and the main entry of blocks with core and ProseMirror left out (Bun bundler,
-// minified, browser target), measures them with gzip -9, and fails on any rule of
-// scripts/lib/size.ts: size targets (NFR-2, NFR-B2, NFR-S1), code lines (NFR-3, NFR-S3), modules
-// outside their entry (FR-M3, FR-SU24) and network API names (FR-G5). An entry with its own budget
+// package.json, the main entry of blocks with core and ProseMirror left out, and that of ai with
+// core left out (Bun bundler, minified, browser target), measures them with gzip -9, and fails on
+// any rule of scripts/lib/size.ts: size targets (NFR-2, NFR-B2, NFR-S1, NFR-S2), code lines
+// (NFR-3, NFR-S3), modules outside their entry (FR-M3, FR-SU24), network API names (FR-G5) and
+// audio capture or speech recognition names (FR-D7). An entry with its own budget
 // is bundled with the modules of `.` external and its own lines are counted apart. Writes
 // dist/size/; no network.
 import { execFileSync } from 'node:child_process'
@@ -101,6 +102,19 @@ bundles.push(
     '@belisama/blocks .',
     join(BLOCKS, 'dist/index.js'),
     Object.keys(blocksManifest.dependencies ?? {}),
+  ),
+)
+
+// ai's own code only (NFR-S2): core, its peer dependency, is left out, with its entries.
+const AI = 'packages/ai'
+const aiManifest = JSON.parse(readFileSync(join(AI, 'package.json'), 'utf8')) as {
+  peerDependencies?: Record<string, string>
+}
+bundles.push(
+  measure(
+    '@belisama/ai .',
+    join(AI, 'dist/index.js'),
+    Object.keys(aiManifest.peerDependencies ?? {}).flatMap((name) => [name, `${name}/*`]),
   ),
 )
 

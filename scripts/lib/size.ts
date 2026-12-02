@@ -17,6 +17,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '. + ./markdown': 140_000,
   /** blocks' own code, core and ProseMirror excluded (ADR 0004, section 11; NFR-B2). */
   '@belisama/blocks .': 15_000,
+  /** ai's own code, core excluded (ADR 0005, section 8; NFR-S2). */
+  '@belisama/ai .': 8_000,
   /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */
   './suggestions': 15_000,
   /** Measured the same way (NFR-S2). */

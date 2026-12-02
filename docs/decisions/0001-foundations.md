@@ -118,6 +118,7 @@ Biome formats and lints the repository, as in lugos:
 - **Source of truth:** `dependency-graph.json`, mirrored by the README diagram and [design.md](../context/design.md#package-boundaries).
 - **Allowed edges:** `core` → approved `prosemirror-*` modules only; `blocks` → `core`; `vue` → `core`, with `vue` 3 as a peer.
 - **Later, optional AI package** (provisional name `@belisama/ai`): `ai` → `core`, and `ai` → `@lugos/*` only if the ADR of the AI package decides so. It is the only place where `@lugos/*` may ever appear. The package does not exist before that ADR; until then the check refuses `@lugos/*` everywhere.
+  - *Note of 2026-12-02* ([ADR 0005](0005-suggestions-dictation-ai.md), sections 7 and 8, accepted on 2026-12-02 at 07:30): the package list gains **`@belisama/ai`** (`packages/ai`), created in M5-T5 with the single edge `ai` → `core` in `dependency-graph.json`; no `@lugos/*` while lugos is unpublished. It is private and outside the `0.1.0` release; its first release is a later decision of the maintainer.
 - **Refused:** any edge not listed; a package missing from the file; `@lugos/*`, AI SDKs, AI clients and service clients in `core`, `blocks` and `vue`; any edge from lugos to belisama (no cycle); deep imports (`@belisama/x/src/...`); relative imports that leave their package.
 - **Implementation:** `scripts/check-deps.ts`, a custom TypeScript script with no dependency, adapted from lugos.
 

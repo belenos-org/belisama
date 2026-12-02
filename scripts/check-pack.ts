@@ -5,7 +5,8 @@
 // only the declared dependencies, imports every entry with no DOM, and type-checks a consumer
 // under the `nodenext` and `bundler` resolutions with skipLibCheck off. Exits 1 on any failure.
 // It spawns `bun`, so it runs in the Bun image, offline. `--release` adds the rules of a release
-// (ADR 0006, section 1: a version, not private, a changelog); `--out` keeps the checked tarballs,
+// (ADR 0006, section 1: a version, not private, a changelog) and packs only the packages of the
+// Changesets fixed groups; `--out` keeps the checked tarballs,
 // the files the release workflow publishes, and a summary of each is printed.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -30,6 +31,7 @@ import {
   type Packed,
   type PackViolation,
   readTarball,
+  releasedPackages,
 } from './lib/pack.ts'
 
 const root = resolve('.')
@@ -42,6 +44,11 @@ const failures: PackViolation[] = []
 const run = (command: string, args: string[], cwd: string) =>
   spawnSync(command, args, { cwd, encoding: 'utf8' })
 
+/** In release mode, only the packages of the Changesets fixed groups are packed. */
+const released = releasedPackages(
+  JSON.parse(readFileSync(join(root, '.changeset', 'config.json'), 'utf8')),
+)
+
 try {
   const packed: Packed[] = []
   const directories: string[] = []
@@ -51,6 +58,13 @@ try {
   for (const directory of readdirSync(join(root, 'packages')).sort()) {
     const path = join(root, 'packages', directory)
     if (!existsSync(join(path, 'package.json'))) continue
+    const own = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8')) as { name?: string }
+    if (release && !released.has(own.name ?? '')) {
+      console.log(
+        `pack: ${own.name ?? directory}: not released (outside the Changesets fixed groups)`,
+      )
+      continue
+    }
     if (!existsSync(join(path, 'dist'))) {
       failures.push({ package: directory, reason: 'no dist/: run the build first' })
       continue
