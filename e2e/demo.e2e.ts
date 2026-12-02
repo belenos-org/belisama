@@ -1457,4 +1457,22 @@ describe('MC-5 A and MC-1.5: the accessibility tree (structure only, not speech)
       `MC-5 A1 tab order (${path.length} stops): ${path.map((stop) => stop.name).join(' → ')}`,
     )
   })
+
+  it('MC-5 A1: a focused button keeps its name: the shortcut tooltip is not added to it', async () => {
+    // Found with Orca on 2026-12-02 (20:22): the tooltip, generated content shown on
+    // :focus-visible, joined the name of buttons named by their text ("Previous Previous
+    // (Alt-Shift-ArrowUp)").
+    await page.evaluate(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Add hand-written suggestions').focus()`,
+    )
+    await page.press('Tab')
+    expect(await page.evaluate('document.activeElement.textContent.trim()')).toBe('Previous')
+    expect(await page.evaluate("document.activeElement.matches(':focus-visible')")).toBe(true)
+    const nodes = (await page.axTree()).filter((node) => !node.ignored)
+    const previous = nodes.filter(
+      (node) => role(node) === 'button' && name(node).startsWith('Previous'),
+    )
+    expect(previous.map(name)).toEqual(['Previous'])
+    await page.evaluate('document.activeElement.blur()')
+  })
 })

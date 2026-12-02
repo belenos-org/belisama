@@ -146,8 +146,11 @@ summary:focus-visible {
 
 /* The tooltip: a visual echo of the accessible name and shortcut. */
 /* It stays while the pointer is over it (hoverable) and Escape hides it (dismissible). */
+/* Its alternative text is empty: generated content counts in the accessible name of a button named
+   by its text, and the name must not change on focus (Orca read "Previous Previous (Alt-Shift-
+   ArrowUp)"). The shortcut is in aria-keyshortcuts. */
 .button[data-tooltip]:is(:hover, :focus-visible):not(.tooltip-dismissed)::after {
-  content: attr(data-tooltip);
+  content: attr(data-tooltip) / "";
   position: absolute;
   top: calc(100% + var(--space-1));
   left: 50%;
