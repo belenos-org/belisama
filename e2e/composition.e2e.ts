@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: CECILL-C
 // Compositions through Chromium's input-method path (ADR 0007, section 5; the M4 criteria E2E-C1
 // to E2E-C4). Keys pressed during a composition reach the page as an input method delivers them,
-// as key downs 229 "Process" (page.compose).
+// as key downs 229 "Process" (page.compose). ProseMirror stops every key down while it composes,
+// and nothing binds "Process", so those never reach belisama's own guards; the steps in Safari's
+// form (the key's own name with key code 229, `safari`) do, when Safari sends them just after
+// `compositionend`, and each would fail without its guard (checked by removing each guard once).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { newPage, type Page } from '../scripts/lib/page.ts'
+import { type Modifier, newPage, type Page } from '../scripts/lib/page.ts'
 import {
   commit,
   doc,
@@ -38,6 +41,12 @@ const content = () => page.evaluate<string>('e2e.view.dom.textContent')
 const canUndo = () => page.evaluate<boolean>("e2e.editor.can('undo')")
 const menuOpen = () => page.evaluate<boolean>('e2e.editor.menu.state().open')
 const run = (call: string) => page.evaluate<string>(`e2e.editor.run(${call})`)
+/** A key in Safari's form during or just after a composition: its own name, key code 229. */
+const safari = (key: string, modifiers?: Modifier[]) => ({
+  key,
+  keyCode: 229 as const,
+  ...(modifiers && { modifiers }),
+})
 
 describe('E2E-C1: compositions give the committed text once, as one undo step', () => {
   it('E2E-C1: a dead-key composition gives one é, and one undo step removes it', async () => {
@@ -157,6 +166,65 @@ describe('E2E-C2: keys and text during a composition run nothing before composit
   }
 })
 
+describe("E2E-C2: keys in Safari's form, during and just after a composition, run nothing", () => {
+  it("E2E-C2: Enter and `/` in Safari's form neither split the paragraph nor open the menu", async () => {
+    await load(page, doc(p('One'), p()))
+    await page.evaluate('e2e.select(6)')
+    await page.compose([safari('/'), 'k', safari('Enter'), safari('/'), 'ka'], 'か')
+    await page.waitFor('!e2e.view.composing')
+    await page.compose([safari('Enter'), safari('/')]) // as Safari sends them after the commit
+    await settle(page)
+    expect(await json(page)).toEqual(doc(p('One'), p('か')))
+    expect(await menuOpen()).toBe(false)
+    await page.press('Enter') // the same key in its usual form splits it
+    expect(await json(page)).toEqual(doc(p('One'), p('か'), p()))
+  })
+
+  it("E2E-C2: Backspace in Safari's form does not undo the input rule that ran after the commit", async () => {
+    await load(page, doc(h(2, 'Title'), p('next')))
+    await page.evaluate('e2e.select(1)')
+    await page.compose(['#', safari('Backspace'), '# '])
+    await commit(page, '# ')
+    expect(await json(page)).toEqual(doc(h(1, 'Title'), p('next')))
+    await page.compose([safari('Backspace')])
+    await settle(page)
+    expect(await json(page)).toEqual(doc(h(1, 'Title'), p('next')))
+    await page.press('Backspace') // the usual Backspace undoes the rule, as the README says
+    expect(await json(page)).toEqual(doc(h(2, '# Title'), p('next')))
+  })
+
+  it("E2E-C2: a mark shortcut in Safari's form toggles no mark", async () => {
+    await load(page, doc(p('One ')))
+    await page.evaluate(`e2e.select(${await posAfter(page, 'One ')})`)
+    await page.compose(['k', safari('b', ['Control']), 'ka'], 'か')
+    await page.waitFor('!e2e.view.composing')
+    await page.compose([safari('b', ['Control'])])
+    await settle(page)
+    expect(await page.evaluate('e2e.view.state.storedMarks')).toBe(null)
+    await page.type('x')
+    expect(await json(page)).toEqual(doc(p('One かx')))
+    await page.press('b', ['Control']) // the usual shortcut does toggle it
+    await page.type('y')
+    expect(await json(page)).toEqual(doc(p('One かx', text('y', [strong]))))
+  })
+
+  it("E2E-C2: the open slash menu ignores the arrows, Enter and Escape in Safari's form", async () => {
+    await load(page, doc(p()))
+    await page.type('/')
+    await page.compose(['a', safari('Enter'), 'at'], 'attrib')
+    await page.waitFor('!e2e.view.composing')
+    await settle(page)
+    const ids = 'e2e.editor.menu.state().items.map((item) => [item.id, item.active])'
+    expect(await page.evaluate(ids)).toEqual([['quote', true]])
+    await page.compose([safari('ArrowDown'), safari('Enter'), safari('Escape')])
+    await settle(page)
+    expect(await menuOpen()).toBe(true)
+    expect(await json(page)).toEqual(doc(p('/attrib')))
+    await page.press('Enter') // the usual Enter runs the active entry
+    expect(await json(page)).toEqual(doc(quote([p()])))
+  })
+})
+
 describe('E2E-C3: programmatic changes wait for compositionend', () => {
   it('E2E-C3: a command, setLink and two picker answers are queued, then applied in order', async () => {
     await load(page, doc(p('Caf'), p()))
@@ -242,11 +310,15 @@ describe("E2E-C4: compositions in the figure's fields", () => {
     await page.press('End')
     const before = await changes()
 
-    await page.compose([' ', ' ´', { key: 'Enter' }, ' é'])
+    await page.compose([' ', ' ´', { key: 'Enter' }, safari('Enter'), safari('Escape'), ' é'])
     expect(await json(page)).toEqual(doc(figure('A cat', ['Tom'])))
     await page.compose([], ' é')
     await page.waitFor(`document.querySelector('${field('alt')}').value === 'A cat é'`)
+    // Safari sends the Enter that ends a composition just after it, with key code 229.
+    await page.compose([safari('Enter'), safari('Escape')])
+    await settle(page)
     expect(await changes()).toBe(before)
+    expect(await page.evaluate(`document.activeElement.matches('${field('alt')}')`)).toBe(true)
     expect(await json(page)).toEqual(doc(figure('A cat', ['Tom'])))
     await page.press('Enter') // the field commits on Enter
     await page.waitFor("e2e.editor.getJSON().content[0].attrs.alt === 'A cat é'")
@@ -255,7 +327,9 @@ describe("E2E-C4: compositions in the figure's fields", () => {
 
     await page.press('Tab') // to the credit field
     await page.waitFor(`document.activeElement.matches('${field('credit')}')`)
-    await page.compose(['ゆ', 'ゆき'], '雪')
+    await page.compose(['ゆ', safari('Enter'), 'ゆき'], '雪')
+    await page.compose([safari('Enter')])
+    await settle(page)
     expect(await value('credit')).toBe('雪')
     expect(await changes()).toBe(before + 1)
     await page.press('Tab') // leaving the field fires change, which commits it

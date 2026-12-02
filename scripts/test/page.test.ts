@@ -137,6 +137,52 @@ describe('compositionCommands with a selection', () => {
   })
 })
 
+describe("compositionCommands with Safari's key form", () => {
+  it('sends the key under its own name with key code 229, and its modifiers', () => {
+    expect(
+      compositionCommands([
+        { key: 'Enter', keyCode: 229 },
+        { key: 'b', keyCode: 229, modifiers: ['Control'] },
+        { key: '/', keyCode: 229 },
+      ]),
+    ).toEqual([
+      {
+        method: 'Input.dispatchKeyEvent',
+        params: {
+          type: 'rawKeyDown',
+          key: 'Enter',
+          code: 'Enter',
+          windowsVirtualKeyCode: 229,
+          nativeVirtualKeyCode: 229,
+          modifiers: 0,
+        },
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        params: {
+          type: 'rawKeyDown',
+          key: 'b',
+          code: 'KeyB',
+          windowsVirtualKeyCode: 229,
+          nativeVirtualKeyCode: 229,
+          modifiers: 2,
+        },
+      },
+      {
+        method: 'Input.dispatchKeyEvent',
+        params: {
+          type: 'rawKeyDown',
+          key: '/',
+          code: 'Slash',
+          windowsVirtualKeyCode: 229,
+          nativeVirtualKeyCode: 229,
+          modifiers: 0,
+        },
+      },
+    ])
+  })
+})
+
 describe('touchEvents', () => {
   it('taps a point: one touch start and one touch end, as a finger does', () => {
     expect(touchEvents(12.5, 40)).toEqual([

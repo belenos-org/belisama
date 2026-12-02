@@ -47,11 +47,15 @@ export type Command = { readonly method: string; readonly params: CdpParams }
 
 /**
  * A step of a composition: the composed text so far (the caret at its end, or `selection` inside
- * it, as an input method converting a clause selects it), or a key pressed while composing.
+ * it, as an input method converting a clause selects it), or a key pressed while composing, as
+ * Chromium delivers it (`"Process"`) or, with `keyCode: 229`, as Safari does: under its own name
+ * with key code 229, the form belisama's key guards read; Safari sends Enter so just after
+ * `compositionend`, where nothing else stops it.
  */
 export type CompositionStep =
   | string
-  | { readonly key: string }
+  | { readonly key: string; readonly keyCode?: undefined }
+  | { readonly key: string; readonly keyCode: 229; readonly modifiers?: readonly Modifier[] }
   | { readonly text: string; readonly selection: readonly [number, number] }
 
 const processKey = (code = ''): Command => ({
@@ -80,6 +84,19 @@ export function compositionCommands(steps: readonly CompositionStep[], commit?: 
       commands.push(processKey(), {
         method: 'Input.imeSetComposition',
         params: { text, selectionStart: start, selectionEnd: end },
+      })
+    } else if (step.keyCode === 229) {
+      const modifiers = (step.modifiers ?? []).reduce((sum, name) => sum | MODIFIER_BITS[name], 0)
+      commands.push({
+        method: 'Input.dispatchKeyEvent',
+        params: {
+          type: 'rawKeyDown',
+          key: step.key,
+          code: definition(step.key).code,
+          windowsVirtualKeyCode: 229,
+          nativeVirtualKeyCode: 229,
+          modifiers,
+        },
       })
     } else {
       commands.push(processKey(KEYS[step.key]?.code ?? ''))
