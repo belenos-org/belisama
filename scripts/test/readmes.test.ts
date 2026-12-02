@@ -2,7 +2,7 @@
 // DOC-1 (M4): every package README has the sections of AGENTS.md, and its TypeScript examples are
 // type-checked against the built packages.
 import { describe, expect, it } from 'vitest'
-import { checkReadmeSections, readmeExamples, readmeSources } from '../lib/readmes.ts'
+import { checkDocs, checkReadmeSections, readmeExamples, readmeSources } from '../lib/readmes.ts'
 
 const FENCE = '```'
 
@@ -108,5 +108,72 @@ describe('readmeSources', () => {
           '// From packages/core/README.md, line 21.\ndeclare const mount: HTMLElement\nmount\nexport {}\n',
       },
     ])
+  })
+})
+
+describe('readmeExamples, unusual markup', () => {
+  it('DOC-1: reads fences indented by up to three spaces', () => {
+    expect(readmeExamples(`   ${FENCE}ts\nbad(\n   ${FENCE}\n`)).toEqual([
+      { line: 1, prelude: '', code: 'bad(\n' },
+    ])
+  })
+
+  it('DOC-1: a ts fence indented further (a list item, a code block) is an error, not skipped', () => {
+    expect(() => readmeExamples(`- item\n\n    ${FENCE}ts\n    bad(\n    ${FENCE}\n`)).toThrow(
+      /line 3: indented ts fence/,
+    )
+  })
+
+  it('DOC-1: a one-line example-prelude comment, or one closed on a line of code, is an error', () => {
+    expect(() => readmeExamples('<!-- example-prelude declare const a: 1 -->\n')).toThrow(
+      /line 1: example-prelude/,
+    )
+    expect(() =>
+      readmeExamples(`<!-- example-prelude\ndeclare const a: 1 -->\n${FENCE}ts\na\n${FENCE}\n`),
+    ).toThrow(/line 2: example-prelude/)
+  })
+})
+
+describe('checkDocs', () => {
+  const minimal = (body: string) =>
+    ['## Purpose', '## Install', '## Minimal example', body, '## API surface', '## Non-goals'].join(
+      '\n\n',
+    )
+
+  it('DOC-1: a package without a README is a problem', () => {
+    expect(
+      checkDocs({ packages: [{ dir: 'packages/x', readme: null }], others: [] }).problems,
+    ).toEqual(['packages/x: missing README.md'])
+  })
+
+  it('DOC-1: a package README needs a checked example under "Minimal example"', () => {
+    const indicative = minimal(`${FENCE}ts indicative\na()\n${FENCE}`)
+    const elsewhere = `${minimal('Nothing.')}\n\n${FENCE}ts\na()\n${FENCE}\n`
+    const { problems } = checkDocs({
+      packages: [
+        { dir: 'packages/a', readme: indicative },
+        { dir: 'packages/b', readme: elsewhere },
+      ],
+      others: [],
+    })
+    expect(problems).toEqual([
+      'packages/a/README.md: no checked ts example under "## Minimal example"',
+      'packages/b/README.md: no checked ts example under "## Minimal example"',
+    ])
+  })
+
+  it('DOC-1, DOC-2: other files need no sections; every checked example becomes a source; parse errors are problems', () => {
+    const { sources, problems } = checkDocs({
+      packages: [{ dir: 'packages/a', readme: minimal(`${FENCE}ts\na()\n${FENCE}`) }],
+      others: [
+        { path: 'docs/guides/g.md', markdown: `# G\n\n${FENCE}ts\ng()\n${FENCE}\n` },
+        { path: 'README.md', markdown: `${FENCE}ts\nopen()\n` },
+      ],
+    })
+    expect(sources.map(({ path }) => path)).toEqual([
+      'packages-a-README-7.ts',
+      'docs-guides-g-3.ts',
+    ])
+    expect(problems).toEqual(['README.md: line 1: unclosed fenced block'])
   })
 })

@@ -6,39 +6,32 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { checkReadmeSections, readmeExamples, readmeSources } from './lib/readmes.ts'
+import { checkDocs } from './lib/readmes.ts'
 
 const OUT = 'dist/readme-examples'
 const GUIDES = join('docs', 'guides')
+const TSC = join('node_modules', '.bin', 'tsc')
+const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
+// Every workspace package (a folder with a package.json) needs a README with the sections of
+// AGENTS.md; the root README and the guides only need their examples to type-check.
 const packages = readdirSync('packages')
-  .map((name) => join('packages', name, 'README.md'))
-  .filter((path) => existsSync(path))
+  .map((name) => join('packages', name))
+  .filter((dir) => existsSync(join(dir, 'package.json')))
+  .map((dir) => ({ dir, readme: read(join(dir, 'README.md')) }))
 const guides = existsSync(GUIDES)
   ? readdirSync(GUIDES)
       .filter((name) => name.endsWith('.md'))
       .sort()
       .map((name) => join(GUIDES, name))
   : []
-// Package READMEs need the sections of AGENTS.md; the root README and the guides only their examples.
-const readmes = ['README.md', ...packages, ...guides]
-
-let problems = 0
-const sources = readmes.flatMap((readme) => {
-  const markdown = readFileSync(readme, 'utf8')
-  if (packages.includes(readme)) {
-    for (const problem of checkReadmeSections(markdown)) {
-      console.error(`readmes: ${readme}: ${problem}`)
-      problems++
-    }
-  }
-  try {
-    return readmeSources(readme, readmeExamples(markdown))
-  } catch (error) {
-    console.error(`readmes: ${readme}: ${(error as Error).message}`)
-    problems++
-    return []
-  }
-})
+const others = ['README.md', ...guides].map((path) => ({
+  path,
+  markdown: readFileSync(path, 'utf8'),
+}))
+const { sources, problems: found } = checkDocs({ packages, others })
+for (const problem of found) console.error(`readmes: ${problem}`)
+let problems = found.length
+const files = packages.length + others.length
 
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
@@ -57,17 +50,19 @@ writeFileSync(
     2,
   )}\n`,
 )
-try {
-  execFileSync(join('node_modules', '.bin', 'tsc'), ['-p', join(OUT, 'tsconfig.json')], {
-    stdio: 'inherit',
-  })
-} catch {
-  console.error(
-    'readmes: an example does not type-check (see above; files in dist/readme-examples/)',
-  )
+if (!existsSync(TSC)) {
+  console.error(`readmes: ${TSC} not found: install the dependencies first`)
   problems++
-}
+} else
+  try {
+    execFileSync(TSC, ['-p', join(OUT, 'tsconfig.json')], { stdio: 'inherit' })
+  } catch {
+    console.error(
+      'readmes: an example does not type-check (see above; files in dist/readme-examples/)',
+    )
+    problems++
+  }
 console.log(
-  `readmes: ${readmes.length} file(s), ${sources.length} example(s) type-checked, ${problems} problem(s)`,
+  `readmes: ${files} file(s), ${sources.length} example(s) type-checked, ${problems} problem(s)`,
 )
 process.exitCode = problems === 0 ? 0 : 1

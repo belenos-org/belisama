@@ -27,6 +27,7 @@ Set the semantic tokens from your own brand tokens, on `:root` or on any element
 }
 ```
 
+- `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5. For older browsers, repeat plain light values inside `@supports not (color: light-dark(#000, #fff)) { :root { … } }`, as belisama's own stylesheet does; otherwise a token holding an unsupported function is invalid where it is read.
 - Give each token a plain value or one of **your** variables. Do not define a belisama token from another belisama token on `:root`: a custom property resolves where it is declared, so a brand set on an inner element would not reach it.
 - Check contrast yourself when you change colours: text at least 4.5:1, control boundaries and focus indicators at least 3:1 (WCAG 2.2 AA). The defaults meet AA in light and dark.
 - Two editors on one page may carry two brands: tokens inherit, so put each brand on the element that wraps its editor.
@@ -45,7 +46,7 @@ Component tokens (`--belisama-menu-*`, `--belisama-active-*`) are not declared b
 
 ## Touch targets
 
-`--belisama-target-size` (default `44px`) is the minimum size of the controls belisama styles, such as slash-menu options and the figure's fields. You may lower it to `24px`, the WCAG 2.2 AA minimum, under your own responsibility; your toolbar and dialogs should follow the same token so that the page stays consistent.
+`--belisama-target-size` (default `44px`) is the minimum **height** of the controls belisama styles, such as slash-menu options and the figure's fields; their width follows their content and container, so give your menu renderer's options a width of at least the same value if they can be narrow. You may lower it to `24px`, the WCAG 2.2 AA minimum, under your own responsibility; your toolbar and dialogs should follow the same token so that the page stays consistent.
 
 ## Your own kit
 

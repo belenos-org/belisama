@@ -6,8 +6,8 @@ Writers of French, German, Japanese, Chinese or Korean, and anyone on a phone ke
 
 Every change that goes through belisama returns an `Outcome`:
 
-- `'done'`: applied now, as its own undo step;
-- `'queued'`: a composition is in progress; the change is applied right after `compositionend`, in the order it was asked;
+- `'done'`: applied now, as its own undo step (except `setJSON`, which replaces the document and its history);
+- `'queued'`: a composition is in progress; the change runs when the composition ends, in the order it was asked, and may still be refused then: `onSettled` gives the result;
 - `'refused'`: it does not apply here, or its input is invalid. Nothing changed.
 
 Invalid input is refused at once even during a composition (`setJSON` throws a `DocumentError`); only valid changes wait. `onSettled` tells you the final outcome of each queued change.
@@ -29,8 +29,8 @@ const editor = createEditor({
 })
 
 // 1. A command of a definition, by name: the usual path, from a toolbar or a shortcut of yours.
-const outcome = editor.run('toggleStrong')
-if (outcome === 'refused') report('Select some text first.')
+const outcome = editor.run('setLink', 'https://example.org/')
+if (outcome === 'refused') report('Select some text first.') // setLink needs a selection
 
 // 2. Replacing the whole document (a draft restored, a version loaded).
 editor.setJSON(draft) // 'done' or 'queued'; throws for an invalid document

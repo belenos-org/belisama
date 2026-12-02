@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1: automated part done ([plan](../../docs/context/plan.md#m1--specification-approved), [ADR 0003](../../docs/decisions/0003-core-design.md), [M1 report](../../docs/reports/m1-report.md)); its exit waits for the maintainer's manual checks and acceptance (M1-T13). The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API may still change before a first release.
+> **Status: pre-alpha, not published.** Milestone M1: automated part done ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m1--specification-approved), [ADR 0003](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0003-core-design.md), [M1 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m1-report.md)); its exit waits for the maintainer's manual checks and acceptance (M1-T13). The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API may still change before a first release.
 
 ## Purpose
 

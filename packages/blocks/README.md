@@ -1,6 +1,6 @@
 # @belisama/blocks
 
-> **Status: pre-alpha, not published.** Milestone M2: automated part done ([M2 report](../../docs/reports/m2-report.md)); its exit waits for the maintainer's manual check MC-3 and acceptance ([plan](../../docs/context/plan.md#m2--specification), [ADR 0004](../../docs/decisions/0004-blocks-design.md)).
+> **Status: pre-alpha, not published.** Milestone M2: automated part done ([M2 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m2-report.md)); its exit waits for the maintainer's manual check MC-3 and acceptance ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m2--specification), [ADR 0004](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0004-blocks-design.md)).
 
 ## Purpose
 
@@ -112,4 +112,4 @@ The port types (`ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `Emb
 
 ## Licence
 
-CeCILL-C v1.0. See [LICENSE](../../LICENSE).
+CeCILL-C v1.0. See [LICENSE](https://github.com/belenos-org/belisama/blob/main/LICENSE).

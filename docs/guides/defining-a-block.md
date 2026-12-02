@@ -4,7 +4,7 @@ Read [core's README](../../packages/core/README.md) for the API; this guide show
 
 belisama ships generic blocks only (`@belisama/blocks`: figure, gallery, quote, embed). A block that belongs to your product — an artwork card, an event, a venue — lives in **your** application and uses the same public API as `@belisama/blocks` does: `defineNode` from `@belisama/core`. There is no private hook.
 
-This guide builds two blocks: an atomic *note* (attributes only) and a *callout* that holds paragraphs. Every example below is type-checked against the published types by `scripts/check-readmes.ts`.
+This guide builds two blocks: an atomic *note* (attributes only) and a *callout* that holds paragraphs. Every example below is type-checked against the built packages by `scripts/check-readmes.ts`.
 
 ## An atomic block
 
@@ -44,7 +44,7 @@ editor.run('insertNote', 'Check the dates') // 'done', 'queued' or 'refused'
 What each part does:
 
 - **`name`** must be new: a name already used by a built-in (`paragraph`, `heading`, …) or another definition is a `ConfigurationError` at `createEditor`, before the DOM is touched.
-- **`spec`** is a ProseMirror `NodeSpec`. `toDOM` must return the **array form** and stay inside a restriction that lets the same definition render on a server: no `style`, no `on*` handler, no `script`, `iframe` or other element that runs code or loads something, no `src` unless the attribute is declared as an image resource (below). Every render is checked; a definition outside it is refused when the editor is created.
+- **`spec`** is a ProseMirror `NodeSpec`. `toDOM` must return the **array form** and stay inside a restriction that lets the same definition render on a server: no `style`, no `on*` handler, no `script`, `iframe` or other element that runs code or loads something, no `src` unless the attribute is declared as an image resource (below). `createEditor` renders a sample node with default attributes and refuses a definition outside the restriction with a `ConfigurationError`; every later render is checked too: loading or inserting a node whose render breaks it is refused, and any other render throws.
 - **`markdown`** is mandatory, so that Markdown export never loses a block silently. `'fenced'` is lossless for any block node; a mapping onto CommonMark or a custom one is also possible (core's README, *Markdown*).
 - **`validate`** returns `null` or a short reason. A document holding an invalid node is refused whole by `setJSON`; a command that would create one is refused; a pasted one is dropped, its text kept.
 - **`commands`** are factories of ProseMirror commands, run with `editor.run(name, ...args)`. They go through the composition guard (see [Composition safety](composition-safety.md)).

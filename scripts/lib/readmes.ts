@@ -16,9 +16,12 @@ export const REQUIRED_SECTIONS = [
 export type ReadmeExample = { line: number; prelude: string; code: string }
 export type ExampleSource = { path: string; content: string }
 
-const FENCE = /^(`{3,}|~{3,})\s*(.*)$/
+const FENCE = /^ {0,3}(`{3,}|~{3,})\s*(.*)$/
+const INDENTED_TS =
+  /^\s{4,}(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*(?:ts|typescript)\b|^\s*(?:[-*+]|\d+[.)])\s+(?:`{3,}|~{3,})\s*(?:ts|typescript)\b/
 const CHECKED = new Set(['ts', 'typescript'])
 const PRELUDE_OPEN = /^<!--\s*example-prelude\s*$/
+const PRELUDE_ANY = /<!--\s*example-prelude/
 
 /** Level-2 headings outside fenced blocks. */
 function sections(markdown: string): string[] {
@@ -54,6 +57,9 @@ export function readmeExamples(markdown: string): ReadmeExample[] {
   let comment: { line: number; body: string[] } | undefined
   markdown.split(/\r?\n/).forEach((text, index) => {
     if (comment !== undefined) {
+      if (text.includes('-->') && text.trim() !== '-->') {
+        throw new Error(`line ${index + 1}: example-prelude comment closed on a line of code`)
+      }
       if (text.trim() === '-->') {
         prelude = comment.body.length === 0 ? '' : `${comment.body.join('\n')}\n`
         comment = undefined
@@ -66,7 +72,15 @@ export function readmeExamples(markdown: string): ReadmeExample[] {
         comment = { line: index + 1, body: [] }
         return
       }
-      if (!fence?.[1]) return
+      if (PRELUDE_ANY.test(text)) {
+        throw new Error(`line ${index + 1}: example-prelude must stand alone on its line`)
+      }
+      if (!fence?.[1]) {
+        if (INDENTED_TS.test(text)) {
+          throw new Error(`line ${index + 1}: indented ts fence, which the check cannot read`)
+        }
+        return
+      }
       const words = (fence[2] ?? '').split(/\s+/).filter(Boolean)
       const checked = CHECKED.has(words[0] ?? '') && !words.includes('indicative')
       block = { fence: fence[1], line: index + 1, checked, body: [] }
@@ -93,4 +107,54 @@ export function readmeSources(readme: string, examples: readonly ReadmeExample[]
     path: `${stem}-${line}.ts`,
     content: `// From ${readme}, line ${line}.\n${prelude}${code}export {}\n`,
   }))
+}
+
+export type DocsInput = {
+  /** Each workspace package folder, with its README's text or `null` when it has none. */
+  readonly packages: readonly { dir: string; readme: string | null }[]
+  /** Other Markdown files whose examples are checked: the root README, the guides. */
+  readonly others: readonly { path: string; markdown: string }[]
+}
+
+/** Line numbers (1-based) of the level-2 heading `name` and of the next level-2 heading. */
+function sectionLines(markdown: string, name: string): [number, number] | undefined {
+  const lines = markdown.split(/\r?\n/)
+  const start = lines.findIndex((line) => line.trim() === `## ${name}`)
+  if (start < 0) return undefined
+  const next = lines.findIndex((line, index) => index > start && line.startsWith('## '))
+  return [start + 1, next < 0 ? lines.length + 1 : next + 1]
+}
+
+/** DOC-1 and DOC-2: the problems of every file, and the sources of every checked example. */
+export function checkDocs({ packages, others }: DocsInput): {
+  sources: ExampleSource[]
+  problems: string[]
+} {
+  const sources: ExampleSource[] = []
+  const problems: string[] = []
+  const examplesOf = (path: string, markdown: string): ReadmeExample[] => {
+    try {
+      const examples = readmeExamples(markdown)
+      sources.push(...readmeSources(path, examples))
+      return examples
+    } catch (error) {
+      problems.push(`${path}: ${(error as Error).message}`)
+      return []
+    }
+  }
+  for (const { dir, readme } of packages) {
+    const path = `${dir}/README.md`
+    if (readme === null) {
+      problems.push(`${dir}: missing README.md`)
+      continue
+    }
+    problems.push(...checkReadmeSections(readme).map((problem) => `${path}: ${problem}`))
+    const examples = examplesOf(path, readme)
+    const range = sectionLines(readme, 'Minimal example')
+    if (range && !examples.some(({ line }) => line > range[0] && line < range[1])) {
+      problems.push(`${path}: no checked ts example under "## Minimal example"`)
+    }
+  }
+  for (const { path, markdown } of others) examplesOf(path, markdown)
+  return { sources, problems }
 }
