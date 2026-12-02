@@ -93,6 +93,25 @@ describe('paste', () => {
     ])
   })
 
+  it("FR-P1: reads the Google Docs wrapper's weight from its style attribute, which a Content-Security-Policy keeps out of the CSSOM", () => {
+    // Under a policy without 'unsafe-inline' for styles, Chromium parses the pasted style
+    // attribute but leaves `element.style` empty (found by E2E-P2, 2026-12-02).
+    const rule = open().view.state.schema.marks.strong?.spec.parseDOM?.find(
+      (candidate) => candidate.tag === 'b',
+    ) as { getAttrs?: (dom: HTMLElement) => unknown } | undefined
+    const b = (style: string) => {
+      const element = document.createElement('b')
+      element.setAttribute('style', style)
+      Object.defineProperty(element, 'style', { value: { fontWeight: '' } })
+      return element
+    }
+    expect(rule?.getAttrs?.(b('font-weight:normal;'))).toBe(false)
+    expect(rule?.getAttrs?.(b('color: red; FONT-WEIGHT : Normal'))).toBe(false)
+    expect(rule?.getAttrs?.(b('mso-bidi-font-weight:normal'))).toBeNull()
+    expect(rule?.getAttrs?.(b('font-weight: bold'))).toBeNull()
+    expect(rule?.getAttrs?.(document.createElement('b'))).toBeNull()
+  })
+
   it('FR-P1: drops images and keeps the text around them', () => {
     const editor = pasteAfterStart(
       '<p>before <img src="https://example.org/a.png" alt="A"> after</p>',

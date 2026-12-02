@@ -330,6 +330,13 @@ const hardBreak = defineNode({
   keymap: { 'Shift-Enter': insertHardBreak, 'Mod-Enter': insertHardBreak },
 })
 
+/** Whether a style attribute sets `font-weight: normal`. */
+const normalWeight = (style: string): boolean =>
+  style.split(';').some((declaration) => {
+    const [name = '', value = ''] = declaration.split(':')
+    return name.trim().toLowerCase() === 'font-weight' && value.trim().toLowerCase() === 'normal'
+  })
+
 /** `**text**`-style rule: replaces the delimited text with the same text under the mark. */
 function markRule(delimiter: string, type: MarkType): InputRule {
   const d = delimiter.replace(/[*]/g, '\\$&')
@@ -431,8 +438,10 @@ const strong = defineMark({
   spec: {
     parseDOM: [
       { tag: 'strong' },
-      // Google Docs wraps a whole paste in <b style="font-weight: normal">: not strong.
-      { tag: 'b', getAttrs: (dom) => dom.style.fontWeight !== 'normal' && null },
+      // Google Docs wraps a whole paste in <b style="font-weight: normal">: not strong. Read from
+      // the attribute: a Content-Security-Policy without 'unsafe-inline' for styles keeps it out of
+      // the CSSOM, and `dom.style` is then empty (E2E-P2).
+      { tag: 'b', getAttrs: (dom) => !normalWeight(dom.getAttribute('style') ?? '') && null },
       { style: 'font-weight=400', clearMark: (mark) => mark.type.name === 'strong' },
       {
         style: 'font-weight',
