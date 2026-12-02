@@ -108,6 +108,9 @@ type Meta = {
 const KEY = new PluginKey<Value>('belisama-suggestions')
 const NONE: readonly SuggestionEvent[] = Object.freeze([])
 
+/** Lost for good: no span has a negative size, so no undo brings it back. */
+const GONE: Lost = Object.freeze({ size: -1, offset: 0 })
+
 /**
  * Maps the edges of a suggestion through a change. Typing exactly at an edge stays outside (`from`
  * with association 1, `to` with −1). An edge inside a deleted span, or on its border when the span
@@ -152,6 +155,10 @@ function remap(held: Held, tr: Transaction): Held {
   const undo = (tr.getMeta('history$') as { redo?: boolean } | undefined)?.redo === false
   const [from, end, lost] = mapEdges(held, mapping, undo)
   const to = Math.max(from, end)
+  // An insertion point whose text was deleted on both sides, by two steps, has lost its place.
+  const point = held.from === held.to && lost.every((stack) => stack.length === 0)
+  const result = point ? mapping.mapResult(held.from) : undefined
+  if (result?.deletedBefore && result.deletedAfter) for (const stack of lost) stack.push(GONE)
   const waiting = lost.some((stack) => stack.length > 0) ? lost : undefined
   if (!waiting && to - from === held.kept.size && doc.slice(from, to).eq(held.kept)) {
     return { ...held, from, to, stale: false, shown: undefined, lost: undefined }

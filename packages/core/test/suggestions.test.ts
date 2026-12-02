@@ -605,6 +605,31 @@ describe('FR-SU11, FR-SU12: mapping and staleness', () => {
     expect(states(editor)).toEqual([['i', 'pending']])
   })
 
+  it('FR-SU11: an insertion point is stale when the text around it is deleted, and pending again on undo (M1)', () => {
+    const { editor, events } = editorWith(doc(p('Hello world, friends')))
+    add(editor, { id: 'i', range: { from: 6, to: 6 }, expected: '', replacement: { text: ',' } })
+    edit(editor, (tr) => tr.delete(3, 13))
+    expect(states(editor)).toEqual([['i', 'stale']])
+    expect(editor.run('applySuggestion', 'i')).toBe('refused')
+    expect(editor.getJSON()).toEqual(doc(p('He friends')))
+    editor.run('undo')
+    expect(states(editor)).toEqual([['i', 'pending']])
+    expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from: 6, to: 6 })
+    expect(events.map((event) => event.state)).toEqual(['pending', 'stale', 'pending'])
+  })
+
+  it('FR-SU11: an insertion point stays pending when text on one side of it is deleted, and is stale when both sides are (M1)', () => {
+    const { editor } = editorWith(doc(p('Hello world, friends')))
+    add(editor, { id: 'i', range: { from: 6, to: 6 }, expected: '', replacement: { text: ',' } })
+    edit(editor, (tr) => tr.delete(4, 6)) // before it
+    edit(editor, (tr) => tr.delete(4, 6)) // after it
+    expect(states(editor)).toEqual([['i', 'pending']])
+    expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from: 4, to: 4 })
+    edit(editor, (tr) => tr.delete(4, 5).delete(3, 4)) // both sides, in one transaction
+    expect(states(editor)).toEqual([['i', 'stale']])
+    expect(editor.run('applySuggestion', 'i')).toBe('refused')
+  })
+
   it('FR-SU11: a stale suggestion shows its pieces where they went; those whose content went are dropped', () => {
     const { editor } = editorWith(
       doc(p('Intro'), image('https://a.example/x.png'), p('Hello world')),
