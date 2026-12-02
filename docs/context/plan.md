@@ -34,6 +34,7 @@ Ongoing maintenance comes afterwards: ProseMirror updates and browser changes.
 | **M3 — Vue adapter** (written by the maintainer) | `vue`: mount, reactive state, Vue node views and slash menu as replaceable components (suggestion controls come with M5); no component-library dependency, the styled kit lives in the host (maintainer's decision of 2026-11-30, 10:17, option A) | A demo page mounts the editor with the generic blocks and one host-defined block. Agents reviewed and tested it; the code is the maintainer's |
 | **M4 — Hardening** | Accessibility, mobile, IME, end-to-end tests, guides | Keyboard-only walkthrough of every feature. Screen-reader announcements checked with at least one screen reader. Manual checks in Chrome DevTools device mode at the agreed viewport sizes and with at least one input method that composes (French dead keys, or a desktop IME), recorded as evidence (decision of 2026-11-30, 00:03). End-to-end tests for paste and composition. Package READMEs complete. *Optional:* checks on a real phone, if the editor really writes on one |
 | **M5 — AI (optional)** | The maintainer asked on 2026-11-30 at 16:36 to start it as soon as possible: its ADR is drafted while he writes M3, and its implementation starts once he accepts it, without waiting for M4 (whose hardening then covers M5 too). Starts with the ADR of the AI package (scope, possible `@lugos/*` dependency, calls through adapters the host controls, which SDK-free mechanisms live in `core`). Suggestions in diff applied or ignored (`prosemirror-changeset`, stale detection), dictation inserted at the cursor, the optional `@belisama/ai` package, and the suggestion controls of the Vue adapter (written by the maintainer) | That ADR accepted by the maintainer. Invariants 1 and 2 tested; apply is one transaction and one undo step in 100 % of tests; nothing inserted during a composition (dictation and apply wait for `compositionend`). `core`, `blocks` and `vue` still have no `@lugos/*`, AI SDK or network edge (dependency-graph and network checks); lugos has no edge to belisama. Keyboard and screen-reader checks of the suggestion controls; end-to-end tests for suggestions |
+| **M6 — Block editing** (*proposed on 2026-12-03, not approved*) | Block-editor features that fit belisama's purpose, in `core` and `blocks` only, after a gap analysis against GrapesJS and free block editors ([below](#m6--block-editing-proposal-not-approved)); the Vue side is the maintainer's | Set when the maintainer approves the milestone and ADR 0009 |
 
 **MVP = M0 to M3, without AI. Robust version = M0 to M4.** The AI milestone (M5) is optional: the editor is complete without it. Publication in `0.x` happens only with the maintainer's approval; since 2026-11-30 at 16:36 the first consumer is to depend on belisama package by package through npm ([publication readiness](#publication-readiness)).
 
@@ -512,8 +513,84 @@ Automated, on happy-dom under Bun and Node, offline; each has at least one test 
 | M5-T6 | Demo with a fake suggestion source and fake dictation; READMEs; gates; independent judge; M5 report — **done (agent part), judged**; agent part done on 2026-12-02 at 10:35: the demo's *Suggestions* panel (a fake model behind an `AskPort`, through `requestSuggestions` and `suggestFrom`, with a made-up quote refused `anchor`; hand-written suggestions of each kind through `addSuggestions`; real buttons for the seven commands, enabled from `editor.can`; the list from `suggestionsOf`; the README's opt-in Alt+Shift keys) and *Dictation* panel (a fake recogniser streaming interim words on a timer started by a click, *Next word*, *Commit now*, *Cancel*), focus back to the editor after each control, messages through the editor's live region, CSP unchanged (`802c8bc`; [decisions](decisions.md), 10:30); 10 tests of the pure fakes (`scripts/test/demo-fakes.test.ts`), 712 under Bun and under Node; probed in headless Chromium 157 through CDP, offline (fake model, keys, buttons by Enter and Space, dictation, a CDP composition during a streamed phrase, no horizontal scroll at 360 px, no request but the page's own); READMEs' status lines and roadmap; MC-4 written out; the [M5 report](../reports/m5-report.md). **Judged** on 2026-12-02 at 10:58: accept with findings (0 blockers, 0 major, 6 minor, 3 nits), all answered test-first (`0151d8a` to `32aee29`), 724 tests under Bun and under Node; see the [M5 report](../reports/m5-report.md#independent-judges-verdict). Its manual part is MC-4 (M5-T8) | Agent | M5-T3, M5-T4 |
 | M5-T7 | Vue suggestion controls | Maintainer | M5-T3, M3 |
 | M5-T8 | MC-4 (keyboard and screen-reader review of suggestions, default keys on AZERTY, dictation during a composition): the checklist, with what to record, is in the [M5 report](../reports/m5-report.md#manual-check-for-the-maintainer-m5-t8) | Maintainer | M5-T6 |
+| M5-T9 | Amendment 11 of [ADR 0005](../decisions/0005-suggestions-dictation-ai.md#11-amendment-proposed-on-2026-12-03-belisamaailugos): the `@belisama/ai/lugos` entry, `@lugos/core` as an optional peer dependency, `dependency-graph.json`, size key, README, test-first adapters against `@lugos/core`'s types; the amendment is accepted with this task (maintainer's direction of 2026-12-03, 00:15, option A) — **blocked** until `@lugos/core` is on npm, which needs the maintainer's approval in the lugos repository | Agent | M5-T5, `@lugos/core` on npm |
 
 M5 exits when every criterion above has a green test under both runners, NFR-S1 to NFR-S5 hold, MC-4 is recorded and the maintainer accepts the M5 report (accepted on 2026-12-02 at 15:40).
+
+## M6 — block editing (proposal, not approved)
+
+**Status: proposed** on 2026-12-03 at 00:15 by the agent, at the maintainer's request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Nothing here starts before he approves the milestone; lot 2 also waits for ADR 0009. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
+
+### Goal
+
+Close the gaps between belisama and the block editors its users compare it with, where the gap serves a structured article (E1 to E11), without becoming a page builder: moving and acting on blocks with the keyboard first, then the mouse; read-only and placeholder states; an outline; counts; a headless selection toolbar; files dropped or pasted handed to the host; then new generic blocks.
+
+### Evidence (research of 2026-12-02, 23:49 to 00:05)
+
+- **Sources.** GrapesJS core 0.23.9 at `b2c8cad` (2026-11-28), its documentation, the Studio SDK's licence and prices; belisama at `68770f8`; BlockNote `f25b05d`, Tiptap `8761052`, Milkdown `beed731`, Lexical `0390a34`, Editor.js `b92b996`; npm metadata, all read on 2026-12-02. Four read-only agents; an independent one re-classified the 26 capabilities blind and disagreed on 7 classifications (granularity: present, partial or out of scope), none on a fact.
+- **What GrapesJS is.** A page builder (HTML and CSS, free layout, iframe canvas), against belisama's non-goal "not a page builder". Its core is BSD-3 but **sends telemetry by default** (`editor/config/config.ts:514`, `editor/view/EditorView.ts:78-81`); its Studio SDK is proprietary, with a licence key, a watermark and cloud storage. Neither may enter the tree (principles 2 and 3).
+- **What belisama already does better**, to keep: ARIA semantics tested on the accessibility tree (GrapesJS's editor UI has none), a general composition guard (GrapesJS guards only Enter), no network, 80 KB gzip for `core` against 294 KB.
+- **Licences that bind the work.** `axe-core` is `MPL-2.0`: accessibility checks stay on the CDP accessibility tree (ADR 0007). BlockNote is `MPL-2.0` and its `xl-*` packages `GPL-3.0 OR PROPRIETARY`: read for ideas only. `prosemirror-dropcursor`, `prosemirror-tables` and `@floating-ui/dom` are MIT.
+
+### Scope by GrapesJS module
+
+| Module | belisama today | Decision |
+|---|---|---|
+| Blocks | headless slash menu, `insertBlock` | present; a visual palette belongs to the host |
+| Sorter (drag and drop) | none (`draggable: false` in `figure.ts`, `embed.ts`) | **M6**: keyboard first (E8 forbids drag-only actions), then the mouse |
+| Layers | none | **M6**: headless outline of headings |
+| Traits | per-block fields | later: attribute metadata for a generic inspector |
+| Assets | `ImagePicker`, `EmbedPicker` ports | **M6**: a port for dropped or pasted files; upload stays in the host |
+| RichTextEditor | toolbar in the demo | **M6**: headless selection state (active marks, rectangle) |
+| Keymaps | per definition | **M6**: host `keymap` option |
+| Parser | JSON and Markdown both ways; HTML in by paste only | **M6**: public HTML import |
+| Commands, UndoManager, Plugins, I18n, CodeManager | present | keep; French strings optional |
+| Storage, Devices, Modal, Panels | host | out of the library |
+| Style, Selectors, Css, Canvas, Pages, DataSources | refused (`registry.ts`) | out of scope (page builder) |
+| Collaboration | — | out of scope; an ADR would be needed |
+
+### Priorities (judgements, not measurements)
+
+| # | Feature | Kano | RICE ≈ | Weeks |
+|---|---|---|---|---|
+| 1 | Read-only and placeholder | must-have | 18 | 0.3 |
+| 2 | Word and character count | attractive | 9 | 0.2 |
+| 3 | Outline | performance | 8 | 0.4 |
+| 4 | Move, duplicate, delete a block with the keyboard; block-actions menu | must-have | 7 | 1 |
+| 5 | Public HTML import | performance | 6 | 0.3 |
+| 6 | Headless selection-toolbar state | performance | 6 | 0.7 |
+| 7 | Port for dropped or pasted files | performance | 5 | 0.8 |
+| 8 | Host keymap; French strings | attractive | 3 to 4.5 | 0.5 |
+| 9 | Code block, task list | performance | 1.2 to 2.7 | 1.2 |
+| 10 | Mouse drag and drop (handle state, `prosemirror-dropcursor`) | performance | 1.6 | 1.5 |
+| 11 | Trigger menu (`@`, `:`) so that hosts build mentions | attractive | 2.3 | 0.6 |
+| 12 | Generic attribute inspector | performance | 2 | 1 |
+| 13 | Tables (`prosemirror-tables`, GFM) | performance | 0.6 | 2.5 |
+
+### ADRs to write
+
+- **ADR 0009, block manipulation:** shortcuts (`Mod-Shift-↑` selects to the start on macOS), the headless handle state in `core`, `prosemirror-dropcursor`, the file port.
+- **ADR 0010, new blocks:** code block, task list, tables, their GFM mappings and `prosemirror-tables`.
+
+### Tasks (lot 1, `core` only, test-first; ready once M6 is approved)
+
+| Task | Criterion | Owner | Depends on |
+|---|---|---|---|
+| M6-T1 | Outer acceptance check: about ten scripted writing journeys in `e2e/` on the CDP driver (keyboard only), with success and key counts; each journey fails until its task is done | Agent | — |
+| M6-T2 | `editable` option and `setEditable`: with `editable: false`, typing, paste and `run()` leave the document unchanged and the textbox has `aria-readonly="true"`; a change requested during a composition waits for `compositionend` | Agent | M6-T1 |
+| M6-T3 | Placeholder from `Strings`: a decoration and `aria-placeholder` on an empty document, no transaction, no flicker during a composition | Agent | M6-T1 |
+| M6-T4 | `countText(doc)`: words and characters, deterministic on French, Japanese and emoji | Agent | M6-T1 |
+| M6-T5 | `outline(state)` and `focusHeading`: ordered headings (level, text, position); moving there places the caret and announces politely | Agent | M6-T1 |
+| M6-T6 | Public `parseHTML` through the paste cleaning; hostile fixtures (`javascript:`, `iframe`, `style`) neutralised | Agent | M6-T1 |
+| M6-T7 | `keymap` option: a host remaps or disables (`false`) a key; an unknown name throws a `ConfigurationError` | Agent | M6-T1 |
+
+Each task updates `core`'s README and `api/` snapshot and passes `scripts/ci-local.sh all`. Lot 1 closes with an independent judge in a fresh context.
+
+**Later lots (coarse).** Lot 2, after ADR 0009: block commands (one undo step each, announced), headless block-actions menu (ARIA `menu`), handle state and drop cursor, selection-toolbar state, file port; the Vue components and a keyboard and screen-reader check are the maintainer's. Lot 3: code block and task list, then tables after ADR 0010. Lot 4: trigger menu and attribute inspector.
+
+### Not done in the research
+
+The scripted journeys did not run (M6-T1). A timed comparison with GrapesJS's demo can only be manual and outside the repository. `ci-local` was not re-run; test counts come from the documentation and sizes from existing `dist/` artefacts.
 
 ## Publication readiness
 

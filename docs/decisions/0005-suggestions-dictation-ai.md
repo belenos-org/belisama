@@ -1,6 +1,6 @@
 # ADR 0005 — Suggestions, dictation and the optional AI package (M5)
 
-- **Status:** **Accepted** by the maintainer on 2026-12-02 at 07:30 CET ("ADR 0005: accepté"), as written, section 7 included (`@belisama/ai` adapts to lugos through host ports, no dependency on `@lugos/*`); M5's implementation starts. Proposed on 2026-11-30 at 16:50 CET (plan task M5-T1), revised at 16:57 after an independent review (see *Review*). M5 starts with this ADR at the maintainer's request of 16:36 ("as soon as possible"); its implementation starts once he accepts it (section 10).
+- **Status:** **Accepted** by the maintainer on 2026-12-02 at 07:30 CET ("ADR 0005: accepté"), as written, section 7 included (`@belisama/ai` adapts to lugos through host ports, no dependency on `@lugos/*`); M5's implementation starts. Proposed on 2026-11-30 at 16:50 CET (plan task M5-T1), revised at 16:57 after an independent review (see *Review*). M5 starts with this ADR at the maintainer's request of 16:36 ("as soon as possible"); its implementation starts once he accepts it (section 10). **Amendment 11** (`@belisama/ai/lugos`, section 11): direction chosen by the maintainer on 2026-12-03 at 00:15 (option A); its text is **proposed**, and it is accepted with the task that implements it (M5-T9), once `@lugos/core` is on npm.
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** the SDK-free suggestion and dictation mechanisms (new entry points of `packages/core`), the optional package `@belisama/ai`, and what `@belisama/vue` consumes for its suggestion controls (written by the maintainer).
 - **Sources:** [requirements](../context/requirements.md) E5 and E6; [design](../context/design.md) (reuse table, *Suggestion model*, *Dictation model*, invariants 1 to 3, open questions 4, 5 and 9); AGENTS.md principles 4, 6, 7, 9 to 13; [ADR 0003](0003-core-design.md) (entry points, composition guard, strings, announcements); [ADR 0004](0004-blocks-design.md) (`runCommand`, `nodeRefusal`, untrusted content); the npm registry, the READMEs of `prosemirror-changeset` 2.4.6 and `@handlewithcare/prosemirror-suggest-changes` 0.1.8, the sources of lugos at `10cc7f6`, and MDN's `SpeechRecognition` page, all read on 2026-11-30 ([facts §1k](../context/facts.md#1k-suggestion-libraries-lugos-ports-and-speech-recognition-checked-for-adr-0005-2026-11-30-1650-cet)).
@@ -128,6 +128,18 @@ type SuggestionState = 'pending' | 'applied' | 'ignored' | 'stale'
 
 *Answered on 2026-12-02 at 07:30: accepted.* **Accept, amend or reject this ADR.** Its acceptance starts M5's implementation. The choice of section 7 on lugos is open to his veto: if he prefers a real dependency on `@lugos/core`, `@belisama/ai` waits until lugos is published, and the `core` tasks do not.
 
+### 11. Amendment proposed on 2026-12-03: `@belisama/ai/lugos`
+
+*Direction chosen by the maintainer on 2026-12-03 at 00:15 ("le module ai s'appuiera sur le sdk lugos", then "A"); text proposed by the agent; blocked until `@lugos/core` is on npm (404 on 2026-12-03 at 00:10). It replaces the "may" of section 7's lugos paragraph with a plan.*
+
+- **Entry.** `@belisama/ai` gains a `./lugos` entry that turns lugos's `ModelPort` (with structured output) into an `AskPort`, and lugos's transcription port into a `TranscribePort`. The adapters already shown in the README become this code; the type copies in the README's check give way to `@lugos/core`'s own types.
+- **Dependency.** `@lugos/core` is an **optional peer dependency** of `@belisama/ai` (`peerDependenciesMeta`), declared as a caret range on the version locked in `bun.lock` (ADR 0006, section 2). Only the `./lugos` entry imports it; the `.` entry keeps its ports and never imports `@lugos/*`, so a host without lugos installs nothing more.
+- **Allowed edges.** `dependency-graph.json` gains `"peer": ["@lugos/core"]` for `@belisama/ai`. `core`, `blocks` and `vue` keep their checks (no `@lugos/*`, no AI SDK). lugos never depends on belisama: the task checks that no `@lugos/*` package lists `@belisama/*`.
+- **Licences and network.** `@lugos/core` is CeCILL-C and depends on `@standard-schema/spec` (MIT), both on the allow-list; the licence check runs on the whole tree. `./lugos` opens no connection of its own: the host still builds the `ModelPort`, for example with `@lugos/provider-http`, and `@belisama/ai` stays in the network check.
+- **Size.** `./lugos` gets its own key in `SIZE_TARGETS`, with `@lugos/core` external; its target is set by the task from a measurement.
+- **Releases.** `@belisama/ai` stays private until the maintainer decides its first release (M5-T5); the two projects keep independent versions.
+- **Not chosen.** A required dependency on `@lugos/core` (option B): it would make `@belisama/ai` unusable without lugos and tie the two release trains. A git or `file:` link before lugos is published (option C): not reproducible, and outside the licence and lockfile checks.
+
 ## Consequences
 
 - `core` gains two entry points and one dependency; its main entry is unchanged in size.
@@ -158,4 +170,4 @@ An independent, read-only review of the version of 16:50 (`ea177af`, delegated a
 ## Follow-ups
 
 - M5 specification and criteria in the [plan](../context/plan.md#m5--specification), once this ADR is accepted.
-- An amendment adding `@belisama/ai/lugos` once `@lugos/core` is on npm, if the maintainer wants it.
+- Amendment 11 (`@belisama/ai/lugos`, section 11), wanted by the maintainer on 2026-12-03 at 00:15: implemented and accepted with plan task M5-T9 once `@lugos/core` is on npm.
