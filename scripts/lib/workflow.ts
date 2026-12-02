@@ -198,13 +198,37 @@ function checkRelease(text: string): string[] {
   return problems
 }
 
+/** The `runner` context exists only inside steps; elsewhere GitHub refuses the whole file. */
+function checkContexts(text: string): string[] {
+  const problems: string[] = []
+  let steps: number | undefined
+  text.split('\n').forEach((line, index) => {
+    if (line.trim() === '' || line.trim().startsWith('#')) return
+    const indent = line.length - line.trimStart().length
+    if (steps !== undefined && indent <= steps) steps = undefined
+    if (/^\s*steps:\s*(?:#.*)?$/.test(line)) {
+      steps = indent
+      return
+    }
+    if (steps === undefined && /\$\{\{[^}]*\brunner\./.test(line)) {
+      problems.push(`line ${index + 1}: the runner context is only available inside steps`)
+    }
+  })
+  return problems
+}
+
 /**
  * Checks one workflow file. `release.yml` follows the release rules (ADR 0006, section 5); every
  * other workflow runs on push and pull requests, runs the DCO check and never publishes.
  */
 export function checkWorkflow(text: string, name = 'ci.yml'): string[] {
   if (name === RELEASE)
-    return [...checkActionPins(text), ...checkRelease(text), ...checkImagePins(text)]
+    return [
+      ...checkActionPins(text),
+      ...checkRelease(text),
+      ...checkImagePins(text),
+      ...checkContexts(text),
+    ]
   const problems = checkActionPins(text)
   for (const line of text.split('\n')) {
     if (PUBLISH.test(line)) {
@@ -225,7 +249,7 @@ export function checkWorkflow(text: string, name = 'ci.yml'): string[] {
   if (!text.includes('scripts/ci-local.sh dco')) {
     problems.push('workflow must run "scripts/ci-local.sh dco"')
   }
-  return [...problems, ...checkImagePins(text)]
+  return [...problems, ...checkImagePins(text), ...checkContexts(text)]
 }
 
 export const checkImagePins = (text: string): string[] => {

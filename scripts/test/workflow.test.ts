@@ -320,3 +320,25 @@ describe('publishCommandsIn', () => {
     expect(publishCommandsIn('scripts/build.ts', 'console.log("built")\n')).toEqual([])
   })
 })
+
+describe('checkWorkflow, expression contexts', () => {
+  // GitHub refuses the whole file ("Unrecognized named-value: 'runner'") when the runner context
+  // is used outside steps; found on the first push of release.yml (2026-12-02).
+  it('refuses the runner context outside steps, in any workflow', () => {
+    const jobEnv = workflow.replace(
+      '    steps:',
+      '    env:\n      RUNNER_ENVIRONMENT: ${{ runner.environment }}\n    steps:',
+    )
+    expect(checkWorkflow(jobEnv)).toEqual([
+      'line 9: the runner context is only available inside steps',
+    ])
+  })
+
+  it('accepts the runner context inside a step', () => {
+    const stepEnv = workflow.replace(
+      '      - run: scripts/ci-local.sh dco',
+      '      - run: scripts/ci-local.sh dco\n        env:\n          RUNNER_ENVIRONMENT: ${{ runner.environment }}',
+    )
+    expect(checkWorkflow(stepEnv)).toEqual([])
+  })
+})

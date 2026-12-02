@@ -71,8 +71,6 @@ jobs:
       # Node 24.23.0 with npm 11.21.3: provenance, trusted publishing (ADR 0006, section 1).
       image: docker.io/library/node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
     env:
-      # npm names the builder of the provenance statement from it; pass it into the container.
-      RUNNER_ENVIRONMENT: ${{ runner.environment }}
       VERSION: ${{ needs.pack.outputs.version }}
       CORE: ${{ needs.pack.outputs.core }}
       BLOCKS: ${{ needs.pack.outputs.blocks }}
@@ -93,6 +91,9 @@ jobs:
         env:
           # Only for the first publication (ADR 0006, section 6); empty once trusted publishing is on.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # npm names the builder of the provenance statement from it; pass it into the container.
+          # The runner context exists only inside steps.
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           if [ -n "$NPM_TOKEN" ]; then
             printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$RUNNER_TEMP/.npmrc"
