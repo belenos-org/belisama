@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: CECILL-C
 // The CI definition pins what it runs, never publishes and checks the DCO (ADR 0001, section 9).
 import { describe, expect, it } from 'vitest'
-import { checkImagePins, checkWorkflow, publishCommandsIn } from '../lib/workflow.ts'
+import {
+  checkContainerfile,
+  checkImagePins,
+  checkWorkflow,
+  publishCommandsIn,
+} from '../lib/workflow.ts'
 
 const SHA = '3d3c42e5aac5ba805825da76410c181273ba90b1'
 const DIGEST = `sha256:${'b'.repeat(64)}`
@@ -106,6 +111,141 @@ describe('checkImagePins', () => {
     ])
   })
 })
+
+// biome-ignore-start lint/suspicious/noTemplateCurlyInString: shell and Containerfile syntax
+// The end-to-end image is built locally, so it has no digest (ADR 0007, section 1): its tag is
+// computed by ci-local.sh from the Containerfile and NODE_IMAGE, in exactly this form.
+const E2E_TAG_LINE =
+  'E2E_TAG=$({ cat "$ROOT/scripts/e2e.Containerfile"; printf \'%s\' "$NODE_IMAGE"; } | sha256sum | cut -c1-12)'
+const E2E_IMAGE_LINE = 'E2E_IMAGE="localhost/belisama-e2e:$E2E_TAG"'
+
+describe('checkImagePins, the end-to-end image (ADR 0007, section 1)', () => {
+  it('accepts the local image whose tag the script computes', () => {
+    expect(checkImagePins(`${E2E_TAG_LINE}\n${E2E_IMAGE_LINE}\n`)).toEqual([])
+  })
+
+  it('refuses the local image when the tag is not computed, or computed otherwise', () => {
+    expect(checkImagePins(`${E2E_IMAGE_LINE}\n`)).toEqual([
+      'image "localhost/belisama-e2e:$E2E_TAG" is not pinned by digest',
+    ])
+    expect(checkImagePins(`E2E_TAG=0123456789ab\n${E2E_IMAGE_LINE}\n`)).toEqual([
+      `E2E_TAG must be assigned once, only as: ${E2E_TAG_LINE}`,
+      'image "localhost/belisama-e2e:$E2E_TAG" is not pinned by digest',
+    ])
+    expect(checkImagePins(`${E2E_TAG_LINE}\nE2E_TAG=latest\n${E2E_IMAGE_LINE}\n`)).toEqual([
+      `E2E_TAG must be assigned once, only as: ${E2E_TAG_LINE}`,
+      'image "localhost/belisama-e2e:$E2E_TAG" is not pinned by digest',
+    ])
+    const sha1 = E2E_TAG_LINE.replace('sha256sum', 'sha1sum')
+    expect(checkImagePins(`${sha1}\n${E2E_IMAGE_LINE}\n`)).toEqual([
+      `E2E_TAG must be assigned once, only as: ${E2E_TAG_LINE}`,
+      'image "localhost/belisama-e2e:$E2E_TAG" is not pinned by digest',
+    ])
+  })
+
+  it('refuses any other local name or tag, a literal tag included', () => {
+    for (const image of [
+      'localhost/belisama-e2e:0123456789ab',
+      'localhost/belisama-e2e:latest',
+      'localhost/belisama-e2e:${E2E_TAG}',
+      'localhost/other:$E2E_TAG',
+    ]) {
+      expect(checkImagePins(`${E2E_TAG_LINE}\n  "$CONTAINER" run --rm ${image} true\n`)).toEqual([
+        `image "${image}" is not pinned by digest`,
+      ])
+    }
+  })
+
+  it('reads image variables whose name holds a digit', () => {
+    expect(checkImagePins("E2E_IMAGE='alpine:3'")).toEqual([
+      'image "alpine:3" is not pinned by digest',
+    ])
+  })
+
+  it('accepts a reference to another image variable, and nothing else', () => {
+    expect(
+      checkImagePins('  "$CONTAINER" build --build-arg NODE_IMAGE="$NODE_IMAGE" -t "$E2E_IMAGE"'),
+    ).toEqual([])
+    expect(checkImagePins('X_IMAGE="$HOME"')).toEqual(['image "$HOME" is not pinned by digest'])
+  })
+})
+
+const CONTAINERFILE = `# SPDX-License-Identifier: CECILL-C
+ARG NODE_IMAGE
+FROM \${NODE_IMAGE}
+RUN printf '%s\\n' \\
+      'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20261201T000000Z bookworm main' \\
+      'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261201T000000Z bookworm-security main' \\
+      > /etc/apt/sources.list \\
+ && apt-get install -y --no-install-recommends chromium fonts-dejavu-core
+USER node
+`
+
+describe('checkContainerfile (ADR 0007, section 1)', () => {
+  it('accepts an image built FROM the NODE_IMAGE argument with snapshot sources', () => {
+    expect(checkContainerfile(CONTAINERFILE)).toEqual([])
+  })
+
+  it('refuses any FROM other than one FROM ${NODE_IMAGE}', () => {
+    const only = 'the Containerfile must have exactly one FROM, "FROM ${NODE_IMAGE}"'
+    for (const from of [
+      'FROM docker.io/library/node:22',
+      `FROM docker.io/library/node:22@${DIGEST}`,
+      'FROM $NODE_IMAGE',
+      'FROM ${NODE_IMAGE} AS e2e',
+      'from ${NODE_IMAGE}',
+      'FROM --platform=linux/amd64 ${NODE_IMAGE}',
+    ]) {
+      expect(checkContainerfile(CONTAINERFILE.replace('FROM ${NODE_IMAGE}', from))).toContain(only)
+    }
+    expect(
+      checkContainerfile(CONTAINERFILE.replace('USER node', 'FROM ${NODE_IMAGE}\nUSER node')),
+    ).toEqual([only])
+  })
+
+  it('refuses a default for NODE_IMAGE, or no ARG before FROM', () => {
+    const arg = 'the Containerfile must declare "ARG NODE_IMAGE", without a default, before FROM'
+    expect(
+      checkContainerfile(
+        CONTAINERFILE.replace('ARG NODE_IMAGE', `ARG NODE_IMAGE=node:22@${DIGEST}`),
+      ),
+    ).toEqual([arg])
+    expect(checkContainerfile(CONTAINERFILE.replace('ARG NODE_IMAGE\n', ''))).toEqual([arg])
+  })
+
+  it('refuses sources outside snapshot.debian.org, two timestamps, contrib and non-free', () => {
+    expect(
+      checkContainerfile(
+        CONTAINERFILE.replace(
+          'http://snapshot.debian.org/archive/debian/20261201T000000Z',
+          'http://deb.debian.org/debian',
+        ),
+      ),
+    ).toEqual(['address "http://deb.debian.org/debian" is not snapshot.debian.org at a timestamp'])
+    expect(
+      checkContainerfile(
+        CONTAINERFILE.replace('debian/20261201T000000Z', 'debian/20261101T000000Z'),
+      ),
+    ).toEqual([
+      'the snapshot sources must share one timestamp, not 20261101T000000Z, 20261201T000000Z',
+    ])
+    expect(
+      checkContainerfile(CONTAINERFILE.replace('bookworm main', 'bookworm main contrib')),
+    ).toEqual(['only Debian main is allowed, not contrib'])
+    expect(
+      checkContainerfile(
+        CONTAINERFILE.replace('bookworm-security main', 'bookworm-security non-free'),
+      ),
+    ).toEqual(['only Debian main is allowed, not non-free'])
+  })
+
+  it('requires the image to run as the unprivileged node user', () => {
+    expect(checkContainerfile(CONTAINERFILE.replace('USER node\n', ''))).toEqual([
+      'the Containerfile must end with "USER node"',
+    ])
+  })
+})
+// biome-ignore-end lint/suspicious/noTemplateCurlyInString: shell and Containerfile syntax
 
 // biome-ignore-start lint/suspicious/noTemplateCurlyInString: GitHub Actions expression syntax
 const release = `name: release

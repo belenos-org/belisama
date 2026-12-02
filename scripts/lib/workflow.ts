@@ -33,7 +33,8 @@ const FORBIDDEN_SECRETS =
 // `container:` and `image:` keys, and docker:// actions.
 const IMAGE_REFERENCES = [
   /(?<![\w/])(docker\.io\/[^\s'"]+)/g,
-  /\b[A-Z_]*IMAGE=['"]?([^'"\s]+)/g,
+  /\b[A-Z0-9_]*IMAGE=['"]?([^'"\s]+)/g,
+  /(?<![\w/.-])(localhost\/[^\s'"]+)/g,
   /^\s*(?:container|image):[^\S\n]*['"]?([^'"\s#]+)/gm,
   /docker:\/\/([^'"\s#]+)/g,
 ]
@@ -252,15 +253,88 @@ export function checkWorkflow(text: string, name = 'ci.yml'): string[] {
   return [...problems, ...checkImagePins(text), ...checkContexts(text)]
 }
 
+// biome-ignore-start lint/suspicious/noTemplateCurlyInString: shell and Containerfile syntax
+/**
+ * The end-to-end image is built locally by ci-local.sh, so it has no digest (ADR 0007, section 1):
+ * its only accepted name is this one, with a tag assigned once, in exactly this form, to the
+ * first 12 hexadecimal digits of the sha256 of the Containerfile and of NODE_IMAGE.
+ */
+export const E2E_IMAGE = 'localhost/belisama-e2e:$E2E_TAG'
+export const E2E_TAG_LINE =
+  'E2E_TAG=$({ cat "$ROOT/scripts/e2e.Containerfile"; printf \'%s\' "$NODE_IMAGE"; } | sha256sum | cut -c1-12)'
+const E2E_TAG_ASSIGNMENT = /^\s*(?:export\s+|readonly\s+|local\s+)?E2E_TAG\+?=/
+/** A reference to another image variable, whose own value is checked where it is assigned. */
+const IMAGE_VARIABLE = /^\$(?:[A-Z][A-Z0-9_]*IMAGE|\{[A-Z][A-Z0-9_]*IMAGE\})$/
+
 export const checkImagePins = (text: string): string[] => {
   const images = new Set(
     IMAGE_REFERENCES.flatMap((pattern) =>
       [...text.matchAll(pattern)].map((match) => match[1] ?? ''),
     ),
   )
-  return [...images]
-    .filter((image) => image !== '' && !PINNED_IMAGE.test(image))
-    .map((image) => `image "${image}" is not pinned by digest`)
+  const assignments = text.split('\n').filter((line) => E2E_TAG_ASSIGNMENT.test(line))
+  const tagged = assignments.length === 1 && assignments[0]?.trim() === E2E_TAG_LINE
+  const problems =
+    assignments.length > 0 && !tagged
+      ? [`E2E_TAG must be assigned once, only as: ${E2E_TAG_LINE}`]
+      : []
+  const unpinned = [...images].filter(
+    (image) =>
+      image !== '' &&
+      !PINNED_IMAGE.test(image) &&
+      !IMAGE_VARIABLE.test(image) &&
+      !(tagged && image === E2E_IMAGE),
+  )
+  return [...problems, ...unpinned.map((image) => `image "${image}" is not pinned by digest`)]
+}
+
+const ONE_FROM = 'the Containerfile must have exactly one FROM, "FROM ${NODE_IMAGE}"'
+const NODE_IMAGE_ARG =
+  'the Containerfile must declare "ARG NODE_IMAGE", without a default, before FROM'
+// biome-ignore-end lint/suspicious/noTemplateCurlyInString: shell and Containerfile syntax
+const SNAPSHOT = /^http:\/\/snapshot\.debian\.org\/archive\/debian(?:-security)?\/(\d{8}T\d{6}Z)$/
+const NOT_MAIN = /(?<![\w-])(contrib|non-free-firmware|non-free)(?![\w-])/g
+
+/**
+ * The end-to-end Containerfile (ADR 0007, section 1): built FROM the pinned Node image passed as
+ * a build argument, so that its digest lives in ci-local.sh only; apt sources on
+ * snapshot.debian.org at one timestamp, Debian main only; run as the unprivileged node user.
+ */
+export function checkContainerfile(text: string): string[] {
+  const problems: string[] = []
+  const instructions = text
+    .replace(/\\\n/g, ' ')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'))
+  const isFrom = (line: string) => /^from\b/i.test(line)
+  const froms = instructions.filter(isFrom)
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: Containerfile syntax
+  if (froms.length !== 1 || froms[0] !== 'FROM ${NODE_IMAGE}') problems.push(ONE_FROM)
+  const from = instructions.findIndex(isFrom)
+  const args = instructions.filter((line) => /^arg\s+NODE_IMAGE\b/i.test(line))
+  const arg = instructions.indexOf('ARG NODE_IMAGE')
+  if (args.length !== 1 || arg === -1 || (from !== -1 && arg > from)) problems.push(NODE_IMAGE_ARG)
+  const timestamps = new Set<string>()
+  for (const [address] of text.matchAll(/\bhttps?:\/\/[^\s'"]+/g)) {
+    const timestamp = SNAPSHOT.exec(address)?.[1]
+    if (timestamp === undefined) {
+      problems.push(`address "${address}" is not snapshot.debian.org at a timestamp`)
+    } else {
+      timestamps.add(timestamp)
+    }
+  }
+  if (timestamps.size > 1) {
+    problems.push(
+      `the snapshot sources must share one timestamp, not ${[...timestamps].sort().join(', ')}`,
+    )
+  }
+  for (const [, component] of text.matchAll(NOT_MAIN)) {
+    problems.push(`only Debian main is allowed, not ${component}`)
+  }
+  if (instructions.at(-1) !== 'USER node')
+    problems.push('the Containerfile must end with "USER node"')
+  return problems
 }
 
 /**
