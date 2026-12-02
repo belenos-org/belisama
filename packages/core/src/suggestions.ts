@@ -373,12 +373,20 @@ const replacing =
     return true
   }
 
+/**
+ * What a command made with `id` acts on next: without an id, a check (no `dispatch`) binds the
+ * current suggestion, so that the call it queues acts on what the person saw; a run unbinds it, so
+ * that a command used again, as in a keymap, takes the current one each time.
+ */
+const rebind = (id: unknown, held: Held | undefined, dispatch: unknown) =>
+  id ?? (dispatch ? undefined : held?.id)
+
 /** Ignores one suggestion, pending or stale: state-only. */
 const ignoreSuggestion = (id?: string): Command => {
-  let bound: unknown = id // the current one when first checked: a queued call keeps it
+  let bound: unknown = id
   return (state, dispatch) => {
     const held = targetOf(state, bound)
-    bound ??= held?.id
+    bound = rebind(id, held, dispatch)
     if (!held) return false
     dispatch?.(only(state, { remove: [held.id], as: 'ignored' }))
     return true
@@ -451,10 +459,10 @@ export function suggestions(options: SuggestionsOptions = {}): Feature {
 
   /** Applies one pending suggestion; a stale one is refused, and reported when the call was queued. */
   const applySuggestion = (id?: string): Command => {
-    let bound: unknown = id // the current one when first checked: a queued call keeps it
+    let bound: unknown = id
     return (state, dispatch, view) => {
       const held = targetOf(state, bound)
-      bound ??= held?.id
+      bound = rebind(id, held, dispatch)
       if (!held) return false
       const ok = fresh(state.doc, held)
       if (!dispatch || !ok) {

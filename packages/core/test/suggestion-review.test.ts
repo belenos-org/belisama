@@ -390,6 +390,33 @@ describe('FR-SU19: commands, keys and the current suggestion', () => {
     )
   })
 
+  it('FR-SU19: a command made once and used again, as in a keymap, acts on the current suggestion each time', () => {
+    const feature = suggestions()
+    const editor = open(doc(p('One two three four')), { features: [feature] })
+    add(
+      editor,
+      onText(editor, 'one', 'One', { text: '1' }),
+      onText(editor, 'two', 'two', { text: '2' }),
+      onText(editor, 'three', 'three', { text: '3' }),
+      onText(editor, 'four', 'four', { text: '4' }),
+    )
+    const commands = feature.commands as Record<string, () => Command>
+    const apply = commands.applySuggestion?.() as Command
+    const ignore = commands.ignoreSuggestion?.() as Command
+    const { view } = editor
+    for (const [needle, command] of [
+      ['One', apply],
+      ['two', apply],
+      ['three', ignore],
+      ['four', ignore],
+    ] as const) {
+      caret(editor, find(editor, needle) + 1)
+      expect(command(view.state, view.dispatch, view)).toBe(true)
+    }
+    expect(editor.getJSON()).toEqual(doc(p('1 2 three four')))
+    expect(heldIds(editor)).toEqual([])
+  })
+
   it('FR-SU19: the seven commands run through editor.run and editor.can, and no key is bound to them', () => {
     const { editor, events } = editorWith(doc(p('Hello very long world')))
     for (const name of [
