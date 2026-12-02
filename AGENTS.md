@@ -76,7 +76,7 @@ packages/
   core/     schema base, commands, plugins, serialisers, extension API
   blocks/   figure, gallery, quote, embed
   vue/      Vue 3 adapter (written by the maintainer)
-  ai/       later, optional AI package (provisional name; only after its ADR, in M5)
+  ai/       optional AI package @belisama/ai (exists since M5-T5, ADR 0005)
 scripts/    repository tooling (licences, SPDX, dependency graph, DCO, ci-local.sh)
 docs/context/    session context
 docs/decisions/  ADRs (context, options, decision, consequences)

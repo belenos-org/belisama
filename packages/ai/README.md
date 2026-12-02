@@ -1,6 +1,6 @@
 # @belisama/ai
 
-> **Status: pre-alpha, private.** Not published yet: `@belisama/ai` is not part of the `0.1.0` release of `@belisama/core` and `@belisama/blocks`, and its first release is a later decision of the maintainer. Milestone M5, in progress ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m5--specification), [ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), section 7).
+> **Status: pre-alpha, private.** Not published yet: `@belisama/ai` is not part of the `0.1.0` release of `@belisama/core` and `@belisama/blocks`, and its first release is a later decision of the maintainer. Milestone M5 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m5--specification), [ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), section 7, [M5 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m5-report.md)): written and tested, and used by the repository's demo with a fake model; the agent's part is done, and M5's exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance. It needs a version of `@belisama/core` with `./suggestions` and `./dictation`, which `0.1.0` does not have.
 
 ## Purpose
 

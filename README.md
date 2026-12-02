@@ -2,9 +2,9 @@
 
 **An editing ecosystem that is entirely free software, with no toll — starting with a small TypeScript editing library built on ProseMirror for structured articles, with a slash menu, and, in a later optional milestone, AI-assisted suggestions you accept or reject and dictation.**
 
-`belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Later, in an optional AI milestone, suggestions — whether they come from a person or from a model — will be shown as a readable diff and applied or ignored in one step.
+`belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. With the optional AI milestone (M5), suggestions — whether they come from a person or from a model — are shown as a readable diff and applied or ignored in one step.
 
-> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. The optional AI milestone (M5) is in progress since its ADR was accepted: core's suggestion and dictation entries and the optional, still unpublished `@belisama/ai` are written and tested ([ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md), [ai's README](packages/ai/README.md)). This README describes the intended feature set; version `0.1.0` of `@belisama/core` and `@belisama/blocks` is their first release for npm, and names and signatures may change in any minor version before `1.0`. Work started with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come in a separate and optional milestone (M5).
+> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. The optional AI milestone (M5) is done on the agent's side: core's suggestion and dictation entries and the optional, still unpublished `@belisama/ai` are written, tested and shown in the demo with a fake model and a fake recogniser ([ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md), [ai's README](packages/ai/README.md), [M5 report](docs/reports/m5-report.md)); its exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance, and the suggestion and dictation entries come after `0.1.0`. This README describes the intended feature set; version `0.1.0` of `@belisama/core` and `@belisama/blocks` is their first release for npm, and names and signatures may change in any minor version before `1.0`. Work started with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come in a separate and optional milestone (M5).
 
 ---
 
@@ -179,7 +179,7 @@ A thin Vue 3 adapter.
 
 ### AI features (optional milestone)
 
-Milestone M5, in progress since [ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md) was accepted. `core`, `blocks` and `vue` are complete and usable without them, and keep their promise of no network call.
+Milestone M5, from [ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md): written and tested, not released yet (the entries of `core` come after `0.1.0`, and `@belisama/ai` is private); the demo (`scripts/ci-local.sh demo`) shows both with fake sources and no network ([M5 report](docs/reports/m5-report.md)). `core`, `blocks` and `vue` are complete and usable without them, and keep their promise of no network call.
 
 - **Suggestions in diff, applied or ignored.**
   - A suggestion is **typed data**: an id, a range, the text the application saw there, a replacement and an optional label. The application creates it (directly, or through the optional AI package); `core` checks it as untrusted input and never calls a model. They live in the entry `@belisama/core/suggestions`.
@@ -219,7 +219,7 @@ Milestone M5, in progress since [ADR 0005](docs/decisions/0005-suggestions-dicta
 | M2 | `blocks`: figure, gallery, quote, embed |
 | M3 | `vue`: the Vue 3 adapter |
 | M4 | Hardening: accessibility, mobile, IME, end-to-end tests, guides |
-| M5 (optional; in progress since ADR 0005 was accepted) | AI: suggestions in diff applied or ignored, dictation at the cursor (both in `core`, without AI), and the optional `@belisama/ai` package, whose model and recogniser are the application's ports |
+| M5 (optional; agent's part done on 2026-12-02; waits for its judge, the manual check MC-4 and the Vue controls of M5-T7) | AI: suggestions in diff applied or ignored, dictation at the cursor (both in `core`, without AI), and the optional `@belisama/ai` package, whose model and recogniser are the application's ports |
 
 ## Community
 
