@@ -107,11 +107,12 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 |---|---|---|---|---|---|---|
 | 2026-12-02 | MC-1 step 1 (touch: tap, long press, no horizontal scroll, toolbar, link panel and menu by touch) | Chromium 157 | 360 × 800, 768 × 1024, 1280 × 800 (DevTools device mode, touch) | — | pass | Reported by the maintainer at 23:17 ("je valide"); recorded by the agent |
 | | MC-1 steps 2–5 | | | | | |
-| | MC-1 AZERTY heading keys | | | | | |
+| 2026-12-02 | MC-1 AZERTY heading keys (Ctrl+Alt+&, é, " give headings 1 to 3) | Chromium 157 | desktop window | French AZERTY | pass | Reported by the maintainer at 23:19 ("validé"); recorded by the agent |
 | | MC-2 | | | | | |
 | | MC-3 steps 1–6 | | | | | |
 | | MC-4 A | | | | | |
-| | MC-4 B | | | | | |
+| 2026-12-02 | MC-4 B step 1 (Alt+Shift+Page Down, Page Up, Enter, Backspace: each runs its command and nothing else), without a screen reader | Chromium 157 | desktop window | French AZERTY | pass | Reported by the maintainer at 23:19 ("validé"); recorded by the agent |
+| | MC-4 B (with Orca; Firefox; step 2) | | | | | |
 | | MC-4 C | | | | | |
 | | MC-5 A | | | | | |
 | | MC-5 B | | | | | |
