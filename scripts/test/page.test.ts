@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: CECILL-C
+// The pure parts of the end-to-end page helpers (ADR 0007, sections 2 and 4): which file serves
+// an address, which addresses the origin guard refuses, and the CDP commands of a composition and
+// of a key press.
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { classify, compositionCommands, contentTypeOf, fileFor, keyEvents } from '../lib/page.ts'
+
+const ROOT = '/app/dist/e2e'
+
+describe('fileFor', () => {
+  it('serves the files of the pages folder under https://belisama.test/', () => {
+    expect(fileFor('https://belisama.test/editor.html', ROOT)).toBe(join(ROOT, 'editor.html'))
+    expect(fileFor('https://belisama.test/editor.js?v=1#top', ROOT)).toBe(join(ROOT, 'editor.js'))
+    expect(fileFor('https://belisama.test/', ROOT)).toBe(join(ROOT, 'index.html'))
+    expect(fileFor('https://belisama.test/a%20b.css', ROOT)).toBe(join(ROOT, 'a b.css'))
+  })
+
+  it('serves nothing outside the folder or the origin', () => {
+    expect(fileFor('https://belisama.test/a%2F..%2F..%2Fsecret', ROOT)).toBeUndefined()
+    expect(fileFor('https://belisama.test/%2e%2e/%2e%2e/etc/passwd', ROOT)).toBe(
+      join(ROOT, 'etc/passwd'),
+    )
+    expect(fileFor('https://belisama.test.example/editor.html', ROOT)).toBeUndefined()
+    expect(fileFor('https://belisama.test:8443/editor.html', ROOT)).toBeUndefined()
+    expect(fileFor('http://belisama.test/editor.html', ROOT)).toBeUndefined()
+  })
+})
+
+describe('classify', () => {
+  it('tells the served origin, local schemes and every other origin apart', () => {
+    expect(classify('https://belisama.test/editor.html')).toBe('served')
+    expect(classify('data:image/png;base64,AAAA')).toBe('local')
+    expect(classify('blob:https://belisama.test/0b1c')).toBe('local')
+    expect(classify('about:blank')).toBe('local')
+    for (const url of [
+      'https://example.org/x.png',
+      'http://belisama.test/editor.html',
+      'https://belisama.test.example/',
+      'wss://belisama.test/socket',
+      'chrome-extension://abc/x.js',
+    ]) {
+      expect(classify(url)).toBe('foreign')
+    }
+  })
+})
+
+describe('contentTypeOf', () => {
+  it('names the types of the pages, their scripts, styles and images', () => {
+    expect(contentTypeOf('editor.html')).toBe('text/html; charset=utf-8')
+    expect(contentTypeOf('editor.js')).toBe('text/javascript; charset=utf-8')
+    expect(contentTypeOf('style.css')).toBe('text/css; charset=utf-8')
+    expect(contentTypeOf('x.png')).toBe('image/png')
+    expect(contentTypeOf('x.svg')).toBe('image/svg+xml')
+    expect(contentTypeOf('x.bin')).toBe('application/octet-stream')
+  })
+})
+
+const PROCESS = {
+  method: 'Input.dispatchKeyEvent',
+  params: {
+    type: 'rawKeyDown',
+    key: 'Process',
+    code: '',
+    windowsVirtualKeyCode: 229,
+    nativeVirtualKeyCode: 229,
+  },
+}
+
+describe('compositionCommands', () => {
+  it('sends a 229 "Process" key down before each update and before the commit, as an IME does', () => {
+    expect(compositionCommands(['´', 'é'], 'é')).toEqual([
+      PROCESS,
+      {
+        method: 'Input.imeSetComposition',
+        params: { text: '´', selectionStart: 1, selectionEnd: 1 },
+      },
+      PROCESS,
+      {
+        method: 'Input.imeSetComposition',
+        params: { text: 'é', selectionStart: 1, selectionEnd: 1 },
+      },
+      PROCESS,
+      { method: 'Input.insertText', params: { text: 'é' } },
+    ])
+  })
+
+  it('sends a key pressed during the composition as the 229 key down only, never as itself', () => {
+    expect(compositionCommands(['k', { key: 'Enter' }, 'ka'], 'か')).toEqual([
+      PROCESS,
+      {
+        method: 'Input.imeSetComposition',
+        params: { text: 'k', selectionStart: 1, selectionEnd: 1 },
+      },
+      { ...PROCESS, params: { ...PROCESS.params, code: 'Enter' } },
+      PROCESS,
+      {
+        method: 'Input.imeSetComposition',
+        params: { text: 'ka', selectionStart: 2, selectionEnd: 2 },
+      },
+      PROCESS,
+      { method: 'Input.insertText', params: { text: 'か' } },
+    ])
+  })
+})
+
+describe('keyEvents', () => {
+  it('types a character with its text, and releases it', () => {
+    expect(keyEvents('a')).toEqual([
+      {
+        type: 'keyDown',
+        key: 'a',
+        code: 'KeyA',
+        windowsVirtualKeyCode: 65,
+        text: 'a',
+        modifiers: 0,
+      },
+      { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 0 },
+    ])
+    expect(keyEvents('/')[0]).toEqual({
+      type: 'keyDown',
+      key: '/',
+      code: 'Slash',
+      windowsVirtualKeyCode: 191,
+      text: '/',
+      modifiers: 0,
+    })
+    expect(keyEvents('é')[0]).toEqual({
+      type: 'keyDown',
+      key: 'é',
+      code: '',
+      windowsVirtualKeyCode: 0,
+      text: 'é',
+      modifiers: 0,
+    })
+  })
+
+  it('sends named keys, and keys with Control, Alt or Meta, as raw key downs without text', () => {
+    expect(keyEvents('Enter')[0]).toEqual({
+      type: 'keyDown',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      text: '\r',
+      modifiers: 0,
+    })
+    expect(keyEvents('Tab', ['Shift'])[0]).toEqual({
+      type: 'rawKeyDown',
+      key: 'Tab',
+      code: 'Tab',
+      windowsVirtualKeyCode: 9,
+      modifiers: 8,
+    })
+    expect(keyEvents('z', ['Control'])[0]).toEqual({
+      type: 'rawKeyDown',
+      key: 'z',
+      code: 'KeyZ',
+      windowsVirtualKeyCode: 90,
+      modifiers: 2,
+    })
+    expect(keyEvents('ArrowLeft', ['Alt', 'Meta'])[1]).toEqual({
+      type: 'keyUp',
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      windowsVirtualKeyCode: 37,
+      modifiers: 5,
+    })
+  })
+
+  it('refuses a key it does not know', () => {
+    expect(() => keyEvents('Hyper')).toThrow('unknown key "Hyper"')
+  })
+})
