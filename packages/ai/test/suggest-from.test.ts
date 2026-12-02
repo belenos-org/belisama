@@ -3,7 +3,7 @@
 // answer — untrusted — turned into suggestions by finding each quote in the document, exactly
 // after NFC normalisation, inside one textblock. Positions given by a model are never used.
 import './support/editing.ts' // first: the DOM globals exist before ProseMirror is evaluated
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { answerSchema, packageName, suggestFrom } from '../src/index.ts'
 import {
   blockquote,
@@ -153,6 +153,12 @@ describe('FR-AI2: suggestFrom', () => {
     ])
   })
 
+  it('FR-AI2: a match must start and end between whole characters, combining marks included', () => {
+    const state = stateOf(doc(p('a\u0300\u0301 b')))
+    const result = suggestFrom(answer({ quote: '\u00e0', replacement: 'x' }), state)
+    expect(result).toEqual({ suggestions: [], refused: [{ index: 0, reason: 'anchor' }] })
+  })
+
   it('FR-AI2: decomposed Hangul is matched whole, and an inline leaf reads as U+FFFC', () => {
     const state = stateOf(doc(p('\u1100\u1161\u11a8 x'), p('Look ', icon, ' here', br, 'now')))
     const result = suggestFrom(
@@ -203,6 +209,53 @@ describe('FR-AI2: suggestFrom', () => {
         suggestions: [],
         refused: [{ index: null, reason: 'shape' }],
       })
+    }
+  })
+
+  it('FR-AI2: a hostile list — a throwing getter, a throwing or revoked proxy — never throws', () => {
+    const state = stateOf(doc(p('Hello world')))
+    const item = { quote: 'world', replacement: 'earth' }
+    const hostile = [{ quote: 'Hello', replacement: 'Hi' }, item]
+    Object.defineProperty(hostile, 0, {
+      get() {
+        throw new Error('hostile element')
+      },
+    })
+    const read = suggestFrom({ suggestions: hostile }, state)
+    expect(read.refused).toEqual([{ index: 0, reason: 'shape' }])
+    expect(read.suggestions.map((s) => s.id)).toEqual(['ai-1'])
+    const throwing = () => {
+      throw new Error('hostile proxy')
+    }
+    const { proxy: revoked, revoke } = Proxy.revocable([item], {})
+    revoke()
+    const lists = [
+      new Proxy([item], { get: throwing }),
+      new Proxy([item], { get: throwing, getOwnPropertyDescriptor: throwing }),
+      revoked,
+    ]
+    const results = lists.map((list) => suggestFrom({ suggestions: list }, state))
+    expect(results[0]?.refused).toEqual([]) // its own data is read, never through `get`
+    expect(results[0]?.suggestions.map((s) => s.expected)).toEqual(['world'])
+    for (const result of results.slice(1)) {
+      expect(result).toEqual({ suggestions: [], refused: [{ index: null, reason: 'shape' }] })
+    }
+    expect(suggestFrom(revoked, state).refused).toEqual([{ index: null, reason: 'shape' }])
+    expect(suggestFrom(answer(revoked, item), state).refused).toEqual([
+      { index: 0, reason: 'shape' },
+    ])
+  })
+
+  it('FR-AI2: each textblock is normalised once per answer, not once per item', () => {
+    const state = stateOf(doc(p('first block'), p('second block'), p('third block')))
+    const items = Array.from({ length: 50 }, () => ({ quote: 'block', replacement: 'x' }))
+    const normalize = vi.spyOn(String.prototype, 'normalize')
+    try {
+      suggestFrom(answer(...items), state)
+      const characters = 'first blocksecond blockthird block'.length
+      expect(normalize.mock.calls.length).toBeLessThanOrEqual(characters + items.length)
+    } finally {
+      normalize.mockRestore()
     }
   })
 

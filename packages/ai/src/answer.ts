@@ -88,26 +88,42 @@ function own(value: unknown, key: string): unknown {
 const text = (value: unknown, empty: boolean): value is string =>
   typeof value === 'string' && value.length <= MAX_TEXT && (empty || value !== '')
 
-/** The items of an answer, or `undefined` when it is not `{ suggestions: [...] }`. */
-function itemsOf(answer: unknown): readonly unknown[] | undefined {
-  let value = answer
-  if (typeof value === 'string') {
-    if (value.length > MAX_ANSWER) return undefined
-    try {
+/**
+ * The items of an answer, or `undefined` when it is not `{ suggestions: [...] }`. The list's
+ * length and elements are read as own data properties, never through a getter or a proxy's `get`;
+ * anything that throws (a revoked proxy, a trap) refuses the answer.
+ */
+function itemsOf(answer: unknown): unknown[] | undefined {
+  try {
+    let value = answer
+    if (typeof value === 'string') {
+      if (value.length > MAX_ANSWER) return undefined
       value = JSON.parse(value)
-    } catch {
-      return undefined
     }
+    if (Array.isArray(value)) return undefined
+    const list = own(value, 'suggestions')
+    if (!Array.isArray(list)) return undefined
+    const length = own(list, 'length')
+    if (typeof length !== 'number' || length > MAX_ITEMS) return undefined
+    return Array.from({ length }, (_, index) => own(list, String(index)))
+  } catch {
+    return undefined
   }
-  if (Array.isArray(value)) return undefined
-  const items = own(value, 'suggestions')
-  return Array.isArray(items) && items.length <= MAX_ITEMS ? items : undefined
 }
 
 type Item = { quote: string; replacement: string; label?: string }
 
+/** Whether `value` is an array; a revoked proxy, which throws, counts as one: it is refused. */
+function listLike(value: unknown): boolean {
+  try {
+    return Array.isArray(value)
+  } catch {
+    return true
+  }
+}
+
 function itemOf(value: unknown): Item | undefined {
-  if (Array.isArray(value)) return undefined
+  if (listLike(value)) return undefined
   const [quote, replacement, label] = ['quote', 'replacement', 'label'].map((key) =>
     own(value, key),
   )
@@ -159,12 +175,15 @@ function normalised(value: string): { text: string; offsets: Map<number, number>
   return { text: result, offsets }
 }
 
+/** A textblock with its normalised text, computed once per answer. */
+type Searched = { readonly at: readonly number[] } & ReturnType<typeof normalised>
+
 /** The range of `quote`, found exactly once in the blocks, or `undefined`. */
-function anchor(blocks: readonly Block[], quote: string): Span | undefined {
+function anchor(blocks: readonly Searched[], quote: string): Span | undefined {
   const needle = quote.normalize('NFC')
   let found: Span | undefined
   for (const block of blocks) {
-    const { text: haystack, offsets } = normalised(block.text)
+    const { text: haystack, offsets } = block
     for (let index = haystack.indexOf(needle); index >= 0; ) {
       const start = offsets.get(index)
       const end = offsets.get(index + needle.length)
@@ -202,7 +221,10 @@ export function suggestFrom(
 ): Anchored {
   const items = itemsOf(answer)
   if (!items) return { suggestions: [], refused: [{ index: null, reason: 'shape' }] }
-  const blocks = blocksOf(state, rangeIn(state, options.range))
+  const blocks = blocksOf(state, rangeIn(state, options.range)).map((block) => ({
+    ...normalised(block.text),
+    at: block.at,
+  }))
   const prefix = options.idPrefix ?? 'ai'
   const suggestions: Suggestion[] = []
   const refused: AnswerRefusal[] = []
