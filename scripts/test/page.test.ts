@@ -4,7 +4,14 @@
 // of a key press.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { classify, compositionCommands, contentTypeOf, fileFor, keyEvents } from '../lib/page.ts'
+import {
+  classify,
+  compositionCommands,
+  contentTypeOf,
+  fileFor,
+  keyEvents,
+  touchEvents,
+} from '../lib/page.ts'
 
 const ROOT = '/app/dist/e2e'
 
@@ -102,6 +109,41 @@ describe('compositionCommands', () => {
       { method: 'Input.insertText', params: { text: 'か' } },
     ])
   })
+
+  it('leaves the composition open without a commit, and commits one alone', () => {
+    expect(compositionCommands(['´'])).toEqual([
+      PROCESS,
+      {
+        method: 'Input.imeSetComposition',
+        params: { text: '´', selectionStart: 1, selectionEnd: 1 },
+      },
+    ])
+    expect(compositionCommands([], 'é')).toEqual([
+      PROCESS,
+      { method: 'Input.insertText', params: { text: 'é' } },
+    ])
+  })
+})
+
+describe('compositionCommands with a selection', () => {
+  it('selects part of the composed text, as an input method converting a clause does', () => {
+    expect(compositionCommands([{ text: 'kana', selection: [0, 4] }])).toEqual([
+      PROCESS,
+      {
+        method: 'Input.imeSetComposition',
+        params: { text: 'kana', selectionStart: 0, selectionEnd: 4 },
+      },
+    ])
+  })
+})
+
+describe('touchEvents', () => {
+  it('taps a point: one touch start and one touch end, as a finger does', () => {
+    expect(touchEvents(12.5, 40)).toEqual([
+      { type: 'touchStart', touchPoints: [{ x: 12.5, y: 40 }] },
+      { type: 'touchEnd', touchPoints: [] },
+    ])
+  })
 })
 
 describe('keyEvents', () => {
@@ -164,6 +206,16 @@ describe('keyEvents', () => {
       code: 'ArrowLeft',
       windowsVirtualKeyCode: 37,
       modifiers: 5,
+    })
+  })
+
+  it('reports a shifted digit with the code and key code of its digit, as a US layout does', () => {
+    expect(keyEvents('*', ['Control', 'Shift'])[0]).toEqual({
+      type: 'rawKeyDown',
+      key: '*',
+      code: 'Digit8',
+      windowsVirtualKeyCode: 56,
+      modifiers: 10,
     })
   })
 

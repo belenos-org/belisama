@@ -45,8 +45,14 @@ export const contentTypeOf = (path: string): string =>
 
 export type Command = { readonly method: string; readonly params: CdpParams }
 
-/** A step of a composition: the composed text so far, or a key pressed while composing. */
-export type CompositionStep = string | { readonly key: string }
+/**
+ * A step of a composition: the composed text so far (the caret at its end, or `selection` inside
+ * it, as an input method converting a clause selects it), or a key pressed while composing.
+ */
+export type CompositionStep =
+  | string
+  | { readonly key: string }
+  | { readonly text: string; readonly selection: readonly [number, number] }
 
 const processKey = (code = ''): Command => ({
   method: 'Input.dispatchKeyEvent',
@@ -62,22 +68,35 @@ const processKey = (code = ''): Command => ({
 /**
  * The commands of a composition, as a platform input method sends them (ADR 0007, section 2):
  * a key down 229 `"Process"` before each update and before the commit; a key pressed during the
- * composition reaches the page as that key down only, consumed by the input method.
+ * composition reaches the page as that key down only, consumed by the input method. Without
+ * `commit`, the composition stays open; without steps, an open one is committed.
  */
-export function compositionCommands(steps: readonly CompositionStep[], commit: string): Command[] {
+export function compositionCommands(steps: readonly CompositionStep[], commit?: string): Command[] {
   const commands: Command[] = []
   for (const step of steps) {
-    if (typeof step === 'string') {
+    if (typeof step === 'string' || 'text' in step) {
+      const text = typeof step === 'string' ? step : step.text
+      const [start, end] = typeof step === 'string' ? [text.length, text.length] : step.selection
       commands.push(processKey(), {
         method: 'Input.imeSetComposition',
-        params: { text: step, selectionStart: step.length, selectionEnd: step.length },
+        params: { text, selectionStart: start, selectionEnd: end },
       })
     } else {
       commands.push(processKey(KEYS[step.key]?.code ?? ''))
     }
   }
-  commands.push(processKey(), { method: 'Input.insertText', params: { text: commit } })
+  if (commit !== undefined) {
+    commands.push(processKey(), { method: 'Input.insertText', params: { text: commit } })
+  }
   return commands
+}
+
+/** A tap at a point of the viewport, in CSS pixels, as Input.dispatchTouchEvent parameters. */
+export function touchEvents(x: number, y: number): CdpParams[] {
+  return [
+    { type: 'touchStart', touchPoints: [{ x, y }] },
+    { type: 'touchEnd', touchPoints: [] },
+  ]
 }
 
 export type Modifier = 'Alt' | 'Control' | 'Meta' | 'Shift'
@@ -112,6 +131,9 @@ const PUNCTUATION: Record<string, readonly [string, number]> = {
   '[': ['BracketLeft', 219],
   ']': ['BracketRight', 221],
   '\\': ['Backslash', 220],
+  // Shifted digits of a US layout, as Chromium reports Ctrl+Shift+7 and Ctrl+Shift+8 there.
+  '&': ['Digit7', 55],
+  '*': ['Digit8', 56],
 }
 
 function definition(key: string): KeyDefinition {
@@ -174,9 +196,12 @@ export type Page = {
   evaluate<T = unknown>(expression: string): Promise<T>
   /** Polls an expression on each animation frame until it is truthy; fails after 5 s. */
   waitFor<T = unknown>(expression: string, bound?: number): Promise<T>
-  compose(steps: readonly CompositionStep[], commit: string): Promise<void>
+  /** Runs a composition; without `commit` it stays open, and `compose([], text)` commits it. */
+  compose(steps: readonly CompositionStep[], commit?: string): Promise<void>
   type(text: string): Promise<void>
   press(key: string, modifiers?: readonly Modifier[]): Promise<void>
+  /** Taps the centre of the first element matching `selector`, with touch events. */
+  tap(selector: string): Promise<void>
   /** Writes on the clipboard, then runs the browser's native paste command. */
   paste(data: { readonly html?: string; readonly text?: string }): Promise<void>
   /** What each native `paste` event of the page carried, in order. */
@@ -216,6 +241,17 @@ const pages = new Set<Page>()
 
 /** The pages open in this test file, for the end-to-end setup. */
 export const openPages = (): readonly Page[] => [...pages]
+
+/**
+ * Takes what the pages did against the end-to-end rules since the last call (requests to another
+ * origin, exceptions, Content-Security-Policy violations, missing files), as messages; the setup
+ * fails a test on any.
+ */
+export const takeProblems = (list: readonly Page[] = openPages()): string[] =>
+  list.flatMap((page) => [
+    ...page.foreign.splice(0).map((url) => `request to another origin: ${url}`),
+    ...page.errors.splice(0),
+  ])
 
 type Exception = { exceptionDetails?: { text?: string; exception?: { description?: string } } }
 
@@ -410,6 +446,18 @@ export async function newPage(
       for (const character of text) await press(character === '\n' ? 'Enter' : character)
     },
     press,
+    async tap(selector) {
+      const point = await evaluate<{ x: number; y: number } | null>(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)})
+        if (element === null) return null
+        const box = element.getBoundingClientRect()
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      })()`)
+      if (point === null) throw new Error(`tap: no element matches ${selector}`)
+      for (const params of touchEvents(point.x, point.y)) {
+        await send('Input.dispatchTouchEvent', params)
+      }
+    },
     async paste({ html, text }) {
       const items = {
         ...(html !== undefined && { 'text/html': html }),
@@ -462,10 +510,7 @@ export async function newPage(
       pages.delete(page)
       await browser.close()
       // What the page did after the last test's check fails the file.
-      const late = [
-        ...foreign.splice(0).map((url) => `request to another origin: ${url}`),
-        ...errors.splice(0),
-      ]
+      const late = takeProblems([page])
       if (late.length > 0)
         throw new Error(`the page broke the end-to-end rules:\n${late.join('\n')}`)
     },
