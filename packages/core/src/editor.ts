@@ -51,6 +51,13 @@ export type EditorOptions = {
   idPrefix?: string
   /** Called after each transaction that changes the document (not after `setJSON`). */
   onChange?: (editor: Editor) => void
+  /**
+   * Called once for each state the view takes: after each dispatched transaction (after
+   * `onChange`), and after `setJSON` sets its document. Not for the initial state, nor after
+   * `destroy`. For reading the state (ADR 0008, section 4): a change requested from it is
+   * guarded like any other and reported by a nested call.
+   */
+  onUpdate?: (editor: Editor) => void
   /** Called with the final outcome of each change that was queued (during a composition or its replay). */
   onSettled?: (settled: { name: string; outcome: Outcome }) => void
   /** Node and mark definitions to add after the built-ins, in this order. */
@@ -63,7 +70,10 @@ export type EditorOptions = {
   imageProtocols?: readonly string[]
   /** Node views that replace the definitions' own, by node name. */
   nodeViews?: Readonly<Record<string, NodeViewFactory>>
-  /** Called with the slash menu's state each time it changes, for the renderer. */
+  /**
+   * Called with the slash menu's state each time it changes, for the renderer. It runs while the
+   * view updates its state and must not change the editor.
+   */
   onMenu?: (state: MenuState) => void
   /** Announces a text politely; without it, the editor creates its own live region. */
   onAnnounce?: (text: string) => void
@@ -97,7 +107,8 @@ export type Editor = {
     /** Closes the menu and leaves the text as it is. */
     close(): void
   }
-  /** Removes everything the editor added to the mount element. */
+  /** Removes everything the editor added to the mount element; afterwards `run`, `setJSON` and
+   * `menu.select` are `refused` and `can` is false. */
   destroy(): void
 }
 
@@ -147,6 +158,7 @@ export function createEditor(options: EditorOptions): Editor {
     options.content === undefined ? undefined : documentFromJSON(schema, options.content),
   )
 
+  let destroyed = false
   const view: EditorView = new EditorView(options.mount, {
     state: initial,
     nodeViews: Object.fromEntries(
@@ -170,8 +182,10 @@ export function createEditor(options: EditorOptions): Editor {
       'aria-label': strings.editorLabel,
     },
     dispatchTransaction(transaction) {
+      if (destroyed) return
       view.updateState(view.state.apply(transaction))
       if (transaction.docChanged) options.onChange?.(editor)
+      options.onUpdate?.(editor)
     },
   })
 
@@ -194,29 +208,35 @@ export function createEditor(options: EditorOptions): Editor {
     menu: {
       state: () => menu.state(view),
       select(id) {
-        if (!menu.state(view).items.some((item) => item.id === id)) return 'refused'
+        if (destroyed || !menu.state(view).items.some((item) => item.id === id)) return 'refused'
         return guard.run('menu', () => menu.select(view, id)) // the range is mapped meanwhile
       },
       close: () => menu.close(view),
     },
     run(name, ...args) {
       const command = commandOf(name, args)
-      if (!command(view.state, undefined, view)) return 'refused' // checked again when a queued change runs
+      if (destroyed || !command(view.state, undefined, view)) return 'refused' // checked again when a queued change runs
       const outcome = guard.run(name, () => command(view.state, view.dispatch, view))
       if (outcome === 'queued') owners.get(name)?.onQueued?.(name, args, view.state)
       return outcome
     },
-    can: (name, ...args) => commandOf(name, args)(view.state, undefined, view),
+    can(name, ...args) {
+      const command = commandOf(name, args)
+      return !destroyed && command(view.state, undefined, view)
+    },
     getJSON: () => documentToJSON(view.state.doc),
     setJSON(json) {
       const doc = documentFromJSON(schema, json) // invalid input is refused at once
+      if (destroyed) return 'refused'
       return guard.run('setJSON', () => {
         menu.close(view) // the new state's plugin views never see the old one: close it first
         view.updateState(stateFor(doc))
+        options.onUpdate?.(editor)
         return true
       })
     },
     destroy() {
+      destroyed = true
       runner.run = undefined
       guard.destroy()
       view.destroy()

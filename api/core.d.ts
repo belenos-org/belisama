@@ -256,6 +256,13 @@ export type EditorOptions = {
     idPrefix?: string;
     /** Called after each transaction that changes the document (not after `setJSON`). */
     onChange?: (editor: Editor) => void;
+    /**
+     * Called once for each state the view takes: after each dispatched transaction (after
+     * `onChange`), and after `setJSON` sets its document. Not for the initial state, nor after
+     * `destroy`. For reading the state (ADR 0008, section 4): a change requested from it is
+     * guarded like any other and reported by a nested call.
+     */
+    onUpdate?: (editor: Editor) => void;
     /** Called with the final outcome of each change that was queued (during a composition or its replay). */
     onSettled?: (settled: {
         name: string;
@@ -271,7 +278,10 @@ export type EditorOptions = {
     imageProtocols?: readonly string[];
     /** Node views that replace the definitions' own, by node name. */
     nodeViews?: Readonly<Record<string, NodeViewFactory>>;
-    /** Called with the slash menu's state each time it changes, for the renderer. */
+    /**
+     * Called with the slash menu's state each time it changes, for the renderer. It runs while the
+     * view updates its state and must not change the editor.
+     */
     onMenu?: (state: MenuState) => void;
     /** Announces a text politely; without it, the editor creates its own live region. */
     onAnnounce?: (text: string) => void;
@@ -304,7 +314,8 @@ export type Editor = {
         /** Closes the menu and leaves the text as it is. */
         close(): void;
     };
-    /** Removes everything the editor added to the mount element. */
+    /** Removes everything the editor added to the mount element; afterwards `run`, `setJSON` and
+     * `menu.select` are `refused` and `can` is false. */
     destroy(): void;
 };
 export declare function createEditor(options: EditorOptions): Editor;
