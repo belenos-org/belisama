@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: CECILL-C
 // The strings port (ADR 0003, section 9): every user-facing text, replaceable by the host.
-// Texts that contain a number are functions, so that a host can handle plural forms.
+// Texts that contain a number or other values are functions, so that a host can handle plural
+// forms and word order.
+
+/** What the announcement of a suggestion says; each text is cut to 80 characters. */
+export type SuggestionText = {
+  /** The host's label, or an empty string. */
+  readonly label: string
+  /** The text it deletes and the text it inserts, either of them possibly empty. */
+  readonly deletes: string
+  readonly inserts: string
+  /** Whether the text it was made for has changed since: it can no longer be applied. */
+  readonly stale: boolean
+}
 
 export type Strings = {
   /** Accessible name of the editable area. */
@@ -20,10 +32,19 @@ export type Strings = {
   slashBulletList: string
   slashOrderedList: string
   slashHorizontalRule: string
+  /** Announced when the caret enters a suggestion (`@belisama/core/suggestions`). */
+  suggestionEntered: (suggestion: SuggestionText) => string
+  /** Announced when suggestions are applied, ignored, or become stale. */
+  suggestionsApplied: (count: number) => string
+  suggestionsIgnored: (count: number) => string
+  suggestionsStale: (count: number) => string
 }
 
 const results = (count: number) =>
   count === 0 ? 'No result' : count === 1 ? '1 result' : `${count} results`
+
+const counted = (count: number, what: string) =>
+  count === 1 ? `Suggestion ${what}.` : `${count} suggestions ${what}.`
 
 /** English defaults; the host supplies its own language. */
 export const defaultStrings: Readonly<Strings> = Object.freeze({
@@ -38,4 +59,15 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   slashBulletList: 'Bulleted list',
   slashOrderedList: 'Numbered list',
   slashHorizontalRule: 'Divider',
+  suggestionEntered: ({ label, deletes, inserts, stale }: SuggestionText) =>
+    [
+      `${stale ? 'Out-of-date suggestion' : 'Suggestion'}${label === '' ? '' : `: ${label}`}.`,
+      deletes === '' ? '' : `Deletes: ${deletes}.`,
+      inserts === '' ? '' : `Inserts: ${inserts}.`,
+    ]
+      .filter((part) => part !== '')
+      .join(' '),
+  suggestionsApplied: (count: number) => counted(count, 'applied'),
+  suggestionsIgnored: (count: number) => counted(count, 'ignored'),
+  suggestionsStale: (count: number) => counted(count, 'out of date'),
 })

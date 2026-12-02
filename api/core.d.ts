@@ -181,7 +181,7 @@ export declare function insertBlock(build: (schema: Schema) => Node | null, care
 export {};
 // editor.d.ts
 import type { Schema } from 'prosemirror-model';
-import { type Plugin } from 'prosemirror-state';
+import { EditorState, type Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { type Outcome } from './composition.ts';
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts';
@@ -207,6 +207,11 @@ export type Feature = {
     readonly plugins?: (context: FeatureContext) => readonly Plugin[];
     /** Commands that `editor.run(name, ...args)` runs; names are unique in the editor. */
     readonly commands?: Readonly<Record<string, CommandFactory>>;
+    /**
+     * Called when `editor.run` queues one of these commands during a composition, with its
+     * arguments and the state it was checked on, so that the feature can report that it waits.
+     */
+    readonly onQueued?: (name: string, args: readonly unknown[], state: EditorState) => void;
 };
 export type EditorOptions = {
     /** The element that receives the editable area. */
@@ -304,7 +309,7 @@ export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
-export { defaultStrings, type Strings } from './strings.ts';
+export { defaultStrings, type Strings, type SuggestionText } from './strings.ts';
 /** The npm name of this package. */
 export declare const packageName = "@belisama/core";
 // isolating.d.ts
@@ -472,6 +477,16 @@ export declare function runCommand(view: EditorView, name: string, command: Comm
 /** Runs `command` on the view as one undo step: the history group is closed before and after. */
 export declare function runAlone(view: EditorView, command: Command): boolean;
 // strings.d.ts
+/** What the announcement of a suggestion says; each text is cut to 80 characters. */
+export type SuggestionText = {
+    /** The host's label, or an empty string. */
+    readonly label: string;
+    /** The text it deletes and the text it inserts, either of them possibly empty. */
+    readonly deletes: string;
+    readonly inserts: string;
+    /** Whether the text it was made for has changed since: it can no longer be applied. */
+    readonly stale: boolean;
+};
 export type Strings = {
     /** Accessible name of the editable area. */
     editorLabel: string;
@@ -490,6 +505,12 @@ export type Strings = {
     slashBulletList: string;
     slashOrderedList: string;
     slashHorizontalRule: string;
+    /** Announced when the caret enters a suggestion (`@belisama/core/suggestions`). */
+    suggestionEntered: (suggestion: SuggestionText) => string;
+    /** Announced when suggestions are applied, ignored, or become stale. */
+    suggestionsApplied: (count: number) => string;
+    suggestionsIgnored: (count: number) => string;
+    suggestionsStale: (count: number) => string;
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;
@@ -522,6 +543,8 @@ export type Checked = {
     readonly id: string;
     readonly reason: RefusalReason;
 };
+/** Labels and announced texts are cut to 80 characters (code points). */
+export declare const cut: (text: string) => string;
 /**
  * Checks `payload` against `state`; `ids` holds the ids already taken and gains this one. A
  * `ConfigurationError` from a definition's render check is a defect of the host and is thrown.
@@ -583,6 +606,12 @@ export type SuggestionEvent = {
     readonly id: string;
     readonly state: 'refused';
     readonly reason: RefusalReason;
+}
+/** A queued apply refused when it ran, because the suggestion had become stale meanwhile. */
+ | {
+    readonly id: string;
+    readonly state: 'refused';
+    readonly reason: 'stale';
 } | {
     readonly id: string;
     readonly state: 'queued' | 'applied' | 'ignored' | 'stale' | 'pending';
@@ -600,7 +629,11 @@ export type SuggestionInfo = {
     readonly deletes: string;
     /** The text of the replacement, with the same placeholders. */
     readonly inserts: string;
-    /** Whether the commands act on it when they are given no id. */
+    /**
+     * Whether the commands act on it when they are given no id: the one last reached by
+     * `nextSuggestion` or `previousSuggestion` while the caret is still in it, else the innermost one
+     * holding the caret, else the first.
+     */
     readonly current: boolean;
 };
 export type SuggestionsOptions = {
@@ -608,13 +641,14 @@ export type SuggestionsOptions = {
     readonly onEvent?: (event: SuggestionEvent) => void;
 };
 /**
- * The suggestion feature for `createEditor({ features })`: its plugin, and the command
- * `addSuggestions(list)` for `editor.run`. No key is bound (ADR 0005, section 5).
+ * The suggestion feature for `createEditor({ features })`: its plugin, and the commands
+ * `addSuggestions`, `applySuggestion`, `ignoreSuggestion`, `applyAll`, `ignoreAll`,
+ * `nextSuggestion` and `previousSuggestion` for `editor.run`. No key is bound (ADR 0005, section 5).
  */
 export declare function suggestions(options?: SuggestionsOptions): Feature;
 /**
  * The held suggestions in document order (of two starting together, the wider first), with the
- * current one: the innermost holding the caret, else the first. Empty without the plugin.
+ * current one. Empty without the plugin.
  */
 export declare function suggestionsOf(state: EditorState): SuggestionInfo[];
 // urls.d.ts

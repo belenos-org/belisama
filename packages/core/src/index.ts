@@ -39,7 +39,7 @@ export type {
   ImagePicker,
 } from './ports.ts'
 export { runCommand } from './runner.ts'
-export { defaultStrings, type Strings } from './strings.ts'
+export { defaultStrings, type Strings, type SuggestionText } from './strings.ts'
 
 /** The npm name of this package. */
 export const packageName = '@belisama/core'

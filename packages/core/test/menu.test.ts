@@ -448,6 +448,10 @@ describe('slash menu', () => {
       slashBulletList: '[slashbulletlist]',
       slashOrderedList: '[slashorderedlist]',
       slashHorizontalRule: '[slashhorizontalrule]',
+      suggestionEntered: ({ label }) => `[suggestionentered ${label}]`,
+      suggestionsApplied: (count) => `[suggestionsapplied ${count}]`,
+      suggestionsIgnored: (count) => `[suggestionsignored ${count}]`,
+      suggestionsStale: (count) => `[suggestionsstale ${count}]`,
     }
     const { editor, renderer, announced } = menuEditor(undefined, { strings, extensions: [] })
     type(editor, '/')

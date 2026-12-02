@@ -32,7 +32,7 @@
   /*
    * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
    * host can redefine them for a brand or a scheme on any element around the editor. Component
-   * tokens (`--belisama-menu-*`, `--belisama-active-*`) are not declared: rules read them with the
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`) are not declared: rules read them with the
    * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
    */
   :root {
@@ -45,6 +45,10 @@
     --belisama-color-on-accent: light-dark(#ffffff, #0b1530);
     --belisama-color-focus: light-dark(#1d4ed8, #8fb0ff);
     --belisama-color-selection: light-dark(#1d4ed8, #8fb0ff);
+    /* Suggestions: deleted text, and the border and background of inserted text. */
+    --belisama-color-deleted: light-dark(#b42318, #ff9b8f);
+    --belisama-color-inserted: light-dark(#1a7f37, #6fdd8b);
+    --belisama-color-inserted-surface: light-dark(#e6f4ea, #1e3a2a);
     --belisama-radius: 0.375rem;
     --belisama-space: 0.25rem;
     --belisama-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.16);
@@ -65,6 +69,9 @@
       --belisama-color-on-accent: #ffffff;
       --belisama-color-focus: #1d4ed8;
       --belisama-color-selection: #1d4ed8;
+      --belisama-color-deleted: #b42318;
+      --belisama-color-inserted: #1a7f37;
+      --belisama-color-inserted-surface: #e6f4ea;
     }
   }
 
@@ -238,6 +245,62 @@
   @media (forced-colors: active) {
     .belisama-menu-option[aria-selected="true"] {
       outline: 2px solid Highlight;
+    }
+  }
+
+  /*
+   * Suggestions (@belisama/core/suggestions), never told apart by colour alone (WCAG 1.4.1):
+   * deleted text is struck through; inserted text has a background and a bottom border, so that it
+   * differs from a link; a stale suggestion has dashed lines and muted text.
+   */
+  .belisama-suggestion-deleted {
+    color: var(--belisama-suggestion-deleted-color, var(--belisama-color-deleted));
+    text-decoration-line: line-through;
+    text-decoration-thickness: 2px;
+  }
+
+  .belisama-suggestion-inserted,
+  .belisama-suggestion-inserted-block {
+    color: var(--belisama-suggestion-inserted-color, var(--belisama-color-text));
+    background: var(
+      --belisama-suggestion-inserted-background,
+      var(--belisama-color-inserted-surface)
+    );
+    border-bottom: 2px solid
+      var(--belisama-suggestion-inserted-border, var(--belisama-color-inserted));
+    text-decoration: none;
+  }
+
+  .belisama-suggestion-inserted-block {
+    padding: 0 var(--belisama-space);
+    border-radius: var(--belisama-radius);
+  }
+
+  .belisama-suggestion-stale {
+    color: var(--belisama-suggestion-stale-color, var(--belisama-color-muted));
+    text-decoration-style: dashed;
+    border-bottom-style: dashed;
+  }
+
+  /* The current suggestion, while the caret is in it. */
+  .belisama-suggestion-current {
+    outline: 2px solid var(--belisama-suggestion-current-outline, var(--belisama-color-focus));
+    outline-offset: 1px;
+  }
+
+  /* Forced colours drop backgrounds and recolour text: the lines stay, in system colours. */
+  @media (forced-colors: active) {
+    .belisama-suggestion-deleted {
+      text-decoration-color: CanvasText;
+    }
+
+    .belisama-suggestion-inserted,
+    .belisama-suggestion-inserted-block {
+      border-bottom-color: Highlight;
+    }
+
+    .belisama-suggestion-current {
+      outline-color: Highlight;
     }
   }
 }

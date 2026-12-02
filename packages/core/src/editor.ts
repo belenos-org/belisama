@@ -33,6 +33,11 @@ export type Feature = {
   readonly plugins?: (context: FeatureContext) => readonly Plugin[]
   /** Commands that `editor.run(name, ...args)` runs; names are unique in the editor. */
   readonly commands?: Readonly<Record<string, CommandFactory>>
+  /**
+   * Called when `editor.run` queues one of these commands during a composition, with its
+   * arguments and the state it was checked on, so that the feature can report that it waits.
+   */
+  readonly onQueued?: (name: string, args: readonly unknown[], state: EditorState) => void
 }
 
 export type EditorOptions = {
@@ -116,12 +121,14 @@ export function createEditor(options: EditorOptions): Editor {
   const { schema, nodeViews, definitions } = registry
   const features = options.features ?? []
   const commands = new Map(registry.commands)
+  const owners = new Map<string, Feature>()
   for (const feature of features) {
     for (const [name, factory] of Object.entries(feature.commands ?? {})) {
       if (commands.has(name)) {
         throw new ConfigurationError(`${feature.name}: the command "${name}" is declared twice`)
       }
       commands.set(name, factory)
+      owners.set(name, feature)
     }
   }
   // The live region is made once the content is checked and the view exists (FR-J3).
@@ -195,7 +202,9 @@ export function createEditor(options: EditorOptions): Editor {
     run(name, ...args) {
       const command = commandOf(name, args)
       if (!command(view.state, undefined, view)) return 'refused' // checked again when a queued change runs
-      return guard.run(name, () => command(view.state, view.dispatch, view))
+      const outcome = guard.run(name, () => command(view.state, view.dispatch, view))
+      if (outcome === 'queued') owners.get(name)?.onQueued?.(name, args, view.state)
+      return outcome
     },
     can: (name, ...args) => commandOf(name, args)(view.state, undefined, view),
     getJSON: () => documentToJSON(view.state.doc),

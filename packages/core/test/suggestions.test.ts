@@ -13,83 +13,23 @@ import {
   type Transaction,
 } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineNode, type Editor, type NodeJSON } from '../src/index.ts'
+import type { Editor } from '../src/index.ts'
 import { type SuggestionEvent, suggestions, suggestionsOf } from '../src/suggestions.ts'
 import { testWindow } from './support/dom.ts'
 import { br, closeAll, doc, find, h, hr, link, open, p, strong, text } from './support/editing.ts'
-import { testBox, testCaption, testImage, testSource } from './support/test-image.ts'
+import {
+  add,
+  all,
+  caption,
+  editorWith,
+  heldIds,
+  icon,
+  image,
+  onText,
+  state,
+} from './support/suggestions.ts'
 
 afterEach(closeAll)
-
-/** An inline image, as an emoji or an icon in the text. */
-const testIcon = defineNode({
-  name: 'test_icon',
-  spec: {
-    inline: true,
-    group: 'inline',
-    atom: true,
-    attrs: { src: {}, alt: { default: '' } },
-    parseDOM: [{ tag: 'img.test-icon' }],
-    toDOM: (node) => ['img', { class: 'test-icon', src: node.attrs.src, alt: node.attrs.alt }],
-  },
-  resources: { src: 'image' },
-  markdown: { loss: 'text' },
-})
-/** An inline leaf with its own text. */
-const testMention = defineNode({
-  name: 'test_mention',
-  spec: {
-    inline: true,
-    group: 'inline',
-    atom: true,
-    attrs: { name: { default: '' } },
-    leafText: (node) => `@${node.attrs.name}`,
-    parseDOM: [{ tag: 'span.test-mention' }],
-    toDOM: (node) => ['span', { class: 'test-mention' }, `@${node.attrs.name}`],
-  },
-  markdown: { loss: 'text' },
-})
-const extensions = [testImage, testCaption, testSource, testBox, testIcon, testMention]
-
-const icon = (alt: string): NodeJSON => ({
-  type: 'test_icon',
-  attrs: { src: 'https://example.org/icon.png', alt },
-})
-const image = (src: string, alt = 'A cat'): NodeJSON => ({
-  type: 'test_image',
-  attrs: { src, alt },
-})
-const caption = (value: string): NodeJSON => ({ type: 'test_caption', content: [text(value)] })
-
-type Opened = { editor: Editor; events: SuggestionEvent[] }
-
-function editorWith(content: NodeJSON): Opened {
-  const events: SuggestionEvent[] = []
-  const editor = open(content, {
-    extensions,
-    features: [suggestions({ onEvent: (event) => events.push(event) })],
-  })
-  return { editor, events }
-}
-
-const add = (editor: Editor, ...list: unknown[]) => editor.run('addSuggestions', list)
-const state = (editor: Editor) => editor.view.state
-const heldIds = (editor: Editor) => suggestionsOf(state(editor)).map((s) => s.id)
-
-/** A text suggestion on the first occurrence of `needle`. */
-function onText(editor: Editor, id: string, needle: string, replacement: object, label?: string) {
-  const from = find(editor, needle)
-  return {
-    id,
-    range: { from, to: from + needle.length },
-    expected: needle,
-    replacement,
-    ...(label !== undefined && { label }),
-  }
-}
-
-const all = (editor: Editor, selector: string) =>
-  [...editor.view.dom.querySelectorAll(selector)].map((element) => element.textContent)
 
 describe('FR-SU1: valid suggestions are held as pending', () => {
   it('FR-SU1: holds a text suggestion without changing the document or the history', () => {
@@ -570,6 +510,18 @@ describe('FR-SU11, FR-SU12: mapping and staleness', () => {
     editor.run('undo')
     expect(states(editor)).toEqual([['s', 'pending']])
     expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from, to: from + 9 })
+  })
+
+  it('FR-SU11: a range replaced with a wider one from the same start is pending again when undo restores it', () => {
+    const { editor } = editorWith(doc(p('Hello very long world')))
+    add(editor, onText(editor, 's', 'very', { text: 'so' }))
+    const from = find(editor, 'very')
+    edit(editor, (tr) => tr.insertText('short', from, from + 9))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from, to: from })
+    editor.run('undo')
+    expect(states(editor)).toEqual([['s', 'pending']])
+    expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from, to: from + 4 })
   })
 
   it('FR-SU11: an insertion point stays pending when text is typed exactly there', () => {

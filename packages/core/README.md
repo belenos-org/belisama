@@ -87,13 +87,14 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `insertNode(name, attrs?)` | function | A command that inserts a node at the selection; refused when a required attribute is missing or when the node, or the content it is filled with, fails a validator. From inside an isolating textblock (a caption), the node goes after it, or after the nearest ancestor that can be followed by it. |
 | `insertBlock(build, caret?)` | function | A command that inserts the node `build(schema)` makes at the selection, as `insertNode` does; refused when `build` returns `null` or `nodeRefusal` refuses the node. `caret` is `'after'` (the default) or `'inside'`, for the first text position of the new node. A selected node is never replaced: the new one goes after it; a text range or the whole document selected is replaced, as typing would replace it. Inside an isolating node that cannot hold the new one (a caption, a quote's body), the node goes after the outermost isolating node it would split, which stays whole. For blocks whose nodes need more than attributes, such as a caption. |
 | `nodeRefusal(node)` | function | Why `setJSON` would refuse a ProseMirror node: its content breaks the schema, or it or a node inside it fails a resource check or a validator (`'name: reason'`); `null` when valid. For blocks and hosts that build nodes themselves. |
-| `Feature`, `FeatureContext` | type | What an entry point adds to an editor: `name`, `plugins?(context)` (ProseMirror plugins, made once at creation and kept by `setJSON`; the context holds `schema`, `strings`, `idPrefix` and `announce(text)`) and `commands?` (run by `editor.run` and `editor.can`; a name already taken is a `ConfigurationError` naming the feature). |
+| `Feature`, `FeatureContext` | type | What an entry point adds to an editor: `name`, `plugins?(context)` (ProseMirror plugins, made once at creation and kept by `setJSON`; the context holds `schema`, `strings`, `idPrefix` and `announce(text)`), `commands?` (run by `editor.run` and `editor.can`; a name already taken is a `ConfigurationError` naming the feature) and `onQueued?(name, args, state)` (called when `editor.run` queues one of these commands during a composition, so that the feature can report that it waits). |
 | `NodeViewFactory`, `NodeViewContext` | type | A node view in plain DOM. The context holds `node`, `getPos()`, `view`, `strings`, `idPrefix` and `run(name, command)`, which changes the document as `runCommand` does. |
 | `runCommand(view, name, command)` | function | Runs a ProseMirror command through the composition guard of the editor that owns `view`, for ports that answer later (an image picker) and node views: `done` as its own undo step, `queued` during a composition (then `onSettled` with `name`), `refused` when it does not apply or when no live belisama editor owns the view. |
 | `ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `EmbedPolicy` | type | The ports that `@belisama/blocks` takes from the host (types only): an image (`src`, `alt`, and optional `caption`, `credit`, `width`, `height`), a picker of one or several images (an empty list when cancelled), a page to embed (`url`, `title?`), its picker (`null` when cancelled), and a policy that gives, for a checked address, an element the host created, with an optional `destroy`. |
 | `DocumentError` | class | A document that the schema or a validator refuses, or a non-document. The message names the node or mark. |
 | `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a malformed or duplicate slash entry, a slash entry on a mark, a label that fails or gives no text, a string of the wrong kind (a text where a function is expected, or the reverse), a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
-| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), and the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`. |
+| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`. |
+| `SuggestionText` | type | What `strings.suggestionEntered` receives: `label` (or `''`), `deletes` and `inserts` (texts cut to 80 characters, either possibly `''`) and `stale`. |
 | `packageName` | constant | `'@belisama/core'`. |
 
 ## Base schema
@@ -223,7 +224,7 @@ Text escapes `&`, `<`, `>` and U+00A0; attribute values are double-quoted and es
 
 ## Suggestions: `@belisama/core/suggestions`
 
-A separate entry ([ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), milestone M5, in progress): suggestions are data from a person, a rule or a model, which the editor checks, holds and shows as a diff, without changing the document. It loads `prosemirror-changeset`; the main entry does not. Applying, ignoring, moving between suggestions, announcements and styles come with the next task (M5-T3).
+A separate entry ([ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), milestone M5, in progress): suggestions are data from a person, a rule or a model, which the editor checks, holds and shows as a diff, without changing the document until one is applied. It loads `prosemirror-changeset`; the main entry does not. Who may accept a suggestion is the host's policy: it shows the controls, or not.
 
 <!-- example-prelude
 declare const mount: HTMLElement
@@ -253,15 +254,20 @@ editor.run('addSuggestions', [
 for (const { id, state, deletes, inserts } of suggestionsOf(editor.view.state)) {
   log(`${id} (${state}): ${deletes} → ${inserts}`)
 }
+editor.run('applySuggestion', 's-1') // 'done': "A short sentence.", one undo step
 ```
 
 | Export | Kind | Description |
 |---|---|---|
-| `suggestions(options?)`, `SuggestionsOptions` | function, type | The `Feature` to give `createEditor({ features })`: the suggestion plugin and the command `addSuggestions`. `onEvent?` receives each outcome once, from the plugin view, after the view is updated; applying a state without a view reports nothing. No key is bound. |
+| `suggestions(options?)`, `SuggestionsOptions` | function, type | The `Feature` to give `createEditor({ features })`: the suggestion plugin and the seven commands below. `onEvent?` receives each outcome once, from the plugin view, after the view is updated; applying a state without a view reports nothing. `queued` is the exception: nothing may be dispatched during a composition, so it is reported when the call is queued. No key is bound. |
 | `addSuggestions` | command | `editor.run('addSuggestions', list)`: checks each payload against the state when it runs and reports each one in its own event. One transaction of plugin metadata only, with `addToHistory: false` and without closing the undo group, so that a suggestion arriving while someone types does not split it. `refused` for an empty list; `queued` during a composition, then checked against the state after it. |
+| `applySuggestion` | command | `editor.run('applySuggestion', id?)`: replaces the range with the replacement in one transaction and **one undo step**, run through the composition guard as `applySuggestion:<id>` (`runCommand`). The slice in the range is checked first: a stale suggestion is refused. Undo restores the text; the applied suggestion does not come back (add it again to get it back). Overlapping suggestions become stale. During a composition it is `queued` (event `queued`) and checked again when it runs: one that became stale meanwhile is refused with the event `{ id, state: 'refused', reason: 'stale' }`. |
+| `ignoreSuggestion` | command | `editor.run('ignoreSuggestion', id?)`: removes a pending or stale suggestion and its decorations; the document is untouched. A state-only transaction (`addToHistory: false`, the undo group is not closed). Event `ignored`. |
+| `applyAll`, `ignoreAll` | command | Take the pending suggestions in descending position. `applyAll` skips those that overlap one already taken (they become stale) and applies the others in one transaction and one undo step, run as `applyAll`; `ignoreAll` removes every pending one in one state-only transaction. Stale suggestions stay. `refused` when none is pending. |
+| `nextSuggestion`, `previousSuggestion` | command | Put the caret in the next or previous suggestion in document order (pending or stale), wrapping around; from a caret in none, the next one after it or the previous one before it. A selection change only, never a history step. `refused` when there is no other suggestion to go to. |
 | `Suggestion` | type | `id` (unique among those held), `range` (`from`, `to`), `expected` (the text the host saw in the range, as `doc.textBetween(from, to, '\n', '\uFFFC')`: a leaf counts as one U+FFFC), `replacement` (exactly one of `{ text }`, `{ inline }` or `{ blocks }`), `label?` (text, cut to 80 characters). |
-| `SuggestionEvent`, `RefusalReason` | type | `{ id, state: 'refused', reason }` or `{ id, state }` with `state` one of `queued`, `applied`, `ignored`, `stale` and `pending`. A payload without a string id is reported with the id `''`. |
-| `SuggestionInfo`, `suggestionsOf(state)` | type, function | The held suggestions in document order (of two starting together, the wider first): `id`, `state` (`pending` or `stale`), `range`, `label?`, `deletes` and `inserts` (texts, leaves as placeholders), `current` (the innermost one holding the caret, else the first). An empty list without the plugin. For controls with real buttons, never inside the editable text. |
+| `SuggestionEvent`, `RefusalReason` | type | `{ id, state: 'refused', reason }` or `{ id, state }` with `state` one of `queued`, `applied`, `ignored`, `stale` and `pending`. A payload without a string id is reported with the id `''`. The reason `stale` is only given to a queued apply refused when it ran. |
+| `SuggestionInfo`, `suggestionsOf(state)` | type, function | The held suggestions in document order (of two starting together, the wider first): `id`, `state` (`pending` or `stale`), `range`, `label?`, `deletes` and `inserts` (texts, leaves as placeholders), `current` (the one last reached by `nextSuggestion` or `previousSuggestion` while the caret is still in it, else the innermost one holding the caret, else the first; the commands act on it when given no id). An empty list without the plugin. For controls with real buttons, never inside the editable text. |
 | `SuggestionState` | type | `'pending' \| 'applied' \| 'ignored' \| 'stale'`. |
 
 Replacements:
@@ -275,6 +281,28 @@ Fragments go through the checks of `setJSON` (schema, validators, image sources 
 Showing never changes the document and never renders a node: deleted text gets `del.belisama-suggestion-deleted` (a deleted leaf block, the class), inserted text is an `<ins class="belisama-suggestion-inserted" contenteditable="false">` of text only, an inline leaf shows as a placeholder such as `[image: A cat]` (its `leafText`, else its type name and `alt`), and inserted blocks are a `div.belisama-suggestion-inserted-block` between blocks, one paragraph of text per block. So no image, frame or script that a suggestion holds is loaded before it is applied. Marks and attributes count: a changed link target, heading level or image source shows as a change.
 
 Each transaction maps the range: typing at its edges stays outside. When the slice in the range differs from the one it was added on (text, marks or attributes), the suggestion is `stale` — still shown, with the class `belisama-suggestion-stale`, and reported — and it is `pending` again when a change, such as an undo, brings that slice back. A suggestion that only inserts (an empty range) has no slice to compare and stays pending. Overlapping suggestions are allowed. `setJSON` starts a new state, without suggestions.
+
+Every command runs through `editor.run` and `editor.can`, and so through the composition guard: during a composition nothing is dispatched, and the call runs after `compositionend` against the state of that moment. A call without an id is bound to the suggestion that was current when it was made. The polite live region announces the suggestion the caret enters — "Suggestion: Shorter. Deletes: very long. Inserts: long.", each text cut to 80 characters, or "Out-of-date suggestion: …" — and what is applied, ignored or becomes stale, from the strings `suggestionEntered`, `suggestionsApplied`, `suggestionsIgnored` and `suggestionsStale`. `del` and `ins` carry the meaning for assistive technologies that expose them; the announcements carry it for the others.
+
+**Keys.** No key is bound: most combinations are taken by a browser, a screen reader (Ctrl+Alt+arrows navigate tables in NVDA and JAWS) or a keyboard layout. Give each command a real button, and bind keys if you want them, checked with your users' screen readers and layouts. For example, Alt+Shift with the arrows, `Enter` and `Backspace` (Alt+Shift alone switches the input language on some Windows set-ups: check it):
+
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+-->
+```ts
+const keys: Record<string, string> = {
+  ArrowDown: 'nextSuggestion',
+  ArrowUp: 'previousSuggestion',
+  Enter: 'applySuggestion',
+  Backspace: 'ignoreSuggestion',
+}
+editor.view.dom.addEventListener('keydown', (event) => {
+  const name = keys[event.key]
+  if (!name || event.isComposing || !event.altKey || !event.shiftKey || event.ctrlKey) return
+  if (editor.run(name) !== 'refused') event.preventDefault()
+})
+```
 
 ## Slash menu
 
@@ -320,6 +348,7 @@ Every rule is inside `@layer belisama`, so any unlayered rule of the host wins. 
 - `.belisama-editor` (the editable area): never wider than its container; long words and addresses wrap (`overflow-wrap: anywhere`); images and videos shrink to fit. Mobile-first: no width breakpoint and no width above 320 CSS pixels.
 - `.belisama-menu` and `.belisama-menu-option`: the classes that `MenuState.attributes` and `MenuItem.attributes` carry, for a renderer that applies them. Options are at least `--belisama-target-size` high; the active one has the accent colours, and an outline in forced-colors mode.
 - `.belisama-live`: the visually hidden live region.
+- Suggestions, never told apart by colour alone: `.belisama-suggestion-deleted` is struck through; `.belisama-suggestion-inserted` and `.belisama-suggestion-inserted-block` have a background and a bottom border, so that they differ from links; `.belisama-suggestion-stale` has dashed lines and muted text; `.belisama-suggestion-current` outlines the current suggestion while the caret is in it. In forced-colors mode the lines and the outline use system colours.
 
 ### Theming
 
@@ -327,18 +356,20 @@ belisama's look is a contract of CSS custom properties, in three levels:
 
 1. **Brand tokens**: the host's own palette and fonts. belisama never reads them.
 2. **Semantic tokens** (`--belisama-color-*`, `--belisama-radius`, `--belisama-space`, `--belisama-shadow`, `--belisama-target-size`): declared on `:root` with plain, accessible defaults. A host sets them from its brand tokens.
-3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
+3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
 
 | Semantic token | Default (light, dark) | Used for |
 |---|---|---|
 | `--belisama-color-text` | `#1c1b19`, `#ecebe7` | Text of belisama's controls; the gap cursor |
-| `--belisama-color-muted` | `#5f5b54`, `#a9a59c` | Secondary text of a host's kit (not read by core) |
+| `--belisama-color-muted` | `#5f5b54`, `#a9a59c` | Secondary text of a host's kit; stale suggestions |
 | `--belisama-color-surface` | `#ffffff`, `#1f1f1d` | The editing surface of a host's kit (not read by core) |
 | `--belisama-color-raised` | `#ffffff`, `#2a2a27` | Popups such as the slash menu |
 | `--belisama-color-border` | `#8a857c`, `#77736b` | Boundaries of controls (at least 3:1 on the surface, WCAG 2.2 SC 1.4.11) |
 | `--belisama-color-accent`, `--belisama-color-on-accent` | `#1d4ed8` on `#ffffff`; `#8fb0ff` on `#0b1530` | The active menu option |
-| `--belisama-color-focus` | as the accent | Focus indicators of a host's kit |
+| `--belisama-color-focus` | as the accent | Focus indicators of a host's kit; the current suggestion |
 | `--belisama-color-selection` | as the accent | The outline of a selected node (instead of ProseMirror's `#8cf`, 1.6:1 on white) |
+| `--belisama-color-deleted` | `#b42318`, `#ff9b8f` | Deleted text of a suggestion (6.6:1 and 8.1:1 on the surface) |
+| `--belisama-color-inserted`, `--belisama-color-inserted-surface` | `#1a7f37` on `#e6f4ea`; `#6fdd8b` on `#1e3a2a` | The bottom border and background of inserted text (the text stays `--belisama-color-text`) |
 | `--belisama-radius`, `--belisama-space`, `--belisama-shadow` | `0.375rem`, `0.25rem`, a soft two-layer shadow | Corners, the spacing unit, popups |
 | `--belisama-target-size` | `44px` | Minimum size of controls (WCAG 2.2 SC 2.5.5 level); a host may lower it to `24px`, the AA minimum of SC 2.5.8, under its own responsibility |
 
@@ -347,6 +378,9 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-menu-background`, `--belisama-menu-color`, `--belisama-menu-border` | raised, text, border |
 | `--belisama-menu-radius`, `--belisama-menu-shadow` | radius, shadow |
 | `--belisama-active-background`, `--belisama-active-color` | accent, on-accent |
+| `--belisama-suggestion-deleted-color` | deleted |
+| `--belisama-suggestion-inserted-color`, `--belisama-suggestion-inserted-background`, `--belisama-suggestion-inserted-border` | text, inserted-surface, inserted |
+| `--belisama-suggestion-stale-color`, `--belisama-suggestion-current-outline` | muted, focus |
 
 **Light and dark.** The defaults use `light-dark()`, so they follow the page's `color-scheme`. A page that declares `color-scheme: light dark` follows the system; `light` or `dark` forces one.
 

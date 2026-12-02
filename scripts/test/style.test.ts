@@ -38,6 +38,9 @@ const THEME_TOKENS = [
   '--belisama-color-on-accent',
   '--belisama-color-focus',
   '--belisama-color-selection',
+  '--belisama-color-inserted',
+  '--belisama-color-inserted-surface',
+  '--belisama-color-deleted',
   '--belisama-radius',
   '--belisama-space',
   '--belisama-shadow',
@@ -57,6 +60,40 @@ describe('FR-Y1: the stylesheet', () => {
     for (const token of THEME_TOKENS) {
       expect(STYLESHEET, token).toMatch(new RegExp(`:root[^}]*${token}:`))
     }
+  })
+
+  it('FR-SU23: suggestions read component tokens from semantic ones, and not by colour alone', () => {
+    const rule = (selector: string) =>
+      (
+        new RegExp(`\\n\\s*${selector.replace(/[.-]/g, '\\$&')}[^{}]*\\{([^}]*)\\}`).exec(
+          STYLESHEET,
+        )?.[1] ?? ''
+      )
+        .replace(/\s+/g, ' ')
+        .replace(/\( /g, '(')
+        .replace(/ \)/g, ')')
+    const deleted = rule('.belisama-suggestion-deleted')
+    expect(deleted).toContain('text-decoration-line: line-through;')
+    expect(deleted).toContain(
+      'color: var(--belisama-suggestion-deleted-color, var(--belisama-color-deleted));',
+    )
+    for (const selector of [
+      '.belisama-suggestion-inserted',
+      '.belisama-suggestion-inserted-block',
+    ]) {
+      const inserted = rule(selector)
+      expect(inserted, selector).toContain(
+        'background: var(--belisama-suggestion-inserted-background, var(--belisama-color-inserted-surface));',
+      )
+      expect(inserted, selector).toMatch(
+        /border-bottom: \S+ solid var\(--belisama-suggestion-inserted-border, var\(--belisama-color-inserted\)\);/,
+      )
+    }
+    expect(rule('.belisama-suggestion-stale')).toMatch(/dashed/)
+    const forced = /@media \(forced-colors: active\) \{([\s\S]*?)\n {2}\}/g
+    expect([...STYLESHEET.matchAll(forced)].map((match) => match[1]).join('')).toContain(
+      '.belisama-suggestion-inserted',
+    )
   })
 
   it('FR-Y1: each light-dark() colour keeps its light value where light-dark() is unsupported', () => {

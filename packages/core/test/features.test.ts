@@ -6,6 +6,7 @@ import './support/dom.ts' // first: the DOM globals exist before ProseMirror is 
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ConfigurationError, type Feature, type FeatureContext } from '../src/index.ts'
+import { testWindow } from './support/dom.ts'
 import { closeAll, doc, open, p } from './support/editing.ts'
 
 afterEach(closeAll)
@@ -64,6 +65,25 @@ describe('features', () => {
     expect(COUNT.getState(editor.view.state)).toBe(0)
     expect(editor.run('bump', 1)).toBe('done')
     expect(COUNT.getState(editor.view.state)).toBe(1)
+  })
+
+  it('FR-SU14: a feature is told when editor.run queues one of its commands, with its arguments and state', () => {
+    const told: Array<[string, readonly unknown[], number]> = []
+    const editor = open(doc(p('Hello')), {
+      features: [
+        {
+          ...counter(),
+          onQueued: (name, args, state) => told.push([name, args, state.doc.nodeSize]),
+        },
+      ],
+    })
+    expect(editor.run('bump', 1)).toBe('done')
+    editor.view.dom.dispatchEvent(
+      new testWindow.CompositionEvent('compositionstart', { bubbles: true }) as unknown as Event,
+    )
+    expect(editor.run('bump', 2)).toBe('queued')
+    expect(editor.run('toggleStrong')).not.toBe('refused') // not the feature's: it is not told
+    expect(told).toEqual([['bump', [2], editor.view.state.doc.nodeSize]])
   })
 
   it('FR-X2: refuses a feature command named like another command, naming the feature', () => {

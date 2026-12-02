@@ -34,8 +34,8 @@ export type Checked =
   | { readonly held: Held }
   | { readonly id: string; readonly reason: RefusalReason }
 
-/** Labels are cut to this many characters (code points). */
-const LABEL_LENGTH = 80
+/** Labels and announced texts are cut to 80 characters (code points). */
+export const cut = (text: string): string => Array.from(text).slice(0, 80).join('')
 /** How `expected` reads a leaf, such as an image or a hard break. */
 const OBJECT = '\uFFFC'
 const KINDS = ['text', 'inline', 'blocks'] as const
@@ -129,12 +129,7 @@ export function checkSuggestion(state: EditorState, payload: unknown, ids: Set<s
   return {
     held: {
       id,
-      label:
-        label === undefined
-          ? undefined
-          : Array.from(label as string)
-              .slice(0, LABEL_LENGTH)
-              .join(''),
+      label: label === undefined ? undefined : cut(label as string),
       from,
       to,
       kept: doc.slice(from, to),
