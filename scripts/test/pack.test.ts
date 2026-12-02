@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkLockstep,
   checkPacked,
+  checkReleaseDependencies,
   consumerEntries,
   type Packed,
   readTarball,
@@ -326,5 +327,63 @@ describe('releasedPackages (ADR 0006, section 3)', () => {
       expect([...releasedPackages(config)].every((name) => typeof name === 'string')).toBe(true)
     }
     expect([...releasedPackages({ fixed: [['a', 1], 'b'] })]).toEqual(['a'])
+  })
+})
+
+describe('checkReleaseDependencies (ADR 0006, section 7, note of 2026-12-02)', () => {
+  const core = (version: string, exports: Record<string, unknown> = { '.': {} }) =>
+    pack({
+      ...good(),
+      'package/package.json': manifest({
+        name: '@belisama/core',
+        version,
+        exports,
+        peerDependencies: {},
+      }),
+      'package/dist/index.js': 'export const x = 1\n',
+    })
+  const ai = (version: string, range: string) =>
+    pack({
+      ...good(),
+      'package/package.json': manifest({
+        name: '@belisama/ai',
+        version,
+        exports: { '.': {} },
+        dependencies: {},
+        peerDependencies: { '@belisama/core': range },
+      }),
+      'package/dist/index.js':
+        "import { x } from '@belisama/core'\nimport { dictation } from '@belisama/core/dictation'\n",
+      'package/dist/index.d.ts':
+        "import type { Suggestion } from '@belisama/core/suggestions'\nimport type { Editor } from '@belisama/core'\n",
+    })
+  const blocks = () =>
+    pack({
+      ...good(),
+      'package/package.json': manifest({ peerDependencies: { '@belisama/core': '^0.1.0' } }),
+    })
+  const subpaths = { '.': {}, './suggestions': {}, './dictation': {}, './style.css': 'x' }
+  const named = (packed: Packed[]) =>
+    checkReleaseDependencies(packed).map((v) => `${v.package}: ${v.reason}`)
+
+  it('accepts core and blocks released together at 0.1.0, and a dependent whose subpaths exist', () => {
+    expect(named([core('0.1.0'), blocks()])).toEqual([])
+    expect(named([core('0.2.0', subpaths), ai('0.2.0', '^0.2.0')])).toEqual([])
+  })
+
+  it('refuses an import of a subpath that the core packed beside it does not export', () => {
+    expect(named([core('0.2.0'), ai('0.2.0', '^0.2.0')])).toEqual([
+      '@belisama/ai: dist/index.d.ts imports @belisama/core/suggestions, which @belisama/core@0.2.0 packed beside it does not export',
+      '@belisama/ai: dist/index.js imports @belisama/core/dictation, which @belisama/core@0.2.0 packed beside it does not export',
+    ])
+  })
+
+  it('refuses a dependent released without its @belisama dependency, or against an older one', () => {
+    expect(named([ai('0.2.0', '^0.2.0')])).toEqual([
+      '@belisama/ai: peerDependencies.@belisama/core is "^0.2.0", but @belisama/core is not packed in this release: a release packs every @belisama package that a released one depends on',
+    ])
+    expect(named([core('0.1.0', subpaths), ai('0.2.0', '^0.1.0')])).toEqual([
+      '@belisama/ai: peerDependencies.@belisama/core admits 0.1.0 first, not 0.2.0, the version of this release: a released package never depends on an older @belisama release',
+    ])
   })
 })

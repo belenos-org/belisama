@@ -184,6 +184,59 @@ export function checkLockstep(packed: readonly Packed[]): PackViolation[] {
   return violations
 }
 
+/**
+ * The release rule of ADR 0006, section 7 (note of 2026-12-02): a released package's `@belisama/*`
+ * dependencies are packed in the same release, the lowest version its range admits is that
+ * release's own version (so never an older, already published one that may lack a sub-path), and
+ * every `@belisama/*` sub-path its files import is exported by the tarball packed beside it.
+ * `checkLockstep` adds that the range selects the version packed beside it.
+ */
+export function checkReleaseDependencies(packed: readonly Packed[]): PackViolation[] {
+  const byName = new Map(packed.map((tarball) => [tarball.manifest.name, tarball.manifest]))
+  const violations: PackViolation[] = []
+  for (const { manifest, files } of packed) {
+    const name = manifest.name ?? '(unnamed)'
+    const report = (reason: string) => violations.push({ package: name, reason })
+    for (const field of RANGE_FIELDS) {
+      for (const [dependency, range] of Object.entries(manifest[field] ?? {})) {
+        if (!dependency.startsWith('@belisama/')) continue
+        if (!byName.has(dependency)) {
+          report(
+            `${field}.${dependency} is ${JSON.stringify(range)}, but ${dependency} is not packed in this release: a release packs every @belisama package that a released one depends on`,
+          )
+          continue
+        }
+        const lowest = range.replace(/^[\^~]/, '')
+        if (lowest !== manifest.version) {
+          report(
+            `${field}.${dependency} admits ${lowest} first, not ${manifest.version}, the version of this release: a released package never depends on an older @belisama release`,
+          )
+        }
+      }
+    }
+    for (const path of [...files.keys()].sort()) {
+      if (!path.startsWith('dist/') || !SCRIPT.test(path)) continue
+      for (const specifier of new Set(specifiersOf(path, files.get(path) ?? ''))) {
+        const target = packageOf(specifier)
+        const beside = byName.get(target)
+        if (!target.startsWith('@belisama/') || target === name || beside === undefined) continue
+        const subpath = `.${specifier.slice(target.length)}`
+        const exports = beside.exports
+        const exported =
+          exports !== null && typeof exports === 'object'
+            ? Object.hasOwn(exports, subpath)
+            : subpath === '.'
+        if (!exported) {
+          report(
+            `${path} imports ${specifier}, which ${target}@${beside.version} packed beside it does not export`,
+          )
+        }
+      }
+    }
+  }
+  return violations
+}
+
 /** The specifiers a consumer imports: the package and each sub-path, stylesheets aside. */
 export function consumerEntries(manifest: { name?: string; exports?: unknown }): string[] {
   const name = manifest.name ?? ''

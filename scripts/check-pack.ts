@@ -5,8 +5,9 @@
 // only the declared dependencies, imports every entry with no DOM, and type-checks a consumer
 // under the `nodenext` and `bundler` resolutions with skipLibCheck off. Exits 1 on any failure.
 // It spawns `bun`, so it runs in the Bun image, offline. `--release` adds the rules of a release
-// (ADR 0006, section 1: a version, not private, a changelog) and packs only the packages of the
-// Changesets fixed groups; `--out` keeps the checked tarballs,
+// (ADR 0006, section 1: a version, not private, a changelog; section 7, note of 2026-12-02: every
+// @belisama dependency released beside at the same version, exporting the sub-paths imported) and
+// packs only the packages of the Changesets fixed groups; `--out` keeps the checked tarballs,
 // the files the release workflow publishes, and a summary of each is printed.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -27,6 +28,7 @@ import { dirname, join, resolve } from 'node:path'
 import {
   checkLockstep,
   checkPacked,
+  checkReleaseDependencies,
   consumerEntries,
   type Packed,
   type PackViolation,
@@ -94,6 +96,7 @@ try {
   failures.push(
     ...packed.flatMap((tarball) => checkPacked(tarball, { release })),
     ...checkLockstep(packed),
+    ...(release ? checkReleaseDependencies(packed) : []),
   )
 
   // A consumer that sees the tarballs and, beside them, only what their manifests declare.
