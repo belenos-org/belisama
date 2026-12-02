@@ -231,8 +231,9 @@ editor = createEditor({
     status.textContent = `${name}: ${outcome} after the composition`
     for (const panel of review) panel.settled?.(name, outcome)
   },
-  onChange: (current) => {
-    showOutputs(current)
+  onChange: showOutputs,
+  // The toolbar and the panels follow every state, selection moves included (ADR 0008, section 4).
+  onUpdate: () => {
     toolbar?.update()
     refresh()
   },
@@ -253,12 +254,6 @@ app.append(header, bar, mount, layer, reviewArea, checks, outputs)
 showOutputs(editor)
 toolbar.update()
 refresh()
-// The toolbar and the panels follow the selection too, not only the document.
-const follow = () => {
-  toolbar?.update()
-  refresh()
-}
-document.addEventListener('selectionchange', follow)
-for (const type of ['keyup', 'mouseup', 'focus', 'compositionend']) {
-  editor.view.dom.addEventListener(type, follow)
-}
+// The suggestion panel skips its updates during a composition (review.ts); the state reported last
+// may come before the composition ends, so the panels look again once it has.
+editor.view.dom.addEventListener('compositionend', refresh)
