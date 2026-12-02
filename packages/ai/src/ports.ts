@@ -11,6 +11,7 @@ import {
   blocksOf,
   type EditorState,
   type JsonSchema,
+  own,
   rangeIn,
   suggestFrom,
 } from './answer.ts'
@@ -55,7 +56,7 @@ export async function requestSuggestions(options: RequestOptions): Promise<Ancho
   return suggestFrom(answer, state, { ...options, range })
 }
 
-/** What a recogniser heard: its text; other fields are ignored. */
+/** What a recogniser heard: its text, read as an own data property; other fields are ignored. */
 export type Transcript = { readonly text: string }
 /** The host's recogniser: resolves to the transcript of `audio`, of a type the host chooses. */
 export type TranscribePort<Audio> = (
@@ -65,8 +66,9 @@ export type TranscribePort<Audio> = (
 
 /**
  * Transcribes `audio` through the host's port and commits the text to a dictation controller of
- * `@belisama/core/dictation`: its outcome, or `refused` for a result without text. Rejects as
- * the port does, or with the signal's reason when it is aborted meanwhile.
+ * `@belisama/core/dictation`: its outcome, or `refused` for a result without text (an own
+ * data property, never a getter). Rejects as the port does, or with the signal's reason when it
+ * is aborted meanwhile.
  */
 export async function dictateFrom<Audio>(
   transcribe: TranscribePort<Audio>,
@@ -77,6 +79,6 @@ export async function dictateFrom<Audio>(
   const signal = options.signal ?? new AbortController().signal
   const transcript: unknown = await transcribe(audio, { signal })
   signal.throwIfAborted()
-  const text = (transcript as { text?: unknown } | null)?.text
+  const text = own(transcript, 'text')
   return typeof text === 'string' ? controller.commit(text) : 'refused'
 }

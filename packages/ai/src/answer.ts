@@ -76,7 +76,7 @@ export const answerSchema: JsonSchema = frozen({
 })
 
 /** An own data property, never a getter nor an inherited one; nothing from a throwing proxy. */
-function own(value: unknown, key: string): unknown {
+export function own(value: unknown, key: string): unknown {
   if (typeof value !== 'object' || value === null) return undefined
   try {
     return Object.getOwnPropertyDescriptor(value, key)?.value

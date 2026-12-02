@@ -36,6 +36,8 @@ export type AnchorOptions = {
 };
 /** The JSON Schema of the answer `suggestFrom` expects from a model. */
 export declare const answerSchema: JsonSchema;
+/** An own data property, never a getter nor an inherited one; nothing from a throwing proxy. */
+export declare function own(value: unknown, key: string): unknown;
 /** The text of one textblock inside a range, with the position of each UTF-16 unit. */
 export type Block = {
     readonly text: string;
@@ -88,7 +90,7 @@ export type RequestOptions = AnchorOptions & {
  * anchors its answer with `suggestFrom`. Throws a `RangeError` for a range outside the document.
  */
 export declare function requestSuggestions(options: RequestOptions): Promise<Anchored>;
-/** What a recogniser heard: its text; other fields are ignored. */
+/** What a recogniser heard: its text, read as an own data property; other fields are ignored. */
 export type Transcript = {
     readonly text: string;
 };
@@ -98,8 +100,9 @@ export type TranscribePort<Audio> = (audio: Audio, options: {
 }) => Promise<Transcript>;
 /**
  * Transcribes `audio` through the host's port and commits the text to a dictation controller of
- * `@belisama/core/dictation`: its outcome, or `refused` for a result without text. Rejects as
- * the port does, or with the signal's reason when it is aborted meanwhile.
+ * `@belisama/core/dictation`: its outcome, or `refused` for a result without text (an own
+ * data property, never a getter). Rejects as the port does, or with the signal's reason when it
+ * is aborted meanwhile.
  */
 export declare function dictateFrom<Audio>(transcribe: TranscribePort<Audio>, audio: Audio, controller: DictationController, options?: {
     readonly signal?: AbortSignal;

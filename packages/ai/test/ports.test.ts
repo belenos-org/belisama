@@ -145,4 +145,22 @@ describe('FR-AI4: dictateFrom', () => {
     await expect(dictateFrom(failing, 'clip', controller)).rejects.toThrow('recogniser unavailable')
     expect(editor.getJSON()).toEqual(doc(p('Hello')))
   })
+
+  it('FR-AI4: reads the text as an own data property only, never through a getter', async () => {
+    const { editor } = open(doc(p('Hello')))
+    const controller = dictation(editor)
+    let read = 0
+    const getter = {
+      get text() {
+        read++
+        return 'Hi '
+      },
+    }
+    for (const result of [getter, Object.create({ text: 'Hi ' })]) {
+      const transcribe = async () => result as { text: string }
+      expect(await dictateFrom(transcribe, 'clip', controller)).toBe('refused')
+    }
+    expect(read).toBe(0)
+    expect(editor.getJSON()).toEqual(doc(p('Hello')))
+  })
 })
