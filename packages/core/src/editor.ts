@@ -51,7 +51,7 @@ export type EditorOptions = {
   idPrefix?: string
   /** Called after each transaction that changes the document (not after `setJSON`). */
   onChange?: (editor: Editor) => void
-  /** Called with the final outcome of each change that was queued during a composition. */
+  /** Called with the final outcome of each change that was queued (during a composition or its replay). */
   onSettled?: (settled: { name: string; outcome: Outcome }) => void
   /** Node and mark definitions to add after the built-ins, in this order. */
   extensions?: readonly Definition[]

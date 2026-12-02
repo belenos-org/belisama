@@ -7,7 +7,7 @@ Writers of French, German, Japanese, Chinese or Korean, and anyone on a phone ke
 Every change that goes through belisama returns an `Outcome`:
 
 - `'done'`: applied now, as its own undo step (except `setJSON`, which replaces the document and its history);
-- `'queued'`: a composition is in progress; the change runs when the composition ends, in the order it was asked, and may still be refused then: `onSettled` gives the result;
+- `'queued'`: a composition is in progress, or the changes queued during one are being replayed (a change asked from a callback meanwhile); the change runs when the composition ends, in the order it was asked, after those queued before it, and may still be refused then: `onSettled` gives the result;
 - `'refused'`: it does not apply here, or its input is invalid. Nothing changed.
 
 Invalid input is refused at once even during a composition (`setJSON` throws a `DocumentError`); only valid changes wait. `onSettled` tells you the final outcome of each queued change.

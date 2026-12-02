@@ -197,4 +197,44 @@ describe('guardComposition', () => {
     expect(order).toEqual(['first', 'inner', 'settled first', 'second', 'settled second'])
     guard.destroy()
   })
+
+  it('FR-I1: a change the host requests while the queue is replayed waits for the changes queued before it', async () => {
+    const order: string[] = []
+    let guard: ReturnType<typeof guardComposition> | undefined
+    const request = (name: string) => {
+      const outcome = guard?.run(name, () => order.push(name) > 0)
+      order.push(`${name} ${outcome}`)
+    }
+    // The host reacts to a change made by a queued one (onChange), and to a settled outcome.
+    const editor = open({ onChange: () => request('on change') })
+    guard = guardComposition(editor.view, ({ name }) => {
+      order.push(`settled ${name}`)
+      if (name === 'second') request('on settled')
+    })
+    compose(editor, 'compositionstart')
+    guard.run('first', () => {
+      order.push('first')
+      editor.view.dispatch(editor.view.state.tr.insertText('!', 1))
+      // Its own request, made after it dispatched, is the host's too: it waits.
+      return guard?.run('late', () => order.push('late') > 0) === 'queued'
+    })
+    guard.run('second', () => order.push('second') > 0)
+    compose(editor, 'compositionend')
+    await settle()
+    expect(order).toEqual([
+      'first',
+      'on change queued',
+      'settled first',
+      'second',
+      'settled second',
+      'on settled queued',
+      'on change',
+      'settled on change',
+      'late',
+      'settled late',
+      'on settled',
+      'settled on settled',
+    ])
+    guard.destroy()
+  })
 })

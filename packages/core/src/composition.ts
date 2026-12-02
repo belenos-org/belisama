@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: CECILL-C
 // IME safety (AGENTS.md principle 9; ADR 0003, section 5): no programmatic change while a
 // composition is in progress. Changes requested meanwhile are queued and run, in request order,
-// after `compositionend` and after ProseMirror has read the composed text.
+// after `compositionend` and after ProseMirror has read the composed text. A change requested while
+// that queue is replayed (by the host, from a callback) is queued after it, not run at once; the
+// one exception is a change that the running one requests before it has dispatched anything (its own
+// `runCommand`), which runs at once, as part of it.
+import type { EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 
 /** What a programmatic change did: applied, waiting for a composition to end, or refused. */
@@ -39,18 +43,23 @@ export function guardComposition(
   onSettled?: (settled: Settled) => void,
 ): CompositionGuard {
   const queue: Queued[] = []
-  // A queued change may run another one through the guard (runCommand): that one runs at once,
-  // as part of it, and the changes queued after it wait for their turn.
   let flushing = false
+  /** While a queued change runs: the state it started from, until it dispatches. */
+  let start: EditorState | undefined
   const flush = () => {
     if (flushing) return
     flushing = true
     try {
       while (!view.composing && queue.length > 0) {
         const { name, change } = queue.shift() as Queued
-        // Run the change first: an optional call would skip its argument without a listener.
-        const outcome: Outcome = change() ? 'done' : 'refused'
-        onSettled?.({ name, outcome })
+        start = view.state
+        let applied: boolean
+        try {
+          applied = change()
+        } finally {
+          start = undefined
+        }
+        onSettled?.({ name, outcome: applied ? 'done' : 'refused' })
       }
     } finally {
       flushing = false
@@ -64,7 +73,7 @@ export function guardComposition(
   for (const type of COMPOSITION_EXITS) view.dom.addEventListener(type, onExit)
   return {
     run(name, change) {
-      if (view.composing) {
+      if (view.composing || (flushing && start !== view.state)) {
         queue.push({ name, change })
         return 'queued'
       }
