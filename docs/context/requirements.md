@@ -2,7 +2,7 @@
 
 ## First consumer
 
-The first consumer is the **editing studio of an online cultural magazine, beartmagazine.fr**. A **single, non-technical editor** writes, illustrates and publishes the articles. Its planned stack (proposed in the consumer's repository, not built yet):
+The first consumer is the **editing studio of an online cultural magazine**. A **single, non-technical editor** writes, illustrates and publishes the articles. Its planned stack (proposed in the consumer's repository, not built yet):
 
 - Nuxt (Vue 3) front ends: a public site and an editing studio (`service:studio`);
 - Elysia/Bun back-end services: a content API and an agent service;
@@ -11,7 +11,7 @@ The first consumer is the **editing studio of an online cultural magazine, beart
 
 belisama must serve this consumer first **without containing any of its business rules or content model**.
 
-Sources: `/home/jmercier/Codes/me/familly/docs/beartmagazine-architecture.md` (sections 1 and 2) and `/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md` (report E, scope).
+Sources: the first consumer's architecture notes (private; sections 1 and 2) and its report E (private; scope).
 
 ## Use cases (by priority)
 

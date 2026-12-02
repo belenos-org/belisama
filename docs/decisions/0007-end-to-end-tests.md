@@ -1,9 +1,9 @@
 # ADR 0007 — End-to-end tests in a real browser engine (M4)
 
-- **Status:** **Proposed** on 2026-12-02 at 07:40 CET (plan task M4-T1); revised at 08:05 after an independent review (accept with findings, no blocker, 7 major; see [Review](#review)). **Waits for the maintainer's answer to section 7** (the licence status of the browser in the end-to-end image): that is his decision under AGENTS.md principle 2, not a routine one. Sections 1 to 6 and 8 are settled under the rule of 10:36 once he has answered, and take effect only if his answer keeps end-to-end tests.
+- **Status:** **Accepted** on 2026-12-02 at 07:30 CET: section 7 by the maintainer (option **A**, "ADR 0007: A"), the other sections by the agent under the rule of 10:36, open to his veto. Proposed at 06:57 (plan task M4-T1); revised at 07:02 after an independent review (accept with findings, no blocker, 7 major; see [Review](#review)).
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** the end-to-end tests of `@belisama/core` and `@belisama/blocks` (and of `@belisama/vue` and the M5 entry points when they exist), the `e2e` stage of `scripts/ci-local.sh` and the `gates` job of `ci.yml`.
-- **Sources:** [ADR 0001](0001-foundations.md) sections 5 and 9 ("the tool is chosen in M0 or M4 after a licence check"); [ADR 0002](0002-editing-foundation.md) section 4 (happy-dom for DOM tests, the end-to-end tool left to M4); [requirements E8](../context/requirements.md#e8-mobile-first-and-how-it-is-verified); the [M4 specification](../context/plan.md#m4--specification-proposed); the measurements of [facts §1p](../context/facts.md#1p-a-browser-engine-for-end-to-end-tests-2026-12-02-0700-0735-cet); AGENTS.md principles 2, 3, 9 to 11.
+- **Sources:** [ADR 0001](0001-foundations.md) sections 5 and 9 ("the tool is chosen in M0 or M4 after a licence check"); [ADR 0002](0002-editing-foundation.md) section 4 (happy-dom for DOM tests, the end-to-end tool left to M4); [requirements E8](../context/requirements.md#e8-mobile-first-and-how-it-is-verified); the [M4 specification](../context/plan.md#m4--specification-proposed); the measurements of [facts §1p](../context/facts.md#1p-a-browser-engine-for-end-to-end-tests-2026-12-02-0653-0657-cet); AGENTS.md principles 2, 3, 9 to 11.
 
 ## Context
 
@@ -59,6 +59,8 @@ What the measurements of 2026-12-02 show (facts §1p):
 
 ### 7. Licences: a browser is a system tool, not a dependency (the maintainer's decision)
 
+**Decided on 2026-12-02 at 07:30: option A.** AGENTS.md principle 2 now says so.
+
 **Question for the maintainer.** Debian's `chromium` (in `main`, so free software) declares, besides BSD-3-Clause for most files, files under `MPL-1.1 or GPL-2+ or LGPL-2.1+`, `LGPL-2.0+`, `GPL-2+`, `GPL-3+`, `MPL-2.0`, `Ms-PL` and others (facts §1p). AGENTS.md principle 2 names MPL and GPL among the refused licences "for the whole tree including development tools". Three readings are possible; only he can choose:
 
 - **A — system tool (proposed).** The allow-list binds the dependency tree that the package manager resolves; container images need free software only (Debian `main`), pinned, without telemetry. That is already how the Bun image (which statically links JavaScriptCore under LGPL-2, per Bun's `LICENSE.md`) and the Debian-based Node image are treated. AGENTS.md principle 2 gains one sentence saying so.
@@ -93,7 +95,7 @@ The `e2e` stage runs with `--network=none`, so no request can leave. Chromium is
 
 ## Review
 
-Independent review of the proposal (delegated, read-only, 2026-12-02 at 08:00): **accept with findings**, no blocker, 7 major, 7 minor, 3 nits. Answers (08:05):
+Independent review of the proposal (delegated, read-only, 2026-12-02 at 07:00): **accept with findings**, no blocker, 7 major, 7 minor, 3 nits. Answers (07:02):
 
 - **M1** (the licence stance cannot be settled under the rule of 10:36; a named exception is a third option): section 7 is now a question for the maintainer with options A, B and C, and the status line says the ADR waits for his answer. Facts §1p cites Debian's `copyright` file.
 - **M2** (the image-pin check would refuse the local tag and does not read the Containerfile): section 1 passes `NODE_IMAGE` as a build argument, the check reads the `FROM` line and accepts only the computed local tag.

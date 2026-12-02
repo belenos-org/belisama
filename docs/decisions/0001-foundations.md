@@ -5,11 +5,11 @@
 - **Sources:**
   - [decisions log](../context/decisions.md), entries of 2026-11-29, including the two decisions of 22:13;
   - [requirements](../context/requirements.md), [design](../context/design.md), [plan](../context/plan.md) and [external facts](../context/facts.md);
-  - report E: `/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`;
-  - amendment of 19:55: `/home/jmercier/Codes/me/familly/docs/beartmagazine-architecture.md`, section 2;
-  - `/home/jmercier/Codes/me/familly/docs/beartmagazine-veille.md`, sections on the editor and question 1;
-  - familly ticket `familly-fuw.13`;
-  - the model repository `/home/jmercier/Codes/me/lugos`, in particular its ADR 0001.
+  - report E, a private document of the first consumer;
+  - amendment of 19:55: the first consumer's architecture notes (private), section 2;
+  - the first consumer's technology watch (private), sections on the editor and question 1;
+  - the first consumer's ticket;
+  - the model repository [lugos](https://github.com/belenos-org/lugos), in particular its ADR 0001.
 
 ## Acceptance
 

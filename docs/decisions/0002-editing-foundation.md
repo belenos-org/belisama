@@ -2,7 +2,7 @@
 
 - **Status:** **Accepted** on 2026-11-30 at 00:03 CET by the maintainer, Jonathan Mercier, as written (see [Acceptance](#acceptance)). Proposed on 2026-11-29 at 23:30 CET, after the M0 spike (plan task T7).
 - **Decider:** Jonathan Mercier (maintainer)
-- **Sources:** [M0 spike report](../spikes/m0-spike-report.md) (measurements of 2026-11-29, 23:01 to 23:24 CET); [ADR 0001](0001-foundations.md), sections 2, 5, 7, 8 and 11; [plan](../context/plan.md#m0--spike-one-week); [design](../context/design.md); report E (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`, section 3).
+- **Sources:** [M0 spike report](../spikes/m0-spike-report.md) (measurements of 2026-11-29, 23:01 to 23:24 CET); [ADR 0001](0001-foundations.md), sections 2, 5, 7, 8 and 11; [plan](../context/plan.md#m0--spike-one-week); [design](../context/design.md); report E (a private document of the first consumer, section 3).
 
 ## Acceptance
 

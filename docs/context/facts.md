@@ -3,7 +3,7 @@
 Two kinds of facts live here, kept apart:
 
 1. **Checked in this session**, on 2026-11-29 between 19:58 and 19:59 CET, with `curl -s https://registry.npmjs.org/<package>/latest` (version, `license` field, dependencies) and the package documents of the registry (publication times).
-2. **Taken from report E** (`/home/jmercier/Codes/me/familly/docs/beartmagazine-veille/editeurs-open-source.md`), whose sources were all consulted on 2026-11-29. They were **not re-checked here** unless repeated in part 1. Source numbers refer to that report's list.
+2. **Taken from report E** (a private document of the first consumer), whose sources were all consulted on 2026-11-29. They were **not re-checked here** unless repeated in part 1. Source numbers refer to that report's list.
 
 Re-check versions before pinning: they move weekly. The registry's `license` field is a declaration by the publisher, not a legal review of the files.
 
@@ -195,7 +195,7 @@ Delegated read-only research (subagent `20261201_12`), with sources checked on 2
 - **npm tokens** (checked by the agent at 22:08 on [docs.npmjs.com](https://docs.npmjs.com/about-access-tokens)): "Legacy access tokens have been removed"; granular tokens take an expiration date and a "Bypass 2FA" option, false by default, which overrides account and package 2FA for publishing; "The ability to publish new package versions directly with a granular access token will be removed in January 2027" (re-read at 22:15). The trusted-publishers page confirms that a new configuration "must complete its first successful publish within 2 days" or expires.
 - **Images** (22:15): the pinned `node:22.23.5` image ships npm 10.9.9 (reviewer's check); `docker.io/library/node:24-slim` runs Node 24.23.0 with npm 11.21.3.
 
-## 1p. A browser engine for end-to-end tests (2026-12-02, 07:00–07:35 CET)
+## 1p. A browser engine for end-to-end tests (2026-12-02, 06:53–06:57 CET)
 
 Measured by the agent for [ADR 0007](../decisions/0007-end-to-end-tests.md), with a throw-away CDP client of about forty lines (`node:child_process` only, `--remote-debugging-pipe`, messages separated by NUL bytes):
 
@@ -203,7 +203,7 @@ Measured by the agent for [ADR 0007](../decisions/0007-end-to-end-tests.md), wit
 - **Paste.** `data:` pages have no `navigator.clipboard` (not a secure context). A page served by `Fetch.enable` and `Fetch.fulfillRequest` under `https://belisama.test/` (no socket, no network) has it; after `Browser.grantPermissions` (`clipboardReadWrite`, `clipboardSanitizedWrite`) and `Emulation.setFocusEmulationEnabled`, `navigator.clipboard.write` of `text/html` and `text/plain` succeeded, and `Input.dispatchKeyEvent` (`rawKeyDown`, Ctrl, `commands: ['paste']`) fired a native `paste` event with `clipboardData.types` `text/plain,text/html` and the written HTML (`<script>` included, wrapped in `<html><body>`), and the browser inserted `<b>X</b>` (no script). Observed on the host and in the container, offline.
 - **Image.** `FROM docker.io/library/node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb`, `apt` sources `http://snapshot.debian.org/archive/debian/20261201T000000Z bookworm main` and `…/debian-security/20261201T000000Z bookworm-security main` (`check-valid-until=no`), `apt-get install --no-install-recommends chromium fonts-dejavu-core`: Chromium **156.0.8078.114** "built on Debian GNU/Linux 12 (bookworm)"; image size 925,464,996 bytes.
 - **Licence.** Debian's `/usr/share/doc/chromium/copyright` and `chromium-common/copyright` (in the image above; `License:` fields counted): BSD-3-clause 728, Apache-2.0 146, public domain 52, `MPL-1.1 or GPL-2+ or LGPL-2.1+` 18, MIT 18, LGPL-2.0+ 10, `MPL-1.1 or GPL-2.0 or LGPL-2.1` 8, GPL-2+ 6, then Unicode, Ms-PL, MPL-2.0, LGPL-2.1, ICU, zlib, MPL-1.1, LGPL-2+, LGPL-2, ISC, GPL-3+, GPL-2.0, BSL-1, BSD-2-clause and Apple-license. Debian ships `chromium` in `main` (free software by the DFSG). Fedora's package declares `BSD-3-Clause AND LGPL-2.1-or-later AND Apache-2.0 AND IJG AND MIT AND GPL-2.0-or-later AND ISC AND OpenSSL AND (MPL-1.1 OR GPL-2.0-only OR LGPL-2.0-only)`.
-- **Verified by the independent reviewer** (08:00): neither Playwright (`keyboard.insertText` only) nor Puppeteer (`sendCharacter` only) has a public composition method; Bun's `LICENSE.md` says "Bun statically links JavaScriptCore (and WebKit) which is LGPL-2 licensed".
+- **Verified by the independent reviewer** (07:00): neither Playwright (`keyboard.insertText` only) nor Puppeteer (`sendCharacter` only) has a public composition method; Bun's `LICENSE.md` says "Bun statically links JavaScriptCore (and WebKit) which is LGPL-2 licensed".
 
 ## 2. From report E (sources consulted on 2026-11-29, not re-checked here)
 

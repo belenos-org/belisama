@@ -2,12 +2,12 @@
 
 ## Machine and paths
 
-- Repository: `/home/jmercier/Codes/me/belenos-org/belisama` (moved on 2026-12-01 at 21:23: the projects of the umbrella organisation live under `~/Codes/me/belenos-org/`, as on GitHub), branch `main`, remote `origin` = `https://github.com/belenos-org/belisama.git`. A symbolic link keeps the old path `~/Codes/me/belisama` working for sessions started there; it can be removed once none uses it. Older documents cite the old paths.
+- Repository: the working copy of `https://github.com/belenos-org/belisama.git`, branch `main`, remote `origin`, in a local `belenos-org` directory beside lugos (moved on 2026-12-01 at 21:23, so that local paths mirror GitHub; symbolic links keep the old paths working). Exact local paths are in `local.md` (git-ignored).
 - OS: Linux (GNOME on Wayland). The shell is bash.
 - Containers: **podman** 5.8.9, rootless. Mount with `:Z` (SELinux).
 - Sibling repositories, **read-only from a belisama session**:
-  - `/home/jmercier/Codes/me/belenos-org/lugos` (moved with belisama; old path kept by a symbolic link) — the model for this repository's structure and tooling, and later, probably, a dependency of the optional AI package (never of `core`, `blocks` or `vue`);
-  - `/home/jmercier/Codes/me/familly` — the first consumer's infrastructure and design notes.
+  - lugos (`belenos-org/lugos`, moved with belisama) — the model for this repository's structure and tooling, and later, probably, a dependency of the optional AI package (never of `core`, `blocks` or `vue`);
+  - the first consumer's repository (private) — its infrastructure and design notes.
 
 ## Toolchain (as in lugos; in place since M0 task T2)
 
@@ -26,7 +26,7 @@
 
 ## Identities
 
-- **Git author:** `PhD Jonathan MERCIER <jonathan@mercier.paris>`, the personal identity, loaded from `~/.gitconfig-personal` through `includeIf "gitdir:~/Codes/me/"`. Checked on 2026-11-29 with `git config user.email`. Commits carry `Signed-off-by` (`git commit -s`).
+- **Git author:** `PhD Jonathan MERCIER <jonathan@mercier.paris>`, the personal identity, loaded by an `includeIf` on the personal workspace (details in `local.md`). Checked on 2026-11-29 with `git config user.email`. Commits carry `Signed-off-by` (`git commit -s`).
 - **GitHub CLI:** use only the **personal** account (`bioinfornatics`, as for lugos). Check `gh auth status` before any remote operation. Never use a professional account for this project. The repository lives in the umbrella organisation `belenos-org` (option A, decision of 2026-12-01, 21:14), which this personal account administers; lugos joined it on 2026-12-01 (`belenos-org/lugos`, checked at 21:54).
 - **npm:** check `npm whoami` and the registry (`https://registry.npmjs.org/`) before anything related to publishing. Never publish to a company registry. No `.npmrc` may point to a private editor registry.
 
@@ -59,5 +59,5 @@ belisama needs no secret: it makes no network call. Tests, fixtures and examples
 
 ## Relationship with the first consumer
 
-- The first consumer's design lives in another repository, managed in a different session. Its tracker references this work as `familly-fuw.13`.
+- The first consumer's design lives in another repository, managed in a different session. Its tracker references this work as the first consumer's ticket.
 - **Do not modify that repository, or lugos, from a belisama session.** Report milestone progress to the maintainer, who updates the consumer side.

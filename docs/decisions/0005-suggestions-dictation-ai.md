@@ -1,6 +1,6 @@
 # ADR 0005 — Suggestions, dictation and the optional AI package (M5)
 
-- **Status:** **Proposed** on 2026-11-30 at 16:50 CET (plan task M5-T1), revised at 16:57 after an independent review (see *Review*). M5 starts with this ADR at the maintainer's request of 16:36 ("as soon as possible"); its implementation starts once he accepts it (section 10).
+- **Status:** **Accepted** by the maintainer on 2026-12-02 at 07:30 CET ("ADR 0005: accepté"), as written, section 7 included (`@belisama/ai` adapts to lugos through host ports, no dependency on `@lugos/*`); M5's implementation starts. Proposed on 2026-11-30 at 16:50 CET (plan task M5-T1), revised at 16:57 after an independent review (see *Review*). M5 starts with this ADR at the maintainer's request of 16:36 ("as soon as possible"); its implementation starts once he accepts it (section 10).
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** the SDK-free suggestion and dictation mechanisms (new entry points of `packages/core`), the optional package `@belisama/ai`, and what `@belisama/vue` consumes for its suggestion controls (written by the maintainer).
 - **Sources:** [requirements](../context/requirements.md) E5 and E6; [design](../context/design.md) (reuse table, *Suggestion model*, *Dictation model*, invariants 1 to 3, open questions 4, 5 and 9); AGENTS.md principles 4, 6, 7, 9 to 13; [ADR 0003](0003-core-design.md) (entry points, composition guard, strings, announcements); [ADR 0004](0004-blocks-design.md) (`runCommand`, `nodeRefusal`, untrusted content); the npm registry, the READMEs of `prosemirror-changeset` 2.4.6 and `@handlewithcare/prosemirror-suggest-changes` 0.1.8, the sources of lugos at `10cc7f6`, and MDN's `SpeechRecognition` page, all read on 2026-11-30 ([facts §1k](../context/facts.md#1k-suggestion-libraries-lugos-ports-and-speech-recognition-checked-for-adr-0005-2026-11-30-1650-cet)).
@@ -122,7 +122,7 @@ type SuggestionState = 'pending' | 'applied' | 'ignored' | 'stale'
 
 ### 10. Question for the maintainer
 
-**Accept, amend or reject this ADR.** Its acceptance starts M5's implementation. The choice of section 7 on lugos is open to his veto: if he prefers a real dependency on `@lugos/core`, `@belisama/ai` waits until lugos is published, and the `core` tasks do not.
+*Answered on 2026-12-02 at 07:30: accepted.* **Accept, amend or reject this ADR.** Its acceptance starts M5's implementation. The choice of section 7 on lugos is open to his veto: if he prefers a real dependency on `@lugos/core`, `@belisama/ai` waits until lugos is published, and the `core` tasks do not.
 
 ## Consequences
 
