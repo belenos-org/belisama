@@ -2,6 +2,7 @@
 // Links and cleaned paste (M1-T7; ADR 0003, sections 2 and 3): one allow-list for every path that
 // accepts a link, and pasted HTML reduced to the schema and its validators.
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
+import { DOMParser as ProseMirrorDOMParser } from 'prosemirror-model'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderHTML } from '../src/html.ts'
 import {
@@ -121,6 +122,38 @@ describe('paste', () => {
     expect(rule?.getAttrs?.(b('mso-bidi-font-weight:normal'))).toBeNull()
     expect(rule?.getAttrs?.(b('font-weight: bold'))).toBeNull()
     expect(rule?.getAttrs?.(document.createElement('b'))).toBeNull()
+  })
+
+  it('FR-P1: reads bold and italic span styles from the style attribute, which a Content-Security-Policy keeps out of the CSSOM', () => {
+    // Google Docs marks bold and italic words with <span style="font-weight:700"> and
+    // <span style="font-style:italic">; under a policy without 'unsafe-inline' for styles,
+    // Chromium leaves `element.style` empty (found by the demo's pre-check, 2026-12-02).
+    const { schema } = open().view.state
+    const container = document.createElement('div')
+    container.innerHTML =
+      '<p><b style="font-weight:normal"><span style="font-weight:700">heavy</span> ' +
+      '<span style="font-style:italic">slanted</span> ' +
+      '<span style="font-weight: 400; font-style: normal">plain</span> ' +
+      '<span style="font-weight: bold !important; font-style: italic">both</span></b></p>'
+    for (const element of container.querySelectorAll('[style]')) {
+      Object.defineProperty(element, 'style', { value: { length: 0, item: () => '' } })
+    }
+    const parsed = ProseMirrorDOMParser.fromSchema(schema).parse(container)
+    const marksOf = (word: string) => {
+      let names: string[] | undefined
+      parsed.descendants((node) => {
+        if (node.isText && node.text?.split(' ').includes(word)) {
+          names = node.marks.map((mark) => mark.type.name)
+        }
+      })
+      return names
+    }
+    expect({
+      heavy: marksOf('heavy'),
+      slanted: marksOf('slanted'),
+      plain: marksOf('plain'),
+      both: marksOf('both'),
+    }).toEqual({ heavy: ['strong'], slanted: ['em'], plain: [], both: ['em', 'strong'] })
   })
 
   it('FR-P1: drops images and keeps the text around them', () => {

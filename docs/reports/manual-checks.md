@@ -26,19 +26,19 @@ The page has a Content-Security-Policy that blocks every remote request. Use a F
 
 Since 2026-12-02 (18:30 CET), `e2e/demo.e2e.ts` runs the machine-checkable part of MC-1 to MC-5 on the built demo (`dist/demo/`, built by the `e2e` stage) in headless Chromium, offline, with the end-to-end driver of ADR 0007; each test names the step it pre-checks. It covers the three viewports with touch emulation (no horizontal scroll after a long URL, taps on the editor, the toolbar, the link panel, the menu options and the pickers), the keyboard path (toolbar roving focus, every shortcut of the tooltips, lists, link panel, pickers, figure fields, suggestion and dictation keys and buttons), compositions through CDP's input-method path (dead-key style `´ é` and `^ ê`, **Bold in 3 s** and a streamed phrase during a composition), native paste of Google Docs-like and hostile HTML, the contrast of text, active option and focus ring for each brand and scheme, and the accessibility tree's names, states and roles.
 
-What it found (kept as `it.fails` until fixed): Google Docs' bold and italic, which are `font-weight: 700` and `font-style: italic` span styles, are lost when pasted into a page whose Content-Security-Policy forbids inline styles (the demo's), because Chromium keeps a blocked `style` attribute out of the CSSOM; and the demo page asks for `/favicon.ico`, which it does not ship.
+What it found, both fixed at 19:05 test-first and now passing: Google Docs' bold and italic, which are `font-weight: 700` and `font-style: italic` span styles, were lost when pasted into a page whose Content-Security-Policy forbids inline styles (the demo's), because Chromium keeps a blocked `style` attribute out of the CSSOM — `core` now also reads them from the attribute (a unit test that empties the CSSOM, and the demo's `MC-5 C1`); and the demo asked for `/favicon.ico`, which it does not ship — it now declares a `data:` icon.
 
-What stays for the session below: what a screen reader says, operating-system dead keys and IMEs, the AZERTY layout, real paste from Word, LibreOffice and Google Docs, Firefox, a long press and the feel of touch.
+## Order of the session (about 45 minutes, since the pre-check)
 
-## Order of the session (about 1 h 30)
+Only what a machine cannot check is left. Steps the pre-check covers may be skipped; run them if something looks wrong.
 
-1. **Chromium, device mode, no screen reader** (about 30 min).
-   1. At 360 × 800, then 768 × 1024, then 1280 × 800, with touch on: MC-1 step 1 (viewports), MC-2 (slash menu, brand and scheme), MC-3 steps 1 to 4 by tap.
-   2. Device mode off, keyboard only: MC-1 step 2 (keyboard), MC-3 steps 1 to 4 by keyboard, MC-1's AZERTY heading keys (`Ctrl-Alt-1` to `Ctrl-Alt-3`).
-   3. Dead keys and, if installed, a desktop IME: MC-1 step 3 (including **Bold in 3 s**).
-   4. Paste: MC-1 step 4 (Word or LibreOffice Writer, Google Docs, a web page).
-2. **Chromium with Orca** (about 30 min): MC-1 step 5, MC-2's screen-reader part, MC-3 step 5, then MC-4 parts A, B and C.
-3. **Firefox with Orca** (about 30 min): MC-4 part B, MC-4 part C step 7, then MC-5.
+1. **Chromium, no screen reader** (about 15 min).
+   1. In device mode at 360 × 800 with touch: a **long press** selects a word, and nothing needs a drag (MC-1 step 1).
+   2. **Your AZERTY layout:** `Ctrl-Alt-1` to `Ctrl-Alt-3` set headings 1 to 3 (MC-1), and MC-4 part B in Chromium.
+   3. **Operating-system dead keys** and, if installed, a desktop IME: MC-1 step 3, including **Bold in 3 s**.
+   4. **Real paste** from Word or LibreOffice Writer, from Google Docs and from a web page (MC-1 step 4).
+2. **Chromium with Orca** (about 15 min): what it **says** in MC-1 step 5, MC-2's screen-reader part, MC-3 step 5 and MC-4 part A step 10; MC-4 part C step 5 (*Commit now* pressed with the **mouse** during a dead key).
+3. **Firefox with Orca** (about 15 min): MC-4 part B and part C step 7, then MC-5 (below).
 
 ## MC-5
 

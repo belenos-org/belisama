@@ -7,7 +7,7 @@
 // controls. What a machine cannot do stays in the maintainer's session: screen-reader speech,
 // operating-system dead keys and IMEs, AZERTY, real paste from office suites, Firefox, touch feel.
 import { fileURLToPath } from 'node:url'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type AXNode, type Modifier, newPage, type Page, WAIT_BOUND } from '../scripts/lib/page.ts'
 
 /** The built demo, served under https://belisama.test/ like the end-to-end pages. */
@@ -23,32 +23,12 @@ type Json = {
 
 let page: Page
 
-// The demo's page declares no icon, so Chromium asks for /favicon.ico, a file the demo does not
-// ship (a defect of the demo, pinned by the `it.fails` below). Only that one problem is taken out
-// of the page's record, before the end-to-end setup fails a test on what remains.
-const FAVICON = 'no file for https://belisama.test/favicon.ico '
-let favicons = 0
-const takeFavicon = () => {
-  for (let index = page.errors.length - 1; index >= 0; index--) {
-    if (page.errors[index]?.startsWith(FAVICON)) {
-      page.errors.splice(index, 1)
-      favicons += 1
-    }
-  }
-}
-
 beforeAll(async () => {
   page = await newPage({ root: ROOT })
 })
 
-// Runs before the setup's own afterEach (Vitest runs after-hooks in reverse order).
-afterEach(() => {
-  if (page) takeFavicon()
-})
-
 afterAll(async () => {
   if (!page) return
-  takeFavicon()
   await page.close()
 })
 
@@ -244,16 +224,13 @@ const noHorizontalScroll = () =>
 // ─── The page itself ──────────────────────────────────────────────────────────────────────────
 
 describe('The demo page itself', () => {
-  it.fails('setup: the demo asks for no file it does not ship (it asks for /favicon.ico)', async () => {
+  it('setup: the demo asks for no file it does not ship (no /favicon.ico: it declares a data: icon)', async () => {
     await open()
-    await until(
-      'the favicon request',
-      async () => favicons + page.errors.length,
-      (n) => n > 0,
-      2000,
-    ).catch(() => 0)
-    takeFavicon()
-    expect(favicons).toBe(0)
+    await new Promise((done) => setTimeout(done, 500)) // a favicon request comes after the load event
+    expect(page.errors).toEqual([])
+    expect(
+      await page.evaluate("document.querySelector('link[rel=icon]')?.getAttribute('href')"),
+    ).toBe('data:,')
   })
 })
 
@@ -844,11 +821,11 @@ describe('MC-1.4 and MC-5 C: native paste of office-like and hostile HTML', () =
     expect(blockWith(document, 'Second item')?.path).toEqual(['doc', 'bullet_list', 'list_item'])
   })
 
-  // DEFECT (found by this pre-check): under the demo's Content-Security-Policy (no inline styles),
-  // Chromium keeps a pasted `style` attribute out of the CSSOM, so ProseMirror's style rules
-  // (`font-weight` 500 and above, `font-style=italic`) never match: Google Docs' bold and italic,
-  // which are span styles, are lost. Remove `.fails` once core reads them from the attribute.
-  it.fails('MC-5 C1 (Google Docs markup): only the bold word is bold and the italic word is italic', async () => {
+  // Found by this pre-check on 2026-12-02: under the demo's Content-Security-Policy (no inline
+  // styles), Chromium keeps a pasted `style` attribute out of the CSSOM, so ProseMirror's style
+  // rules never matched and Google Docs' bold and italic spans were lost; core now also reads them
+  // from the attribute.
+  it('MC-5 C1 (Google Docs markup): only the bold word is bold and the italic word is italic', async () => {
     await caretAfter('Shift-Tab lifts')
     await key('End', ['Control'])
     await key('Enter')
