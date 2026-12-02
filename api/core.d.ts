@@ -180,12 +180,34 @@ export declare function insertNode(name: string, attrs?: Attrs): Command;
 export declare function insertBlock(build: (schema: Schema) => Node | null, caret?: 'after' | 'inside'): Command;
 export {};
 // editor.d.ts
+import type { Schema } from 'prosemirror-model';
+import { type Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { type Outcome } from './composition.ts';
-import type { Definition, NodeViewFactory } from './definitions.ts';
+import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts';
 import { type NodeJSON } from './json.ts';
 import { type MenuState } from './menu.ts';
 import { type Strings } from './strings.ts';
+/** What an editor gives a feature's plugins when it is created. */
+export type FeatureContext = {
+    readonly schema: Schema;
+    readonly strings: Readonly<Strings>;
+    /** The editor's id prefix, for the ids the feature creates. */
+    readonly idPrefix: string;
+    /** Announces a text through the editor's polite live region, or the host's `onAnnounce`. */
+    readonly announce: (text: string) => void;
+};
+/**
+ * What an entry point such as `@belisama/core/suggestions` adds to an editor: ProseMirror plugins,
+ * made once when the editor is created and kept by `setJSON`, and commands run by `editor.run`.
+ */
+export type Feature = {
+    /** Names the feature in configuration errors. */
+    readonly name: string;
+    readonly plugins?: (context: FeatureContext) => readonly Plugin[];
+    /** Commands that `editor.run(name, ...args)` runs; names are unique in the editor. */
+    readonly commands?: Readonly<Record<string, CommandFactory>>;
+};
 export type EditorOptions = {
     /** The element that receives the editable area. */
     mount: HTMLElement;
@@ -216,6 +238,8 @@ export type EditorOptions = {
     onMenu?: (state: MenuState) => void;
     /** Announces a text politely; without it, the editor creates its own live region. */
     onAnnounce?: (text: string) => void;
+    /** Plugins and commands of entry points, such as `suggestions()`, in this order. */
+    features?: readonly Feature[];
 };
 export type Editor = {
     /** The ProseMirror view, for advanced hosts. */
@@ -274,7 +298,7 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
 export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
-export { createEditor, type Editor, type EditorOptions } from './editor.ts';
+export { createEditor, type Editor, type EditorOptions, type Feature, type FeatureContext, } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';

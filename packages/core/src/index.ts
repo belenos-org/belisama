@@ -21,7 +21,13 @@ export {
   type SlashEntry,
   type Validator,
 } from './definitions.ts'
-export { createEditor, type Editor, type EditorOptions } from './editor.ts'
+export {
+  createEditor,
+  type Editor,
+  type EditorOptions,
+  type Feature,
+  type FeatureContext,
+} from './editor.ts'
 export { ConfigurationError, DocumentError } from './errors.ts'
 export type { NodeJSON } from './json.ts'
 export type { MenuItem, MenuState } from './menu.ts'

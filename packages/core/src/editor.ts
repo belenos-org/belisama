@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: CECILL-C
 // Assembles the editor: state, view, the editable area's accessibility and the public surface.
-import type { Node } from 'prosemirror-model'
-import { type Command, EditorState } from 'prosemirror-state'
+import type { Node, Schema } from 'prosemirror-model'
+import { type Command, EditorState, type Plugin } from 'prosemirror-state'
 import { EditorView, type NodeViewConstructor } from 'prosemirror-view'
 import { guardComposition, type Outcome } from './composition.ts'
-import type { Definition, NodeViewFactory } from './definitions.ts'
+import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
@@ -12,6 +12,28 @@ import { pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { type Runner, runAlone, runCommand, runnerPlugin } from './runner.ts'
 import { defaultStrings, type Strings } from './strings.ts'
+
+/** What an editor gives a feature's plugins when it is created. */
+export type FeatureContext = {
+  readonly schema: Schema
+  readonly strings: Readonly<Strings>
+  /** The editor's id prefix, for the ids the feature creates. */
+  readonly idPrefix: string
+  /** Announces a text through the editor's polite live region, or the host's `onAnnounce`. */
+  readonly announce: (text: string) => void
+}
+
+/**
+ * What an entry point such as `@belisama/core/suggestions` adds to an editor: ProseMirror plugins,
+ * made once when the editor is created and kept by `setJSON`, and commands run by `editor.run`.
+ */
+export type Feature = {
+  /** Names the feature in configuration errors. */
+  readonly name: string
+  readonly plugins?: (context: FeatureContext) => readonly Plugin[]
+  /** Commands that `editor.run(name, ...args)` runs; names are unique in the editor. */
+  readonly commands?: Readonly<Record<string, CommandFactory>>
+}
 
 export type EditorOptions = {
   /** The element that receives the editable area. */
@@ -40,6 +62,8 @@ export type EditorOptions = {
   onMenu?: (state: MenuState) => void
   /** Announces a text politely; without it, the editor creates its own live region. */
   onAnnounce?: (text: string) => void
+  /** Plugins and commands of entry points, such as `suggestions()`, in this order. */
+  features?: readonly Feature[]
 }
 
 export type Editor = {
@@ -84,15 +108,22 @@ export function createEditor(options: EditorOptions): Editor {
       throw new ConfigurationError(`strings.${key}: give a ${typeof value}, not ${typeof given}`)
     }
   }
-  const { schema, commands, nodeViews, definitions } = register(
-    options.extensions ?? [],
-    options.nodeViews,
-    {
-      ...(options.headingLevels && { headingLevels: options.headingLevels }),
-      ...(options.linkProtocols && { linkProtocols: options.linkProtocols }),
-      ...(options.imageProtocols && { imageProtocols: options.imageProtocols }),
-    },
-  )
+  const registry = register(options.extensions ?? [], options.nodeViews, {
+    ...(options.headingLevels && { headingLevels: options.headingLevels }),
+    ...(options.linkProtocols && { linkProtocols: options.linkProtocols }),
+    ...(options.imageProtocols && { imageProtocols: options.imageProtocols }),
+  })
+  const { schema, nodeViews, definitions } = registry
+  const features = options.features ?? []
+  const commands = new Map(registry.commands)
+  for (const feature of features) {
+    for (const [name, factory] of Object.entries(feature.commands ?? {})) {
+      if (commands.has(name)) {
+        throw new ConfigurationError(`${feature.name}: the command "${name}" is declared twice`)
+      }
+      commands.set(name, factory)
+    }
+  }
   // The live region is made once the content is checked and the view exists (FR-J3).
   let region: HTMLElement | undefined
   const announce = (text: string) => {
@@ -101,7 +132,9 @@ export function createEditor(options: EditorOptions): Editor {
   }
   const menu = slashMenu({ definitions, strings, idPrefix, onMenu: options.onMenu, announce })
   const runner: Runner = {}
-  const plugins = [...pluginsOf(schema, definitions, [menu.plugin]), runnerPlugin(runner)]
+  const context: FeatureContext = { schema, strings, idPrefix, announce }
+  const extra = features.flatMap((feature) => feature.plugins?.(context) ?? [])
+  const plugins = [...pluginsOf(schema, definitions, [menu.plugin, ...extra]), runnerPlugin(runner)]
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })
   const initial = stateFor(
     options.content === undefined ? undefined : documentFromJSON(schema, options.content),
