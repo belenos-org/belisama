@@ -18,6 +18,14 @@ Its ProseMirror modules are declared as caret ranges, so a host that also import
 
 ## Minimal example
 
+<!-- example-prelude
+import type { NodeJSON } from '@belisama/core'
+declare const savedJSON: NodeJSON
+declare const otherJSON: NodeJSON
+declare const mount: HTMLElement
+declare function saveDraft(document: NodeJSON): void
+declare function showError(message: string): void
+-->
 ```ts
 import { createEditor, DocumentError } from '@belisama/core'
 
@@ -160,6 +168,11 @@ Isolating nodes stay whole. A paste over a selection that crosses into or out of
 
 A separate entry, so that the main one carries no Markdown code: it loads `prosemirror-markdown` and `markdown-it` (CommonMark, raw HTML off).
 
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+declare const schema: Parameters<typeof markdownCodec>[0]
+-->
 ```ts
 import { getMarkdown, markdownCodec, setMarkdown } from '@belisama/core/markdown'
 
@@ -189,6 +202,11 @@ Export escapes `<`, `>` and `&`, so that text never reads as raw HTML or an enti
 
 A pure renderer: canonical JSON in, an HTML string out, with no DOM. It takes the options of `createEditor` that shape the schema, validates the document exactly as `setJSON` does, and renders each `toDOM` with the rules of ProseMirror's `DOMSerializer`.
 
+<!-- example-prelude
+import type { NodeDefinition, NodeJSON } from '@belisama/core'
+declare const savedJSON: NodeJSON
+declare const note: NodeDefinition
+-->
 ```ts
 import { htmlRenderer, renderHTML } from '@belisama/core/html'
 
@@ -222,6 +240,13 @@ The menu is headless: belisama keeps its state, handles its keys and sets the AR
 
 The opening ("Insert menu, 9 results"), each change of the number of results and the closing are announced politely. A renderer keeps the focus in the editable area: it never focuses an option and prevents the default of `mousedown` on options.
 
+<!-- example-prelude
+import { createEditor, type MenuItem, type MenuState } from '@belisama/core'
+declare const mount: HTMLElement
+declare function render(menu: MenuState): void
+declare const option: HTMLElement
+declare const item: MenuItem
+-->
 ```ts
 const editor = createEditor({
   mount,

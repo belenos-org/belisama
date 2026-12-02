@@ -64,21 +64,35 @@ There are no other edges. In particular, `core`, `blocks` and `vue` depend on no
 
 ## Quick look
 
-> **Indicative only — not a stable API.** The `core` part follows its current API ([README](packages/core/README.md)); the blocks and the AI part show an intended shape that their milestones settle.
+> **Not a stable API before `1.0`.** The first example follows the current API of `core` and `blocks` and is type-checked against them (see their READMEs: [core](packages/core/README.md), [blocks](packages/blocks/README.md)); the second shows an intended shape only.
 
+<!-- example-prelude
+import type { NodeDefinition, NodeJSON } from '@belisama/core'
+declare const savedDocument: NodeJSON
+declare const artwork: NodeDefinition
+declare function saveDraft(document: NodeJSON): void
+-->
 ```ts
 import { createEditor } from '@belisama/core'
-import { figure, quote } from '@belisama/blocks'
-import { artwork } from './blocks/artwork' // a block defined by your application
+import { blocks } from '@belisama/blocks'
+import '@belisama/core/style.css'
+import '@belisama/blocks/style.css'
 
 const editor = createEditor({
-  mount: document.querySelector('#editor')!,
-  content: savedDocument,               // canonical JSON, or undefined for an empty document
-  extensions: [figure, quote, artwork], // node definitions (defineNode)
+  mount: document.querySelector<HTMLElement>('#editor')!,
+  content: savedDocument, // canonical JSON, or undefined for an empty document
+  extensions: [
+    // figure, gallery, quote and embed; images and embeds come from your application
+    ...blocks({ pickImages: async () => [{ src: '/media/cat.png', alt: 'A cat on a mat' }] }),
+    artwork, // a block your application defines with defineNode
+  ],
   onChange: (editor) => saveDraft(editor.getJSON()),
 })
+```
 
-// Later, optional AI milestone (M5): shape indicative, settled by that milestone's ADR.
+The optional AI milestone (M5) would add suggestions and dictation; the shape below is indicative only, settled by that milestone's ADR:
+
+```ts indicative
 // Your application asks its own AI service, then hands the result over as data.
 editor.suggestions.add({
   id: 's-42',

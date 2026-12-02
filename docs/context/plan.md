@@ -371,7 +371,7 @@ End-to-end criteria run in Chromium (ADR 0007), offline, in the `e2e` stage; eac
 | M4-T3 | E2E-C1 to E2E-C4 | Agent | M4-T2 |
 | M4-T4 | E2E-P1 to E2E-P3 | Agent | M4-T2 |
 | M4-T5 | E2E-N1 to E2E-N3, E2E-K1, E2E-A1, E2E-A2 | Agent | M4-T2 |
-| M4-T6 | DOC-1, DOC-2; gates; independent judge; M4 report (automated part) | Agent | M4-T3 to M4-T5 |
+| M4-T6 | DOC-1, DOC-2; gates; independent judge; M4 report (automated part). **DOC-1 done** on 2026-12-02 at 08:30: `scripts/check-readmes.ts` in `check` (after `typecheck`) checks the five sections of each package README and type-checks every `ts` example of every README against the built packages, in `dist/readme-examples/`; free names come from `<!-- example-prelude … -->` comments, which the page does not show; a `ts indicative` block is not checked (7 tests, 557 in all; planted proof: `editor.runn` in blocks' README fails it). The root README's *Quick look* was wrong for blocks (`figure` passed as a definition, not called): it now uses `blocks({ … })`, and its M5 part is a separate indicative block | Agent | DOC-1: M4-T1; the rest: M4-T3 to M4-T5 |
 | M4-T7 | End-to-end tests of `@belisama/vue` (after M3) and of the M5 entry points (after ADR 0005) | Agent | M3, M5 |
 | M4-T8 | MC-5 | Maintainer | M4-T6 |
 
