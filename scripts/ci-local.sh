@@ -11,7 +11,8 @@
 # `lock` re-resolves bun.lock after a manifest change, in the same pinned image; it is not part
 # of `all`, which always installs from the committed lockfile. `install` also builds the
 # end-to-end image (scripts/e2e.Containerfile, ADR 0007) unless its tag exists; `e2e` builds the
-# packages and the end-to-end pages (e2e/pages/) offline, then runs the end-to-end tests in
+# packages, the end-to-end pages (e2e/pages/) and the demo page (dist/demo/, for the automated
+# pre-check of the manual checks in e2e/demo.e2e.ts) offline, then runs the end-to-end tests in
 # headless Chromium, offline, as the image's unprivileged user. `demo` (offline, not part of
 # `all`) builds the demo page (demo/) into dist/demo/ for the manual checks. The M0 spikes and their
 # `spikes` stage were removed at M1-T12 (D-11); Git history keeps them.
@@ -88,7 +89,7 @@ e2e() {
     echo "e2e: no image $E2E_IMAGE: run scripts/ci-local.sh install first" >&2
     return 1
   fi
-  run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun scripts/build-e2e.ts'
+  run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun scripts/build-e2e.ts && bun scripts/build-demo.ts'
   # The image's user `node` (not root) runs the browser; the tree is mounted read-only, so the
   # browser profile and Vite's cache live in the container's /tmp, and Vitest loads its
   # configuration with Vite's runner (the default loader writes a bundle into node_modules).

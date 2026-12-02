@@ -284,7 +284,7 @@ Each transaction maps the range: text typed exactly at its edges stays outside, 
 
 The commands are meant for `editor.run` and `editor.can`, which run them through the composition guard: during a composition nothing is dispatched, and the call runs after `compositionend` against the state of that moment. Used directly as ProseMirror commands with a view (`command(state, dispatch, view)`, for example in a keymap plugin), `applySuggestion` and `applyAll` still go through the guard (`runCommand`) and are queued, and the five others dispatch nothing during a composition: they return `false`. Without a view (`command(state, dispatch)`), nothing is guarded, as for the commands of the main entry. A call without an id acts on the suggestion current when it runs; only a check made during a composition (as `editor.run` makes before queuing the call) binds the current one, so that the queued call acts on what the person saw. A command made once and used again, as in a keymap or a toolbar button whose enabled state is checked before each click, takes the current one each time. The polite live region announces the suggestion the caret enters — "Suggestion: Shorter. Deletes: very long. Inserts: long.", each text cut to 80 characters, or "Out-of-date suggestion: …" — and what is applied, ignored or becomes stale, from the strings `suggestionEntered`, `suggestionsApplied`, `suggestionsIgnored` and `suggestionsStale`. `del` and `ins` carry the meaning for assistive technologies that expose them; the announcements carry it for the others.
 
-**Keys.** No key is bound: most combinations are taken by a browser, a screen reader (Ctrl+Alt+arrows navigate tables in NVDA and JAWS) or a keyboard layout. Give each command a real button, and bind keys if you want them, checked with your users' screen readers and layouts. For example, Alt+Shift with the arrows, `Enter` and `Backspace` (Alt+Shift alone switches the input language on some Windows set-ups: check it):
+**Keys.** No key is bound: most combinations are taken by a browser, a screen reader (Ctrl+Alt with the arrows navigates tables in NVDA and JAWS, and Alt+Shift with the arrows, Home and End in Orca, even in focus mode) or a keyboard layout. Give each command a real button, and bind keys if you want them, checked with your users' screen readers and layouts. For example, Alt+Shift with `PageDown`, `PageUp`, `Enter` and `Backspace` (Alt+Shift alone switches the input language on some Windows set-ups: check it):
 
 <!-- example-prelude
 import type { Editor } from '@belisama/core'
@@ -292,8 +292,8 @@ declare const editor: Editor
 -->
 ```ts
 const keys: Record<string, string> = {
-  ArrowDown: 'nextSuggestion',
-  ArrowUp: 'previousSuggestion',
+  PageDown: 'nextSuggestion',
+  PageUp: 'previousSuggestion',
   Enter: 'applySuggestion',
   Backspace: 'ignoreSuggestion',
 }

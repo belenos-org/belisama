@@ -331,23 +331,39 @@ const hardBreak = defineNode({
 })
 
 /**
- * Whether a style attribute sets a weight that is not bold: `normal`, `lighter` or a number below
- * 500 (the `font-weight` style rule reads 500 and above as bold), `!important` or not.
+ * The last value a style attribute declares for `property`, lower-cased, without `!important`.
+ * Pasted styles are read from the attribute: a Content-Security-Policy without 'unsafe-inline'
+ * for styles keeps them out of the CSSOM, where ProseMirror's style rules look (E2E-P2).
  */
-const normalWeight = (style: string): boolean =>
-  style.split(';').some((declaration) => {
+const declared = (style: string, property: string): string | undefined => {
+  let found: string | undefined
+  for (const declaration of style.split(';')) {
     const [name = '', value = ''] = declaration.split(':')
-    const weight = value
+    if (name.trim().toLowerCase() !== property) continue
+    found = value
       .replace(/!\s*important\s*$/i, '')
       .trim()
       .toLowerCase()
-    return (
-      name.trim().toLowerCase() === 'font-weight' &&
-      (weight === 'normal' ||
-        weight === 'lighter' ||
-        (/^\d+$/.test(weight) && Number(weight) < 500))
-    )
-  })
+  }
+  return found
+}
+
+/**
+ * Whether a style attribute sets a weight that is not bold: `normal`, `lighter` or a number below
+ * 500 (the `font-weight` style rule reads 500 and above as bold), `!important` or not.
+ */
+const normalWeight = (style: string): boolean => {
+  const weight = declared(style, 'font-weight')
+  return (
+    weight === 'normal' ||
+    weight === 'lighter' ||
+    (/^\d+$/.test(weight ?? '') && Number(weight) < 500)
+  )
+}
+
+/** Whether a style attribute sets a bold weight, as the `font-weight` style rule reads it. */
+const boldWeight = (style: string): boolean =>
+  /^(bold(er)?|[5-9]\d{2,})$/.test(declared(style, 'font-weight') ?? '')
 
 /** `**text**`-style rule: replaces the delimited text with the same text under the mark. */
 function markRule(delimiter: string, type: MarkType): InputRule {
@@ -436,6 +452,14 @@ const em = defineMark({
       { tag: 'em' },
       { style: 'font-style=italic' },
       { style: 'font-style=normal', clearMark: (mark) => mark.type.name === 'em' },
+      // The same, read from the attribute when the CSSOM is empty (see `declared`); not consuming,
+      // so the element's other rules still apply.
+      {
+        tag: 'span[style]',
+        consuming: false,
+        getAttrs: (dom) =>
+          declared(dom.getAttribute('style') ?? '', 'font-style') === 'italic' && null,
+      },
     ],
     toDOM: () => ['em', 0],
   },
@@ -458,6 +482,11 @@ const strong = defineMark({
       {
         style: 'font-weight',
         getAttrs: (value) => /^(bold(er)?|[5-9]\d{2,})$/.test(value) && null,
+      },
+      {
+        tag: 'span[style]',
+        consuming: false,
+        getAttrs: (dom) => boldWeight(dom.getAttribute('style') ?? '') && null,
       },
     ],
     toDOM: () => ['strong', 0],

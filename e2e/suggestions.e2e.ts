@@ -63,7 +63,7 @@ describe('suggestions with real key events', () => {
     await add([{ ...shorter, range: { from: 7, to: 16 } }])
     const from = await count('events')
     const announced = await count('announced')
-    await page.press('ArrowDown', ['Alt', 'Shift'])
+    await page.press('PageDown', ['Alt', 'Shift'])
     await page.waitFor(`e2e.announced.length > ${announced}`)
     expect(await page.evaluate(`e2e.announced.slice(${announced})`)).toEqual([
       'Suggestion: Shorter. Deletes: very long. Inserts: short.',
@@ -87,8 +87,8 @@ describe('suggestions with real key events', () => {
     await load(page, doc(p(SENTENCE)), 1)
     await add([shorter, phrase])
     const from = await count('events')
-    await page.press('ArrowDown', ['Alt', 'Shift'])
-    await page.press('ArrowDown', ['Alt', 'Shift'])
+    await page.press('PageDown', ['Alt', 'Shift'])
+    await page.press('PageDown', ['Alt', 'Shift'])
     await page.press('Backspace', ['Alt', 'Shift'])
     expect(await page.evaluate('e2e.pressed.slice(-1)')).toEqual(['ignoreSuggestion:done'])
     expect(await events(from)).toEqual([{ id: 's-2', state: 'ignored' }])

@@ -43,7 +43,7 @@ What the measurements of 2026-12-02 show (facts §1p):
 
 - The pages under test are built by the `e2e` stage, in the pinned Bun image and offline, from `e2e/pages/*.ts` into `dist/e2e/`: hosts of `@belisama/core` and `@belisama/blocks` through their public entries only, with fake pickers and no remote resource, plus the two stylesheets.
 - The driver serves `dist/e2e/` by `Fetch.fulfillRequest` under `https://belisama.test/` (a secure context, so the Clipboard API exists), and records then fails any request outside that origin, for the page and for every target attached automatically (workers, frames); `--network=none` stops WebSockets, which Fetch does not see. A test that would load a remote resource fails, which is also an end-to-end check of principle 4, with its own planted proof (a page that loads `https://example.org/x.png`).
-- The demo (`demo/`) stays the page of the manual checks; the end-to-end pages are smaller and made for assertions.
+- The demo (`demo/`) stays the page of the manual checks; the end-to-end pages are smaller and made for assertions. *Note of 2026-12-02, 18:30 (agent, open to veto):* the `e2e` stage also builds the demo, and `e2e/demo.e2e.ts` pre-checks on it, with the same driver and rules (no foreign request, no exception, no policy violation), what the manual checks MC-1 to MC-5 can have a machine check; the manual session keeps what only a person can do ([manual-checks.md](../reports/manual-checks.md#automated-pre-check)).
 
 ### 5. The tests and their runner
 

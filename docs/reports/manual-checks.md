@@ -22,15 +22,49 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/demo
 
 The page has a Content-Security-Policy that blocks every remote request. Use a French AZERTY layout. Orca starts and stops with Super+Alt+S on GNOME.
 
-## Order of the session (about 1 h 30)
+## Automated pre-check
 
-1. **Chromium, device mode, no screen reader** (about 30 min).
-   1. At 360 × 800, then 768 × 1024, then 1280 × 800, with touch on: MC-1 step 1 (viewports), MC-2 (slash menu, brand and scheme), MC-3 steps 1 to 4 by tap.
-   2. Device mode off, keyboard only: MC-1 step 2 (keyboard), MC-3 steps 1 to 4 by keyboard, MC-1's AZERTY heading keys (`Ctrl-Alt-1` to `Ctrl-Alt-3`).
-   3. Dead keys and, if installed, a desktop IME: MC-1 step 3 (including **Bold in 3 s**).
-   4. Paste: MC-1 step 4 (Word or LibreOffice Writer, Google Docs, a web page).
-2. **Chromium with Orca** (about 30 min): MC-1 step 5, MC-2's screen-reader part, MC-3 step 5, then MC-4 parts A, B and C.
-3. **Firefox with Orca** (about 30 min): MC-4 part B, MC-4 part C step 7, then MC-5.
+Since 2026-12-02 (18:30 CET), `e2e/demo.e2e.ts` runs the machine-checkable part of MC-1 to MC-5 on the built demo (`dist/demo/`, built by the `e2e` stage) in headless Chromium, offline, with the end-to-end driver of ADR 0007; each test names the step it pre-checks. It covers the three viewports with touch emulation (no horizontal scroll after a long URL, taps on the editor, the toolbar, the link panel, the menu options and the pickers), the keyboard path (toolbar roving focus, every shortcut of the tooltips, lists, link panel, pickers, figure fields, suggestion and dictation keys and buttons), compositions through CDP's input-method path (dead-key style `´ é` and `^ ê`, **Bold in 3 s** and a streamed phrase during a composition), native paste of Google Docs-like and hostile HTML, the contrast of text, active option and focus ring for each brand and scheme, and the accessibility tree's names, states and roles.
+
+What it found, both fixed at 19:05 test-first and now passing: Google Docs' bold and italic, which are `font-weight: 700` and `font-style: italic` span styles, were lost when pasted into a page whose Content-Security-Policy forbids inline styles (the demo's), because Chromium keeps a blocked `style` attribute out of the CSSOM — `core` now also reads them from the attribute (a unit test that empties the CSSOM, and the demo's `MC-5 C1`); and the demo asked for `/favicon.ico`, which it does not ship — it now declares a `data:` icon.
+
+## What Orca says, recorded without a screen (2026-12-02, 20:37)
+
+`scripts/manual/orca.sh` (after `scripts/ci-local.sh demo`) runs Orca 50.3 and Chromium 157 (Fedora 44) on private buses, in a headless mutter compositor and a namespace without network, presses the screen-reader steps' keys over CDP, and writes what Orca sent to its speech synthesiser in `dist/orca/transcript.txt` (nothing is heard). Orca speaks French, the workstation's language; the page's strings are English. Results of the run at 20:37 (215 utterances):
+
+- **Focus (MC-1.5, MC-5 A1):** each Tab stop is spoken with its name, role and state, for example *Brand, liste déroulante, belisama (defaults)*; *Undo, bouton grisé, Ctrl+Z*; *Article body, zone de saisie*; *Paragraph, bouton à deux états pressé*; *Dictate, bouton à deux états non pressé*; groups are announced on entry and exit (*History*, *Text style*, *sortie du panneau*). Orca does not say "multi-line" for the editor (it says *zone de saisie*).
+- **Defect found and fixed (20:35):** the review buttons were spoken *Previous Previous (Alt-Shift-ArrowUp)*: the demo's tooltip, generated content shown on `:focus-visible`, joined the name of buttons named by their text. The tooltip's alternative text is now empty (`content: attr(data-tooltip) / ""`), and `e2e/demo.e2e.ts` checks the focused button's name; the run then says *Previous, bouton grisé, <Alt><Shift>ArrowUp* (Orca reads `aria-keyshortcuts` as written).
+- **Slash menu (MC-2):** on `/`, *Insert menu, liste à 13 éléments, Paragraph*, then the polite *Insert menu, 13 results*; each filter or arrow says the list again with its size and the active option (*Insert menu, liste à 5 éléments, Heading 2*), and the polite count follows; Escape: *Menu closed*. The count is said twice (Orca's list size and belisama's live region): left as it is, since other screen readers may not say the list size; open to the maintainer's ear.
+- **Figure fields (MC-3):** *Alternative text, zone de saisie, A green forest in morning light, requis*; emptied and Enter: *Describe the image: the alternative text cannot be empty, saisie non valable*, then *Entrée valide* when restored.
+- **Suggestions (MC-4 A):** *Fake model: 4 suggestions added, 1 refused (anchor)*; *Suggestion: Plainer. Deletes: utilises. Inserts: uses*; *Suggestion applied*; *Suggestion ignored*.
+- **Dictation (MC-4 C):** *Dictation started: phrases go where the caret is now*; *Dictated: The exhibition opens on Friday*; *Dictation ended*.
+- **Not covered by this run:** what a person hears (voice, interruptions), Orca's own commands (browse-mode reading with the arrows, its key echo), Firefox, operating-system dead keys and IMEs.
+
+## Real keys with Orca in Chromium and Firefox (2026-12-02, 21:30)
+
+`scripts/manual/orca.sh chromium` and `scripts/manual/orca.sh firefox` now press the keys through the compositor (`scripts/manual/orca-keys.py`, mutter's `org.gnome.Mutter.RemoteDesktop`, keycodes on a French AZERTY keymap), as a physical keyboard does, so Orca sees them and its own commands run; the page is only read, not typed into. Chromium 157, Firefox 160, Orca 50.3; transcripts in `dist/orca/chromium/transcript.txt` (292 utterances) and `dist/orca/firefox/transcript.txt` (234), run of 21:40.
+
+- **Defect found and fixed (21:40):** Orca takes Alt+Shift with the arrows, Home and End (table navigation, in focus mode too): at 21:29 each Alt+Shift+↓ or ↑ said *Pas dans un tableau.* and the current suggestion did not move. The demo, the e2e page and `core`'s README example now use **Alt+Shift+Page Down / Page Up** (Orca binds only the keypad's Page keys), and `e2e/demo.e2e.ts` checks that no review button's `aria-keyshortcuts` uses Orca's, NVDA's or JAWS's table keys. In Chromium each press now moves and is announced: *Suggestion: Plainer …*, *Suggestion: Shorter …*, *Suggestion: Plainer …*; nothing is typed.
+- **Orca's commands:** browse mode reads the page with Down and moves by heading with H (*Suggestions, en-tête 2*; *Held suggestions (0), en-tête 3*; *Dictation, en-tête 2*); Orca+A switches to *Mode navigation* and back to *Mode focus* in both browsers; keys are echoed (*entrée*, *échap*, *retour arrière*, *alt gauche*; letters too in Firefox).
+- **Changed text (MC-4 A10):** reading a line with a suggestion says *début de suppression … fin de suppression* and *début d'insertion … fin d'insertion*, in both browsers.
+- **AZERTY (MC-1, MC-5 B1):** dead keys give *Une fête naïf ê*; Ctrl+Alt+& and Ctrl+Alt+é make a heading 1 then 2 (Firefox says *en-tête 1*, *en-tête 2*; Chromium says nothing, the document has the `h2`).
+- **Slash menu (MC-2):** the same in both browsers as at 20:37.
+- **Apply and ignore (MC-4 A4, A5):** Chromium says *Suggestion applied.*, *annuler* on Ctrl+Z, then *Suggestion ignored.* Firefox says *Suggestion ignored.*, and Ctrl+Z after Alt+Shift+Enter gives back *belisama demo, en-tête 1*, so the heading suggestion was applied, but *Suggestion applied.* is not said: Orca reads the following line instead.
+- **Open, Firefox only:** only the first Alt+Shift+Page Down says *Suggestion: …*; on the next two presses Orca reads the line the caret enters (*Liste à 2 éléments …*, *sortie de la liste …*) and the polite announcement is not said. As with *Suggestion applied.*, the caret line seems to take its place. Listen for this in the Firefox session before changing anything.
+- **Other notes:** Firefox says the *Brand* and *Colour scheme* labels in browse mode as *cliquable* (they are `<label>` elements, not controls; MC-5 A1 asks that no control is said *clickable*: maintainer to judge). Both browsers read an embedded object (*￼*) after Enter in an empty paragraph and around suggestions (low priority, open). In Firefox the link *A talk* is not a Tab stop, so the script's second Tab reaches *Add hand-written suggestions* and MC-4 runs on those four suggestions rather than the fake model's.
+- **Still for a person:** the voice and interruptions, real IMEs, real paste from Word, LibreOffice Writer and Google Docs, and touch.
+
+## Order of the session (about 45 minutes, since the pre-check)
+
+Only what a machine cannot check is left. Steps the pre-check covers may be skipped; run them if something looks wrong.
+
+1. **Chromium, no screen reader** (about 15 min).
+   1. In device mode at 360 × 800 with touch: a **long press** selects a word, and nothing needs a drag (MC-1 step 1).
+   2. **Your AZERTY layout:** `Ctrl-Alt-1` to `Ctrl-Alt-3` set headings 1 to 3 (MC-1), and MC-4 part B in Chromium.
+   3. **Operating-system dead keys** and, if installed, a desktop IME: MC-1 step 3, including **Bold in 3 s**.
+   4. **Real paste** from Word or LibreOffice Writer, from Google Docs and from a web page (MC-1 step 4).
+2. **Chromium with Orca** (about 10 min, since the recorded run above): listen once to MC-2 and MC-4 A (is the double count annoying? does an announcement cut off speech?), read changed text with Orca's arrows (MC-4 A10: *deletion*, *insertion*); MC-4 part C step 5 (*Commit now* pressed with the **mouse** during a dead key).
+3. **Firefox with Orca** (about 15 min): MC-4 part B and part C step 7, then MC-5 (below).
 
 ## MC-5
 
