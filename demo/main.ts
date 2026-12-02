@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: CECILL-C
-// The demo page, for the manual criteria MC-1 and MC-2 (M1) and MC-3 (M2), built by atomic design
+// The demo page, for the manual criteria MC-1 and MC-2 (M1), MC-3 (M2) and MC-4 (M5), built by atomic design
 // (maintainer's decision of 2026-11-30, 10:17): atoms.ts, molecules.ts and organisms.ts, assembled
 // here into the page template. It is a host of core and blocks through their public entries only
 // (M2-T9): the sample block, the four blocks with fake pickers and a placeholder embed policy
 // (media.ts); the document is shown as JSON, Markdown and server HTML. Plain DOM (D-6: the menu
-// renderer stays in the demo). Offline: no request leaves the page.
+// renderer stays in the demo). Since M5-T6, the suggestion and dictation panels (review.ts), fed by
+// fake sources (fakes.ts). Offline: no request leaves the page.
 import { blocks } from '@belisama/blocks'
 import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
+import { dictationFeature } from '@belisama/core/dictation'
 import { renderHTML } from '@belisama/core/html'
 import { getMarkdown } from '@belisama/core/markdown'
+import { type SuggestionEvent, suggestions } from '@belisama/core/suggestions'
 import { button } from './atoms.ts'
 import {
   fakeEmbedPicker,
@@ -19,6 +22,7 @@ import {
 } from './media.ts'
 import { selectField } from './molecules.ts'
 import { editorToolbar, linkPanel, slashMenu } from './organisms.ts'
+import { dictationPanel, type Panel, speaker, suggestionKeys, suggestionPanel } from './review.ts'
 import { sampleBlock } from './sample-block.ts'
 
 const LONG_URL =
@@ -77,6 +81,12 @@ const CONTENT: NodeJSON = {
       ],
     },
     { type: 'blockquote', content: [paragraph(text('A quote.'))] },
+    paragraph(
+      text(
+        'Suggestions: the fake model utilises plain rules in order to find a number of wordy ' +
+          'phrases and a repeated repeated word. Ask it from the Suggestions panel.',
+      ),
+    ),
     { type: 'test_block', attrs: { title: 'The test block', tone: 'plain' } },
     paragraph(
       text('The blocks: type '),
@@ -195,28 +205,60 @@ delayed.addEventListener('click', () => {
 })
 
 let toolbar: ReturnType<typeof editorToolbar> | undefined
+// The suggestion events of the last action, for the panel's message; and the panels to refresh.
+const events: SuggestionEvent[] = []
+let review: Panel[] = []
+const refresh = () => {
+  for (const panel of review) panel.update()
+}
 editor = createEditor({
   mount,
   content: CONTENT,
   extensions,
+  features: [
+    suggestions({
+      onEvent: (event) => {
+        events.push(event)
+        // After the view update that reported it, never inside it.
+        queueMicrotask(refresh)
+      },
+    }),
+    dictationFeature(),
+  ],
   strings: { editorLabel: 'Article body' },
   onMenu: slashMenu(layer, () => editor),
   onSettled: ({ name, outcome }) => {
     status.textContent = `${name}: ${outcome} after the composition`
+    for (const panel of review) panel.settled?.(name, outcome)
   },
   onChange: (current) => {
     showOutputs(current)
     toolbar?.update()
+    refresh()
   },
 })
 toolbar = editorToolbar(editor, link)
 const bar = document.createElement('div')
 bar.className = 'bar'
 bar.append(toolbar.element, link.element)
-app.append(header, bar, mount, layer, checks, outputs)
+const say = speaker(mount)
+const suggestionReview = suggestionPanel(editor, say, events)
+const dictating = dictationPanel(editor, say)
+review = [suggestionReview, dictating]
+const reviewArea = document.createElement('div')
+reviewArea.className = 'review'
+reviewArea.append(suggestionReview.element, dictating.element)
+suggestionKeys(editor, refresh)
+app.append(header, bar, mount, layer, reviewArea, checks, outputs)
 showOutputs(editor)
 toolbar.update()
-// The toolbar follows the selection too, not only the document.
-const follow = () => toolbar?.update()
+refresh()
+// The toolbar and the panels follow the selection too, not only the document.
+const follow = () => {
+  toolbar?.update()
+  refresh()
+}
 document.addEventListener('selectionchange', follow)
-for (const type of ['keyup', 'mouseup', 'focus']) editor.view.dom.addEventListener(type, follow)
+for (const type of ['keyup', 'mouseup', 'focus', 'compositionend']) {
+  editor.view.dom.addEventListener(type, follow)
+}

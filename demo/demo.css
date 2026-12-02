@@ -452,6 +452,101 @@ summary:focus-visible {
   font: 0.8125rem / 1.5 var(--demo-font-mono);
 }
 
+/* The suggestion and dictation panels (review.ts, M5-T6). The list repeats the diff in text:
+   deletions struck through, insertions underlined, never told apart by colour alone. */
+.review {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.review-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border-radius: calc(var(--belisama-radius) * 1.6);
+  background: var(--belisama-color-surface);
+}
+
+.review-panel h2,
+.review-panel h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.review-panel h3 {
+  font-size: 1rem;
+}
+
+.review-intro,
+.review-keys,
+.review-status,
+.suggestion-empty {
+  margin: 0;
+}
+
+.review-intro,
+.review-keys {
+  color: var(--belisama-color-muted);
+}
+
+.review-status:empty {
+  display: none;
+}
+
+.review-button {
+  border-color: var(--belisama-color-border);
+}
+
+.suggestion-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestion-item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--belisama-color-border) 45%, transparent);
+  border-radius: var(--belisama-radius);
+}
+
+.suggestion-item[aria-current="true"] {
+  border-color: var(--belisama-color-focus);
+  box-shadow: inset 4px 0 0 var(--belisama-color-focus);
+}
+
+.suggestion-head,
+.suggestion-change {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-label {
+  font-weight: 600;
+}
+
+.suggestion-state {
+  color: var(--belisama-color-muted);
+}
+
+.suggestion-item[data-state="stale"] .suggestion-state {
+  font-style: italic;
+}
+
+.suggestion-change del {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.suggestion-change ins {
+  text-decoration: underline 2px;
+}
+
 /* The theme switcher */
 .themes {
   display: flex;

@@ -70,3 +70,86 @@ export function selectField(
   element.append(label(text, id), control)
   return { element, select: control }
 }
+
+/** A titled section of controls (`aria-labelledby` its heading), with an intro and a status line. */
+export function reviewPanel(
+  id: string,
+  title: string,
+  intro: string,
+): { element: HTMLElement; status: HTMLElement } {
+  const element = document.createElement('section')
+  element.className = 'review-panel'
+  element.setAttribute('aria-labelledby', `${id}-title`)
+  const heading = document.createElement('h2')
+  heading.id = `${id}-title`
+  heading.textContent = title
+  const text = document.createElement('p')
+  text.className = 'review-intro'
+  text.textContent = intro
+  // Not a live region: the editor's polite live region announces; this repeats it for the eyes.
+  const status = document.createElement('p')
+  status.className = 'review-status'
+  element.append(heading, text, status)
+  return { element, status }
+}
+
+/** What a held suggestion shows in the list: its label, state, and what it deletes and inserts. */
+export type SuggestionRow = {
+  readonly label?: string | undefined
+  readonly state: 'pending' | 'stale'
+  readonly current: boolean
+  readonly deletes: string
+  readonly inserts: string
+}
+
+/**
+ * One item of the suggestion list, with Apply and Ignore buttons named by their text and the
+ * item's label (`aria-labelledby`), so that the label, untrusted, is never put in an attribute.
+ */
+export function suggestionItem(
+  row: SuggestionRow,
+  index: number,
+): { element: HTMLLIElement; apply: HTMLButtonElement; ignore: HTMLButtonElement } {
+  const element = document.createElement('li')
+  element.className = 'suggestion-item'
+  element.dataset.state = row.state
+  if (row.current) element.setAttribute('aria-current', 'true')
+  const head = document.createElement('p')
+  head.className = 'suggestion-head'
+  const name = document.createElement('span')
+  name.id = `suggestion-${index}-label`
+  name.className = 'suggestion-label'
+  name.textContent = row.label || 'Suggestion'
+  const state = document.createElement('span')
+  state.className = 'suggestion-state'
+  state.textContent = [row.state === 'stale' ? 'out of date' : 'pending', row.current && 'current']
+    .filter(Boolean)
+    .join(', ')
+  head.append(name, ' ', state)
+  const change = document.createElement('p')
+  change.className = 'suggestion-change'
+  const deleted = document.createElement('del')
+  deleted.textContent = row.deletes
+  const inserted = document.createElement('ins')
+  inserted.textContent = row.inserts
+  if (row.deletes) change.append('Deletes ', deleted)
+  if (row.deletes && row.inserts) change.append(', inserts ')
+  else if (row.inserts) change.append('Inserts ')
+  if (row.inserts) change.append(inserted)
+  const actions = document.createElement('div')
+  actions.className = 'panel-actions'
+  const named = (text: string, suffix: string) => {
+    const created = document.createElement('button')
+    created.type = 'button'
+    created.className = 'button button-plain'
+    created.id = `suggestion-${index}-${suffix}`
+    created.textContent = text
+    created.setAttribute('aria-labelledby', `${created.id} ${name.id}`)
+    return created
+  }
+  const apply = named('Apply', 'apply')
+  const ignore = named('Ignore', 'ignore')
+  actions.append(apply, ignore)
+  element.append(head, change, actions)
+  return { element, apply, ignore }
+}
