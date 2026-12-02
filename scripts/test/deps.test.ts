@@ -43,11 +43,12 @@ const vue = (overrides: Partial<WorkspacePackage> = {}): WorkspacePackage => ({
 })
 
 describe('the repository graph', () => {
-  it('FR-G4: allows core exactly the prosemirror-* modules of ADR 0002, section 2', () => {
+  it('FR-G4, NFR-S4: allows core exactly the prosemirror-* modules of ADR 0002, section 2, and prosemirror-changeset (ADR 0005, section 8)', () => {
     const repository = JSON.parse(
       readFileSync(resolve(import.meta.dirname, '../../dependency-graph.json'), 'utf8'),
     ) as Graph
     expect(repository.packages['@belisama/core']?.external).toEqual([
+      'prosemirror-changeset',
       'prosemirror-commands',
       'prosemirror-gapcursor',
       'prosemirror-history',

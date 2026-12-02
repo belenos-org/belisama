@@ -71,7 +71,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | Export | Kind | Description |
 |---|---|---|
 | `createEditor(options)` | function | Mounts an editor in `options.mount` and returns an `Editor`. Throws a `DocumentError` for invalid `content` and a `ConfigurationError` when neither `idPrefix` nor the mount element's `id` is given; in both cases the DOM is untouched. |
-| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `imageProtocols?` (schemes images may use besides `http`, `https`, relative URLs and raster `data:` images, such as `['blob']`; the same four are refused), see [Images](#images), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued during a composition), `onMenu?` (called with the slash menu's `MenuState` each time it changes, for the renderer), `onAnnounce?` (announces a text politely; without it, the editor creates its own visually hidden live region after the editable area and removes it on `destroy`), `features?` (the `Feature`s of entry points such as `suggestions()` of `@belisama/core/suggestions`, in order). |
+| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `imageProtocols?` (schemes images may use besides `http`, `https`, relative URLs and raster `data:` images, such as `['blob']`; the same four are refused), see [Images](#images), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued during a composition), `onMenu?` (called with the slash menu's `MenuState` each time it changes, for the renderer), `onAnnounce?` (announces a text politely; without it, the editor creates its own visually hidden live region after the editable area and removes it on `destroy`), `features?` (the `Feature`s of entry points such as [`suggestions()`](#suggestions-belisamacoresuggestions), in order). |
 | `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `run(name, ...args)` (runs a definition's command: `refused` at once when it does not apply, `queued` during a composition; throws a `ConfigurationError` for an unknown name), `can(name, ...args)` (whether `run` would apply now, without changing anything: the enabled state of a toolbar button), `menu` (the [slash menu](#slash-menu): `state()`, `select(id)`, `close()`), `destroy()`. |
 | `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress: the change runs, in request order, after `compositionend`. |
 | `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). |
@@ -220,6 +220,61 @@ const render = htmlRenderer({ extensions: [note] }) // build once, render many d
 | `HTMLOptions` | type | `extensions`, `headingLevels`, `linkProtocols`, `imageProtocols`, as for `createEditor`. |
 
 Text escapes `&`, `<`, `>` and U+00A0; attribute values are double-quoted and escape `&` and `"`, as the DOM's serialisation does. Void elements have no closing tag. `href` and `cite` are checked against the link list once more, even for a node without a validator; a definition that renders an address from an attribute should still validate it, so that the editor and JSON load refuse it too. Node views are not used.
+
+## Suggestions: `@belisama/core/suggestions`
+
+A separate entry ([ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), milestone M5, in progress): suggestions are data from a person, a rule or a model, which the editor checks, holds and shows as a diff, without changing the document. It loads `prosemirror-changeset`; the main entry does not. Applying, ignoring, moving between suggestions, announcements and styles come with the next task (M5-T3).
+
+<!-- example-prelude
+declare const mount: HTMLElement
+declare function log(text: string): void
+-->
+```ts
+import { createEditor } from '@belisama/core'
+import { suggestions, suggestionsOf } from '@belisama/core/suggestions'
+
+const editor = createEditor({
+  mount,
+  content: {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A very long sentence.' }] }],
+  },
+  features: [suggestions({ onEvent: (event) => log(`${event.id}: ${event.state}`) })],
+})
+editor.run('addSuggestions', [
+  {
+    id: 's-1',
+    range: { from: 3, to: 12 }, // "very long"
+    expected: 'very long', // the text the host saw there, or the suggestion is refused
+    replacement: { text: 'short' },
+    label: 'Shorter',
+  },
+]) // 'done'; then onEvent receives { id: 's-1', state: 'pending' }
+for (const { id, state, deletes, inserts } of suggestionsOf(editor.view.state)) {
+  log(`${id} (${state}): ${deletes} → ${inserts}`)
+}
+```
+
+| Export | Kind | Description |
+|---|---|---|
+| `suggestions(options?)`, `SuggestionsOptions` | function, type | The `Feature` to give `createEditor({ features })`: the suggestion plugin and the command `addSuggestions`. `onEvent?` receives each outcome once, from the plugin view, after the view is updated; applying a state without a view reports nothing. No key is bound. |
+| `addSuggestions` | command | `editor.run('addSuggestions', list)`: checks each payload against the state when it runs and reports each one in its own event. One transaction of plugin metadata only, with `addToHistory: false` and without closing the undo group, so that a suggestion arriving while someone types does not split it. `refused` for an empty list; `queued` during a composition, then checked against the state after it. |
+| `Suggestion` | type | `id` (unique among those held), `range` (`from`, `to`), `expected` (the text the host saw in the range, as `doc.textBetween(from, to, '\n', '\uFFFC')`: a leaf counts as one U+FFFC), `replacement` (exactly one of `{ text }`, `{ inline }` or `{ blocks }`), `label?` (text, cut to 80 characters). |
+| `SuggestionEvent`, `RefusalReason` | type | `{ id, state: 'refused', reason }` or `{ id, state }` with `state` one of `queued`, `applied`, `ignored`, `stale` and `pending`. A payload without a string id is reported with the id `''`. |
+| `SuggestionInfo`, `suggestionsOf(state)` | type, function | The held suggestions in document order (of two starting together, the wider first): `id`, `state` (`pending` or `stale`), `range`, `label?`, `deletes` and `inserts` (texts, leaves as placeholders), `current` (the innermost one holding the caret, else the first). An empty list without the plugin. For controls with real buttons, never inside the editable text. |
+| `SuggestionState` | type | `'pending' \| 'applied' \| 'ignored' \| 'stale'`. |
+
+Replacements:
+
+- `{ text }`: plain text without `\n` or `\r`, replacing a range inside one textblock, with the marks `Transaction.insertText` would give it. A new paragraph is a `blocks` replacement.
+- `{ inline }`: inline nodes as JSON (text with marks, hard breaks, inline atoms), replacing a range inside one textblock.
+- `{ blocks }`: blocks as JSON, replacing a range whose ends lie between blocks of the same parent; `[]` deletes the blocks.
+
+Fragments go through the checks of `setJSON` (schema, validators, image sources and links), and the replacement must insert exactly that slice: ProseMirror would not wrap, split or drop anything. A payload is refused, never shown, with one of the reasons: `shape` (a payload or replacement against these rules), `duplicate` (an id already held, or twice in one list), `range` (outside the document, not whole numbers, reversed, or across an isolating node such as a caption), `mismatch` (`expected` differs), `schema` (what `setJSON` would refuse, or a slice the parent would not take as it is) and `unchanged` (the change would show nothing).
+
+Showing never changes the document and never renders a node: deleted text gets `del.belisama-suggestion-deleted` (a deleted leaf block, the class), inserted text is an `<ins class="belisama-suggestion-inserted" contenteditable="false">` of text only, an inline leaf shows as a placeholder such as `[image: A cat]` (its `leafText`, else its type name and `alt`), and inserted blocks are a `div.belisama-suggestion-inserted-block` between blocks, one paragraph of text per block. So no image, frame or script that a suggestion holds is loaded before it is applied. Marks and attributes count: a changed link target, heading level or image source shows as a change.
+
+Each transaction maps the range: typing at its edges stays outside. When the slice in the range differs from the one it was added on (text, marks or attributes), the suggestion is `stale` — still shown, with the class `belisama-suggestion-stale`, and reported — and it is `pending` again when a change, such as an undo, brings that slice back. A suggestion that only inserts (an empty range) has no slice to compare and stays pending. Overlapping suggestions are allowed. `setJSON` starts a new state, without suggestions.
 
 ## Slash menu
 

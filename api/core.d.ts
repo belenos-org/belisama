@@ -314,7 +314,7 @@ export declare function touchesIsolating(state: EditorState): boolean;
 /** `command`, refused when the selection touches an isolating textblock. */
 export declare const outsideIsolating: (command: Command) => Command;
 // json.d.ts
-import type { Node, Schema } from 'prosemirror-model';
+import { Fragment, type Node, type Schema } from 'prosemirror-model';
 /** The JSON form of a node, as `getJSON` returns it and `setJSON` accepts it. */
 export type NodeJSON = {
     type: string;
@@ -329,6 +329,11 @@ export type NodeJSON = {
 /** Builds a checked document from JSON, or throws a `DocumentError`; unknown nodes and
  * attributes that fail a validator are refused. */
 export declare function documentFromJSON(schema: Schema, json: unknown): Node;
+/**
+ * Builds checked nodes from a JSON list, with the checks of `documentFromJSON` (schema, validators,
+ * resources, link protocols), or throws a `DocumentError`. Where they may go is the caller's check.
+ */
+export declare function fragmentFromJSON(schema: Schema, json: readonly unknown[]): Fragment;
 /** A deep copy: ProseMirror's `toJSON` shares the attribute objects of the live document. */
 export declare const documentToJSON: (doc: Node) => NodeJSON;
 // markdown.d.ts
@@ -488,6 +493,130 @@ export type Strings = {
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;
+// suggestion-check.d.ts
+import { Slice } from 'prosemirror-model';
+import type { EditorState } from 'prosemirror-state';
+import { type Piece } from './suggestion-show.ts';
+export type RefusalReason = 'range' | 'mismatch' | 'shape' | 'schema' | 'duplicate' | 'unchanged';
+/** A suggestion as the plugin holds it. */
+export type Held = {
+    readonly id: string;
+    readonly label: string | undefined;
+    readonly from: number;
+    readonly to: number;
+    /** The slice of the range when it was added: a different one makes the suggestion stale. */
+    readonly kept: Slice;
+    /** What applying it inserts in the range. */
+    readonly slice: Slice;
+    readonly stale: boolean;
+    readonly deletes: string;
+    readonly inserts: string;
+    /** What shows it, relative to `from`, exact while it is pending. */
+    readonly pieces: readonly Piece[];
+    /** Where its pieces are in the document while it is stale, mapped from where they were. */
+    readonly shown?: readonly Piece[] | undefined;
+};
+export type Checked = {
+    readonly held: Held;
+} | {
+    readonly id: string;
+    readonly reason: RefusalReason;
+};
+/**
+ * Checks `payload` against `state`; `ids` holds the ids already taken and gains this one. A
+ * `ConfigurationError` from a definition's render check is a defect of the host and is thrown.
+ */
+export declare function checkSuggestion(state: EditorState, payload: unknown, ids: Set<string>): Checked;
+// suggestion-show.d.ts
+import type { Node } from 'prosemirror-model';
+import type { Mappable, Step } from 'prosemirror-transform';
+import { Decoration } from 'prosemirror-view';
+/** What shows a suggestion: deleted spans and leaf blocks, inserted text and blocks (widgets). */
+export type Piece = {
+    readonly kind: 'deleted' | 'node' | 'inserted' | 'block';
+    readonly from: number;
+    readonly to: number;
+    /** The text of a widget: one line for inserted text, one per block for inserted blocks. */
+    readonly lines?: readonly string[];
+};
+/** The text that stands for a leaf: its `leafText`, else its type name and `alt` attribute. */
+export declare function placeholder(node: Node): string;
+/**
+ * The pieces that show `step` applied to `doc` (giving `after`), relative to `base`; `null` when the
+ * change set is empty, so that nothing is applied that cannot be seen.
+ */
+export declare function piecesOf(doc: Node, after: Node, step: Step, base: number): Piece[] | null;
+export declare const shift: (pieces: readonly Piece[], offset: number) => Piece[];
+/** Maps pieces through a change; those whose content went are dropped. */
+export declare function mapPieces(pieces: readonly Piece[], mapping: Mappable): Piece[];
+/** The decorations of one suggestion's pieces, in document positions. */
+export declare function decorationsOf(pieces: readonly Piece[], id: string, stale: boolean): Decoration[];
+// suggestions.d.ts
+import { type EditorState } from 'prosemirror-state';
+import type { Feature } from './editor.ts';
+import type { NodeJSON } from './json.ts';
+import { type RefusalReason } from './suggestion-check.ts';
+export type { RefusalReason } from './suggestion-check.ts';
+/** A suggestion, as the host gives it; untrusted until checked. */
+export type Suggestion = {
+    /** Unique among the suggestions held; chosen by the host. */
+    readonly id: string;
+    readonly range: {
+        readonly from: number;
+        readonly to: number;
+    };
+    /** The text the host saw in the range: `doc.textBetween(from, to, '\n', '\uFFFC')`. */
+    readonly expected: string;
+    readonly replacement: {
+        readonly text: string;
+    } | {
+        readonly inline: readonly NodeJSON[];
+    } | {
+        readonly blocks: readonly NodeJSON[];
+    };
+    /** Shown and announced as text, cut to 80 characters, for example "Shorter". */
+    readonly label?: string;
+};
+export type SuggestionState = 'pending' | 'applied' | 'ignored' | 'stale';
+/** An outcome, reported to the host's `onEvent` from the plugin view. */
+export type SuggestionEvent = {
+    readonly id: string;
+    readonly state: 'refused';
+    readonly reason: RefusalReason;
+} | {
+    readonly id: string;
+    readonly state: 'queued' | 'applied' | 'ignored' | 'stale' | 'pending';
+};
+/** A held suggestion, as `suggestionsOf` describes it for controls. */
+export type SuggestionInfo = {
+    readonly id: string;
+    readonly state: 'pending' | 'stale';
+    readonly range: {
+        readonly from: number;
+        readonly to: number;
+    };
+    readonly label?: string;
+    /** The text of the range when it was added, leaves as placeholders such as `[image: A cat]`. */
+    readonly deletes: string;
+    /** The text of the replacement, with the same placeholders. */
+    readonly inserts: string;
+    /** Whether the commands act on it when they are given no id. */
+    readonly current: boolean;
+};
+export type SuggestionsOptions = {
+    /** Receives each outcome once, after the view has been updated. */
+    readonly onEvent?: (event: SuggestionEvent) => void;
+};
+/**
+ * The suggestion feature for `createEditor({ features })`: its plugin, and the command
+ * `addSuggestions(list)` for `editor.run`. No key is bound (ADR 0005, section 5).
+ */
+export declare function suggestions(options?: SuggestionsOptions): Feature;
+/**
+ * The held suggestions in document order (of two starting together, the wider first), with the
+ * current one: the innermost holding the caret, else the first. Empty without the plugin.
+ */
+export declare function suggestionsOf(state: EditorState): SuggestionInfo[];
 // urls.d.ts
 /** Whether a link may point to a URL. */
 export type LinkCheck = (url: unknown) => url is string;

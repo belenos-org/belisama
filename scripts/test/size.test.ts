@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // Size, line and bundle-content checks of core (ADR 0002, section 5; M1 specification).
 import { describe, expect, it } from 'vitest'
-import { checkSize, networkApis, type SizeReport } from '../lib/size.ts'
+import { checkSize, networkApis, OWN_ENTRIES, type SizeReport } from '../lib/size.ts'
 
 const bundle = (overrides: Partial<SizeReport['bundles'][number]> = {}) => ({
   name: '.',
@@ -83,6 +83,51 @@ describe('checkSize', () => {
     expect(checkSize({ bundles: [bundle({ name: './html', code })], codeLines: 10 })).toEqual([
       './html: names network APIs: fetch, XMLHttpRequest, WebSocket, EventSource, sendBeacon',
     ])
+  })
+})
+
+describe('the suggestions entry (ADR 0005, section 8)', () => {
+  const changeset =
+    'node_modules/.bun/prosemirror-changeset@2.4.6/node_modules/prosemirror-changeset/dist/index.js'
+
+  it('NFR-S1: refuses ./suggestions above 15 KB', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './suggestions', gzip: 15_000, inputs: [changeset] }),
+        bundle({ name: './suggestions', gzip: 15_001, inputs: [changeset] }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './suggestions: 15001 bytes minified and gzip -9, above the target of 15000',
+    ])
+  })
+
+  it('FR-SU24: refuses prosemirror-changeset in any bundle but ./suggestions', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ inputs: [changeset] }),
+        bundle({ name: './markdown', inputs: [changeset] }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '.: contains prosemirror-changeset, which only ./suggestions may load',
+      './markdown: contains prosemirror-changeset, which only ./suggestions may load',
+    ])
+  })
+
+  it('NFR-S3: counts the lines of ./suggestions apart, against its own budget of 900', () => {
+    expect(
+      checkSize({ bundles: [], codeLines: 3_000, entryLines: { './suggestions': 900 } }),
+    ).toEqual([])
+    expect(
+      checkSize({ bundles: [], codeLines: 3_000, entryLines: { './suggestions': 901 } }),
+    ).toEqual(['./suggestions sources: 901 code lines, above the target of 900'])
+  })
+
+  it('NFR-S3: an entry with its own budget is measured apart, with the modules of . external', () => {
+    expect(OWN_ENTRIES).toEqual(['./suggestions'])
   })
 })
 

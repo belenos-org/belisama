@@ -30,6 +30,10 @@
       "types": "./dist/html.d.ts",
       "default": "./dist/html.js"
     },
+    "./suggestions": {
+      "types": "./dist/suggestions.d.ts",
+      "default": "./dist/suggestions.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [
@@ -41,6 +45,7 @@
     "LICENSE.fr"
   ],
   "dependencies": {
+    "prosemirror-changeset": "^2.4.6",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-gapcursor": "^1.4.1",
     "prosemirror-history": "^1.5.2",

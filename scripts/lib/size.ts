@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: CECILL-C
 // Size, line and bundle-content rules of core (ADR 0002, section 5; M1 specification NFR-2,
-// NFR-3, FR-M3, FR-G5). Pure functions; scripts/check-size.ts measures and calls them.
+// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1, NFR-S3, FR-SU24). Pure functions; scripts/check-size.ts measures and calls them.
 
 export type SizeReport = {
   /** One bundle per JavaScript entry of core, plus `. + ./markdown` when both exist. */
   bundles: Array<{ name: string; gzip: number; inputs: string[]; code: string }>
-  /** Code lines of packages/core/src, counted as in the spike. */
+  /** Code lines of the modules of core's existing entries, counted as in the spike. */
   codeLines: number
+  /** Code lines of the modules of each entry with its own budget (ADR 0005, section 8). */
+  entryLines?: Readonly<Record<string, number>>
 }
 
 /** Bytes, minified and gzip -9, as measured by the spike (ADR 0002, section 5). */
@@ -15,11 +17,24 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '. + ./markdown': 140_000,
   /** blocks' own code, core and ProseMirror excluded (ADR 0004, section 11; NFR-B2). */
   '@belisama/blocks .': 15_000,
+  /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */
+  './suggestions': 15_000,
 }
-/** Code lines of core at the M1 exit (ADR 0002, section 5). */
+/** Code lines of core at the M1 exit (ADR 0002, section 5), for the modules of its existing entries. */
 export const LINE_TARGET = 3_000
+/**
+ * Entries with their own line budget (ADR 0005, section 8): measured with the modules shipped by
+ * `.` and the ProseMirror modules that `.` loads left out, so that their numbers are their own.
+ */
+export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = { './suggestions': 900 }
+export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 
-const MARKDOWN_MODULES = ['prosemirror-markdown', 'markdown-it']
+/** Modules that only one entry may load (FR-M3, FR-SU24). */
+const ENTRY_MODULES: Readonly<Record<string, string>> = {
+  'prosemirror-markdown': './markdown',
+  'markdown-it': './markdown',
+  'prosemirror-changeset': './suggestions',
+}
 const NETWORK_APIS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon']
 
 /** The network API names that `code` contains as whole identifiers or strings (FR-G5). */
@@ -34,11 +49,9 @@ export function checkSize(report: SizeReport): string[] {
     if (target !== undefined && gzip > target) {
       violations.push(`${name}: ${gzip} bytes minified and gzip -9, above the target of ${target}`)
     }
-    if (!name.includes('./markdown')) {
-      for (const module of MARKDOWN_MODULES) {
-        if (inputs.some((input) => input.split('/').includes(module))) {
-          violations.push(`${name}: contains ${module}, which only ./markdown may load`)
-        }
+    for (const [module, entry] of Object.entries(ENTRY_MODULES)) {
+      if (!name.includes(entry) && inputs.some((input) => input.split('/').includes(module))) {
+        violations.push(`${name}: contains ${module}, which only ${entry} may load`)
       }
     }
     const apis = networkApis(code)
@@ -48,6 +61,12 @@ export function checkSize(report: SizeReport): string[] {
     violations.push(
       `core sources: ${report.codeLines} code lines, above the target of ${LINE_TARGET}`,
     )
+  }
+  for (const [entry, lines] of Object.entries(report.entryLines ?? {})) {
+    const target = ENTRY_LINE_TARGETS[entry]
+    if (target !== undefined && lines > target) {
+      violations.push(`${entry} sources: ${lines} code lines, above the target of ${target}`)
+    }
   }
   return violations
 }
