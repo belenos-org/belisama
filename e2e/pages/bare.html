@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CECILL-C -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- A bare editable element, without belisama, for the smoke checks of the CDP methods. -->
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <!-- No icon: Chromium would request /favicon.ico. -->
+    <link rel="icon" href="data:,">
+    <title>bare page</title>
+  </head>
+  <body>
+    <h1>Bare page</h1>
+    <div id="bare" contenteditable="true">ab</div>
+    <script src="./bare.js"></script>
+  </body>
+</html>

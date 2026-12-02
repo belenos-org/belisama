@@ -25,7 +25,7 @@ Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering 
    scripts/ci-local.sh all
    ```
 
-   It runs, in pinned containers and offline after install: the DCO check, format and lint (Biome), type-checking, the licence (with the `@tiptap-pro` and registry rules), SPDX, dependency-graph, network-API and workflow checks, `bun test`, and Vitest on Node with coverage. Each stage can be run alone: `dco`, `install`, `check`, `test-bun`, `test-node`.
+   It runs, in pinned containers and offline after install: the DCO check, format and lint (Biome), type-checking, the licence (with the `@tiptap-pro` and registry rules), SPDX, dependency-graph, network-API and workflow checks, `bun test`, Vitest on Node with coverage, and the end-to-end tests in headless Chromium (`e2e`; `install` builds their image once, from `scripts/e2e.Containerfile`). Each stage can be run alone: `dco`, `install`, `check`, `test-bun`, `test-node`, `e2e`.
 5. **Write commits that are small and focused.** Use an imperative English subject, and add the `Signed-off-by` line.
 
 ## The Vue adapter

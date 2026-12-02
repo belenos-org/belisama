@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "check": "biome ci . && bun run build && bun run typecheck && bun run readmes && bun run api && bun run size && bun run packed && bun run changesets && bun run licences && bun run spdx && bun run deps && bun run network && bun run workflow",
-    "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/core/tsconfig.test.json && tsc -p packages/blocks/tsconfig.json && tsc -p packages/blocks/tsconfig.test.json && tsc -p packages/ai/tsconfig.json && tsc -p packages/ai/tsconfig.test.json && tsc -p tsconfig.json && tsc -p demo/tsconfig.json && tsc -p scripts/tsconfig.json",
+    "typecheck": "tsc -p packages/core/tsconfig.json && tsc -p packages/core/tsconfig.test.json && tsc -p packages/blocks/tsconfig.json && tsc -p packages/blocks/tsconfig.test.json && tsc -p packages/ai/tsconfig.json && tsc -p packages/ai/tsconfig.test.json && tsc -p tsconfig.json && tsc -p demo/tsconfig.json && tsc -p scripts/tsconfig.json && tsc -p e2e/tsconfig.json && tsc -p e2e/pages/tsconfig.json",
     "build": "bun scripts/build.ts",
     "api": "bun scripts/check-api.ts",
     "size": "bun scripts/check-size.ts",
