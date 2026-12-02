@@ -181,4 +181,20 @@ describe('guardComposition', () => {
     expect(settled).toEqual([{ name: 'stale', outcome: 'refused' }])
     guard.destroy()
   })
+
+  it('FR-SU14: a queued change that runs another change through the guard runs it at once, before the next queued one', async () => {
+    const editor = open()
+    const order: string[] = []
+    const guard = guardComposition(editor.view, ({ name }) => order.push(`settled ${name}`))
+    compose(editor, 'compositionstart')
+    guard.run('first', () => {
+      order.push('first')
+      return guard.run('inner', () => order.push('inner') > 0) === 'done'
+    })
+    guard.run('second', () => order.push('second') > 0)
+    compose(editor, 'compositionend')
+    await settle()
+    expect(order).toEqual(['first', 'inner', 'settled first', 'second', 'settled second'])
+    guard.destroy()
+  })
 })

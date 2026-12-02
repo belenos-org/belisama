@@ -39,12 +39,21 @@ export function guardComposition(
   onSettled?: (settled: Settled) => void,
 ): CompositionGuard {
   const queue: Queued[] = []
+  // A queued change may run another one through the guard (runCommand): that one runs at once,
+  // as part of it, and the changes queued after it wait for their turn.
+  let flushing = false
   const flush = () => {
-    while (!view.composing && queue.length > 0) {
-      const { name, change } = queue.shift() as Queued
-      // Run the change first: an optional call would skip its argument without a listener.
-      const outcome: Outcome = change() ? 'done' : 'refused'
-      onSettled?.({ name, outcome })
+    if (flushing) return
+    flushing = true
+    try {
+      while (!view.composing && queue.length > 0) {
+        const { name, change } = queue.shift() as Queued
+        // Run the change first: an optional call would skip its argument without a listener.
+        const outcome: Outcome = change() ? 'done' : 'refused'
+        onSettled?.({ name, outcome })
+      }
+    } finally {
+      flushing = false
     }
   }
   // Registered after ProseMirror's own listeners (the view exists already) and run in a
