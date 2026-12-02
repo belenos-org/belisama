@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CECILL-C -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- The end-to-end page of the M5 entry points, suggestions and dictation (ADR 0007, section 4): nothing leaves the page. -->
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <!-- No icon: Chromium would request /favicon.ico. -->
+    <link rel="icon" href="data:,">
+    <title>belisama end-to-end review page</title>
+    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./blocks.css">
+  </head>
+  <body>
+    <button id="before" type="button">Before</button>
+    <main id="article"></main>
+    <button id="after" type="button">After</button>
+    <script src="./review.js"></script>
+  </body>
+</html>
