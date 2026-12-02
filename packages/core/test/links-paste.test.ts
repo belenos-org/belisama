@@ -107,6 +107,17 @@ describe('paste', () => {
     }
     expect(rule?.getAttrs?.(b('font-weight:normal;'))).toBe(false)
     expect(rule?.getAttrs?.(b('color: red; FONT-WEIGHT : Normal'))).toBe(false)
+    // Any weight that is not bold, as the `font-weight` style rule reads them (below 500).
+    for (const style of [
+      'font-weight: normal !important',
+      'font-weight:400',
+      'font-weight: lighter',
+      'font-weight: 300 ! IMPORTANT',
+    ]) {
+      expect(rule?.getAttrs?.(b(style)), style).toBe(false)
+    }
+    expect(rule?.getAttrs?.(b('font-weight: 700 !important'))).toBeNull()
+    expect(rule?.getAttrs?.(b('font-weight: bolder'))).toBeNull()
     expect(rule?.getAttrs?.(b('mso-bidi-font-weight:normal'))).toBeNull()
     expect(rule?.getAttrs?.(b('font-weight: bold'))).toBeNull()
     expect(rule?.getAttrs?.(document.createElement('b'))).toBeNull()

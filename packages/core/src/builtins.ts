@@ -330,11 +330,23 @@ const hardBreak = defineNode({
   keymap: { 'Shift-Enter': insertHardBreak, 'Mod-Enter': insertHardBreak },
 })
 
-/** Whether a style attribute sets `font-weight: normal`. */
+/**
+ * Whether a style attribute sets a weight that is not bold: `normal`, `lighter` or a number below
+ * 500 (the `font-weight` style rule reads 500 and above as bold), `!important` or not.
+ */
 const normalWeight = (style: string): boolean =>
   style.split(';').some((declaration) => {
     const [name = '', value = ''] = declaration.split(':')
-    return name.trim().toLowerCase() === 'font-weight' && value.trim().toLowerCase() === 'normal'
+    const weight = value
+      .replace(/!\s*important\s*$/i, '')
+      .trim()
+      .toLowerCase()
+    return (
+      name.trim().toLowerCase() === 'font-weight' &&
+      (weight === 'normal' ||
+        weight === 'lighter' ||
+        (/^\d+$/.test(weight) && Number(weight) < 500))
+    )
   })
 
 /** `**text**`-style rule: replaces the delimited text with the same text under the mark. */
