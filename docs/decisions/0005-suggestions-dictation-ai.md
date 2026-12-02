@@ -153,5 +153,5 @@ An independent, read-only review of the version of 16:50 (`ea177af`, delegated a
 
 ## Follow-ups
 
-- M5 specification and criteria in the [plan](../context/plan.md#m5--specification-proposed), once this ADR is accepted.
+- M5 specification and criteria in the [plan](../context/plan.md#m5--specification), once this ADR is accepted.
 - An amendment adding `@belisama/ai/lugos` once `@lugos/core` is on npm, if the maintainer wants it.

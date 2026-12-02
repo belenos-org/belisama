@@ -377,20 +377,91 @@ End-to-end criteria run in Chromium (ADR 0007), offline, in the `e2e` stage; eac
 
 M4 exits when every E2E criterion and DOC-1 have a green test, DOC-2 is written and reviewed, M4-T7 is done for what exists, MC-5 is recorded and the maintainer accepts the M4 report.
 
-## M5 — specification (proposed)
+## M5 — specification
 
-M5 starts with [ADR 0005](../decisions/0005-suggestions-dictation-ai.md), **proposed** on 2026-11-30 at 16:50 and revised at 16:57 after an independent review (the maintainer asked at 16:36 to start M5 as soon as possible). Its criteria IDs (FR-S…, FR-D…, FR-AI…) are written here once the ADR has been reviewed and accepted.
+**Status: written by the agent** on 2026-12-02 at 07:46 CET, strictly from [ADR 0005](../decisions/0005-suggestions-dictation-ai.md) sections 1 to 8, which the maintainer **accepted** on 2026-12-02 at 07:30 ("ADR 0005: accepté"); M5's implementation starts. The suggestion criteria are named **FR-SU…** rather than FR-S…, because FR-S1 already names the base schema of M1 and a test name must lead to one criterion ([decisions](decisions.md), 2026-12-02 07:46).
+
+### Goal
+
+A host can show **suggestions** as a diff in the text — from a person, a rule or a model — and apply or ignore them, and insert **dictated text** at the caret, with `core` alone, no network and no AI SDK (E5, E6). An optional package, `@belisama/ai`, turns a model's structured answer and a transcript into that data through ports the host supplies.
+
+### Scope
+
+1. **`@belisama/core/suggestions`** (ADR 0005, sections 1 to 5): the `Suggestion` data and its validation with typed refusal reasons; showing through `prosemirror-changeset` decorations with belisama's own token encoder; mapping and staleness by slice comparison; overlaps; the commands `addSuggestions`, `applySuggestion`, `ignoreSuggestion`, `nextSuggestion`, `previousSuggestion`, `applyAll`, `ignoreAll`, through the composition guard; `SuggestionEvent` outcomes; announcements; `suggestionsOf(state)`; styles.
+2. **`@belisama/core/dictation`** (section 6): `dictation(editor)` and its controller (`interim`, `commit`, `cancel`), with a mapped bookmark.
+3. **`@belisama/ai`** (section 7): `answerSchema`, `suggestFrom`, `requestSuggestions` and `dictateFrom` through host ports; README adapters for lugos's ports.
+4. **Amendments and gates** (section 8): `prosemirror-changeset` declared `^2.4.6` and locked at 2.4.6 for `./suggestions` only; the size and line budgets of the new entries; `dependency-graph.json` gains `@belisama/ai` → `@belisama/core`; the network check covers `ai`.
+5. **Demo** with a fake suggestion source and fake dictated text, offline; READMEs; MC-4 for the maintainer.
+
+### Non-goals
+
+Persistent suggestion marks or suggestions that survive saving (ADR 0005 section 9); default keys for the suggestion commands; speech recognition or audio capture in belisama; prompts, providers or acceptance policies of belisama's own (principle 12); a dependency on `@lugos/*` while lugos is unpublished; real-time collaboration; Vue controls (M5-T7, the maintainer's).
+
+### Criteria
+
+Automated, on happy-dom under Bun and Node, offline; each has at least one test whose name starts with its ID. "The plugin" is the suggestion plugin installed in an editor; "a payload" is a value given to `addSuggestions`, untrusted.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| FR-SU1 | Valid payloads of each replacement kind — `text` inside one textblock, `inline` nodes (text with marks, a hard break, an inline atom) inside one textblock, `blocks` between blocks of one parent — with `expected` equal to `doc.textBetween(from, to, '\n', '\uFFFC')`, and a label longer than 80 characters | `addSuggestions(list)` runs | Each is held as `pending` with its range, kept slice and label cut to 80 characters; the document is unchanged; one `pending` event per item |
+| FR-SU2 | Payloads that break a rule: not an object, an id that is not a non-empty string, a range that is not two numbers, a replacement of no kind or of two kinds, a label or `expected` that is not a string | They are added | Each is refused with the reason `shape`, reported in its own event, never held nor shown; valid items of the same list are held |
+| FR-SU3 | A range outside the document, reversed, not whole numbers, or crossing an isolating node's boundary (a caption) | It is added | Refused with `range` |
+| FR-SU4 | An `expected` that differs from the range's text, including a leaf read as U+FFFC and two ranges whose plain text reads alike | It is added | Refused with `mismatch`, never shown; `stale` is never used for it |
+| FR-SU5 | A `text` replacement holding `\n` or `\r`, a `text` or `inline` range spanning blocks, a `blocks` range whose ends are not between blocks of one parent, block nodes in `inline`, inline nodes in `blocks` | It is added | Refused with `shape` |
+| FR-SU6 | Fragments with an unknown node, mark or attribute, a node or mark its validator refuses, a hostile image source or link, or content the parent would not take as it is (ProseMirror would wrap, split or drop it) | They are added | Refused with `schema`; they are read by an internal `fragmentFromJSON` with the same checks as `setJSON`, and only a replace that inserts exactly that slice is accepted |
+| FR-SU7 | An id already held, or twice in one list; a replacement identical to the range | They are added | Refused with `duplicate`, then with `unchanged` |
+| FR-SU8 | Pending suggestions that delete, insert and replace text, inline leaves and blocks | They are shown | Deleted spans are inline decorations `del.belisama-suggestion-deleted` on the current text; inserted text is an `<ins class="belisama-suggestion-inserted" contenteditable="false">` widget holding text only; an inline leaf shows as a text placeholder such as `[image: A cat]` (its `leafText`, else its type name and `alt`); inserted blocks are `div.belisama-suggestion-inserted-block` widgets at block boundaries, one paragraph of text per block; the document, its JSON and the history are unchanged (invariant 1) |
+| FR-SU9 | Replacements that change only a mark's attribute (a link's target), a node's attribute (a heading level) or an image's source | They are added | Each shows as a change: belisama's token encoder includes marks with their attributes and nodes with theirs; a replacement whose change set is empty is refused with `unchanged` |
+| FR-SU10 | A suggestion inserting a figure-like node (an `img` in its `toDOM`, an image resource) and an embed-like one (a link resource), defined in the tests | It is shown | No `img`, `iframe`, `video`, `audio`, `source`, `link` or `script` element is created and no `toDOM` of the inserted nodes runs (principle 4) |
+| FR-SU11 | A pending suggestion | Text is typed before it, after it, exactly at either edge, and inside it; a mark or an attribute changes inside it; the change is undone | Typing outside or at an edge moves its range (`from` mapped with association 1, `to` with −1) and keeps it `pending`; any change of the slice in the range, marks and attributes included (`Slice.eq`), makes it `stale`, still shown with the class `belisama-suggestion-stale`, with a `stale` event; restoring the kept slice makes it `pending` again, with a `pending` event |
+| FR-SU12 | Two overlapping suggestions | They are added, then one is applied | Both are held and shown; applying one makes the other `stale` through the same comparison |
+| FR-SU13 | Text being typed (an open undo group) | A suggestion is added, ignored, or the current one moves | One transaction carries only the plugin's metadata, with `addToHistory: false` and without `closeHistory`; one undo still removes the typed text as one step |
+| FR-SU14 | A composition in progress | `addSuggestions`, `applySuggestion`, `ignoreSuggestion`, `nextSuggestion`, `previousSuggestion`, `applyAll` and `ignoreAll` run | Each returns `queued` and dispatches nothing (invariant 3); after `compositionend` each runs against the then current state and checks its preconditions again; a suggestion that became stale meanwhile is refused at apply |
+| FR-SU15 | A pending suggestion | It is applied by id and as the current one | One transaction replaces the range, run as `applySuggestion:<id>` through `runCommand`, as one undo step (invariant 2, asserted in every apply test); the slice is checked again first; a stale one is refused; undo restores the text and the suggestion does not come back |
+| FR-SU16 | A pending suggestion | It is ignored | Its decorations go; the document is untouched; an `ignored` event |
+| FR-SU17 | A host's `onEvent` callback | Suggestions are refused, queued, applied, ignored, become stale and pending again; a state is applied without a view | Each outcome reaches the callback once, as a `SuggestionEvent`, from the plugin view's `update`; `addSuggestions` reports each item separately; the pure state `apply` emits nothing |
+| FR-SU18 | Several pending suggestions, some overlapping | `applyAll`, then `ignoreAll`, run | `applyAll` takes the pending ones in descending position, skips those overlapping one already taken (they become stale), and forms one transaction and one undo step; `ignoreAll` removes every pending one in one state-only transaction |
+| FR-SU19 | The seven commands | They run through `editor.run` and `editor.can`; every key is pressed | They behave as above; none is bound to a key; without an id they act on the current suggestion: the one last reached by next or previous while the caret is still inside it, else the innermost one holding the caret, else the first in document order |
+| FR-SU20 | The polite live region and host strings | The caret enters a suggestion; one is applied, ignored, becomes stale | "Suggestion: label. Deletes: …. Inserts: …." with each text cut to 80 characters, then the apply, ignore and stale announcements, all through the live region and from new `Strings` entries with English defaults; with the host's strings, no default text appears |
+| FR-SU21 | Labels and texts holding markup (`<img src=x onerror=…>`, `<script>`) | They are shown, announced and returned | They appear as text only (`textContent`, the announcer), never as elements nor in an attribute |
+| FR-SU22 | Suggestions in each state | `suggestionsOf(state)` is called | It returns, in document order, each held suggestion's id, state, range, label, the text it deletes and the text it inserts, and which is current; an empty list on a state without the plugin; nothing in the state changes |
+| FR-SU23 | The stylesheet | FR-Y1's checker reads it | It passes; component tokens `--belisama-suggestion-deleted-*` and `--belisama-suggestion-inserted-*` read semantic ones; deletions are struck through and insertions have a background and a bottom border (not colour alone, WCAG 1.4.1) |
+| FR-SU24 | The entries of `core` | They are bundled and imported | `./suggestions` alone loads `prosemirror-changeset`; the main entry contains none of its modules; importing `./suggestions` has no side effect (FR-G1) |
+| FR-D1 | A dictation controller | `interim(text)` runs, twice | A text widget at the insertion point shows the latest text; the document and the history are unchanged; the transaction is state-only (`addToHistory: false`) |
+| FR-D2 | Typed text, then dictation | `commit(text)` runs, then undo | The text is inserted in one transaction and the interim widget goes; undo removes the dictated phrase only (one undo step per commit, closed on both sides) |
+| FR-D3 | An interim text | `cancel()` runs | The widget goes; the document is unchanged; state-only transaction |
+| FR-D4 | The bookmark, with a caret, a text selection, a node selection (a figure, an embed), and text edited elsewhere meanwhile | Dictation starts, the document changes, then `commit` runs | The bookmark comes from the selection at the start and after each commit and is mapped through every transaction; a text selection is replaced as typing would; a node selection is never replaced: the text goes after the node; a bookmark outside a textblock inserts at the nearest valid text position |
+| FR-D5 | Text holding `\n` or `\r` | It is committed | Refused, nothing inserted; other text is inserted exactly as received |
+| FR-D6 | A composition in progress | `interim` and `commit` run | `interim` is dropped; `commit` is queued by the guard and inserts after `compositionend` at the bookmark mapped through the composition |
+| FR-D7 | The sources and bundle of `./dictation` | The network and size checks run | No audio capture, recogniser or network API is named |
+| FR-AI1 | `answerSchema` | It is read | A JSON Schema for a list of `{ quote, replacement, label? }` |
+| FR-AI2 | Untrusted answers (not a list, missing fields, extra types) and quotes found once, never, twice, across textblocks, or equal only after NFC normalisation | `suggestFrom(answer, state)` runs | Malformed answers are refused; a quote found exactly once after NFC normalisation inside one textblock becomes a `Suggestion` whose range comes from walking the textblock's text nodes; zero or several matches are refused with `anchor`; positions given by a model are never used |
+| FR-AI3 | A host `ask` port (fake, offline) and an abort signal | `requestSuggestions({ ask, instructions, state, range?, signal })` runs | The request holds the host's instructions, the text to work on and `answerSchema`; the answer goes through `suggestFrom`; the signal reaches the port |
+| FR-AI4 | A host `transcribe` port (fake) and a dictation controller | `dictateFrom(transcribe, audio, controller)` runs | The port receives the audio; the text of its result is committed to the controller |
+| FR-AI5 | `@belisama/ai`'s sources, manifest and README | The checks run | No network API (`NETWORK_FREE_PACKAGES` includes `ai`); its only `@belisama/*` edge is `@belisama/core` in `dependency-graph.json`; no `@lugos/*` and no AI SDK; the README's lugos adapters are type-checked (DOC-1) |
+
+- **NFR-S1. Size** of `./suggestions`: at most **15 KB** minified and gzip -9 with `prosemirror-changeset`, measured with the modules already shipped by `.` and the other `prosemirror-*` modules external, so that the number is its own (ADR 0005 section 8).
+- **NFR-S2. Size** of `./dictation`: at most **3 KB**, measured the same way; `@belisama/ai`: at most **8 KB** of its own code.
+- **NFR-S3. Code lines:** `./suggestions` at most **900**, `./dictation` at most **200**, each counted apart; the **3,000** of NFR-3 keeps applying to the modules of `core`'s existing entries.
+- **NFR-S4. Dependency:** `prosemirror-changeset` declared `^2.4.6` and locked at 2.4.6 (ADR 0006 section 2), MIT, imported only by the modules of `./suggestions`, listed in `dependency-graph.json`.
+- **NFR-S5.** `core` keeps NFR-1 (coverage), its new entries included, and NFR-2 and NFR-3 for its existing entries.
+
+**Manual criterion MC-4** (maintainer, on the demo): keyboard review of suggestions with a screen reader; the demo's opt-in keys on AZERTY; dictation during a composition with dead keys. NVDA on Windows is not available on the workstation: its key conflicts are avoided by shipping no default keys, and the remaining risk is recorded.
+
+### Tasks
 
 | Task | Content | Owner | Depends on |
 |---|---|---|---|
-| M5-T1 | ADR 0005, independently reviewed — proposed at 16:50, reviewed (reject as written), revised at 16:57; waits for the maintainer's acceptance | Agent; acceptance by the maintainer | — |
-| M5-T2 | `core/suggestions`: data, validation, show (changeset decorations), map and staleness | Agent | M5-T1 accepted |
-| M5-T3 | Apply, ignore, outcomes, compositions, keyboard, announcements, styles | Agent | M5-T2 |
-| M5-T4 | `core/dictation` | Agent | M5-T1 accepted |
-| M5-T5 | `@belisama/ai`: answer schema, text anchoring, `requestSuggestions` and `dictateFrom` through host ports; README adapters for lugos | Agent | M5-T2, M5-T4 |
+| M5-T1 | ADR 0005, independently reviewed — proposed at 16:50, reviewed (reject as written), revised at 16:57; **done**: accepted by the maintainer on 2026-12-02 at 07:30; this specification written at 07:46 | Agent; acceptance by the maintainer | — |
+| M5-T2 | `core/suggestions`: data, validation, show (changeset decorations), map and staleness (FR-SU1 to FR-SU11; the adding parts of FR-SU12, FR-SU13, FR-SU17 and FR-SU21; FR-SU22; FR-SU24; NFR-S1, NFR-S3 and NFR-S4) | Agent | M5-T1 accepted |
+| M5-T3 | Apply, ignore, outcomes, compositions, keyboard, announcements, styles (what M5-T2 leaves of FR-SU12 to FR-SU23) | Agent | M5-T2 |
+| M5-T4 | `core/dictation` (FR-D1 to FR-D7, NFR-S2, NFR-S3) | Agent | M5-T1 accepted |
+| M5-T5 | `@belisama/ai`: answer schema, text anchoring, `requestSuggestions` and `dictateFrom` through host ports; README adapters for lugos (FR-AI1 to FR-AI5, NFR-S2) | Agent | M5-T2, M5-T4 |
 | M5-T6 | Demo with a fake suggestion source and fake dictation; READMEs; gates; independent judge; M5 report | Agent | M5-T3, M5-T4 |
 | M5-T7 | Vue suggestion controls | Maintainer | M5-T3, M3 |
 | M5-T8 | MC-4 (keyboard and screen-reader review of suggestions, default keys on AZERTY, dictation during a composition) | Maintainer | M5-T6 |
+
+M5 exits when every criterion above has a green test under both runners, NFR-S1 to NFR-S5 hold, MC-4 is recorded and the maintainer accepts the M5 report.
 
 ## Publication readiness
 
