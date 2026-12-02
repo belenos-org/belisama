@@ -3,10 +3,10 @@
 // data from a person, a rule or a model, checked and held by a plugin, shown as a diff in
 // decorations and never changing the document until applied. Each transaction maps them; a
 // suggestion whose range no longer holds the slice it was added on is stale until its whole range
-// holds it again, or until an undo restores the span its deleted edges were in.
+// holds it again, and one whose edge was deleted until undos reverse exactly what was done there.
 // Applying is one undo step through the composition guard; ignoring and moving between them are
 // state-only. No key is bound: hosts bind their own (ADR 0005, section 5).
-import type { Node } from 'prosemirror-model'
+import { type Node, Slice } from 'prosemirror-model'
 import {
   type Command,
   type EditorState,
@@ -16,7 +16,7 @@ import {
   TextSelection,
   type Transaction,
 } from 'prosemirror-state'
-import { type Mapping, ReplaceStep } from 'prosemirror-transform'
+import { ReplaceStep } from 'prosemirror-transform'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import type { Feature, FeatureContext } from './editor.ts'
 import type { NodeJSON } from './json.ts'
@@ -108,32 +108,48 @@ type Meta = {
 const KEY = new PluginKey<Value>('belisama-suggestions')
 const NONE: readonly SuggestionEvent[] = Object.freeze([])
 
-/** Lost for good: no span has a negative size, so no undo brings it back. */
-const GONE: Lost = Object.freeze({ size: -1, offset: 0 })
+/** Lost for good: never reversed, so no undo brings the edge back. */
+const GONE: Lost = Object.freeze({ deleted: Slice.empty, inserted: Slice.empty, offset: 0 })
+
+/** Whether a step deleting `deleted` and inserting `inserted` is the exact reverse of `change`. */
+const reverses = (
+  change: Lost | undefined,
+  deleted: () => Slice,
+  inserted: () => Slice,
+): change is Lost =>
+  change !== undefined &&
+  change !== GONE &&
+  change.inserted.eq(deleted()) &&
+  change.deleted.eq(inserted())
 
 /**
  * Maps the edges of a suggestion through a change. Typing exactly at an edge stays outside (`from`
- * with association 1, `to` with −1). An edge inside a deleted span, or on its border when the span
- * is text of the range deleted outright, is lost: it waits where the span was (association −1) with
- * its place in it, and only an undo inserting a span of that size exactly there brings it back.
+ * with association 1, `to` with −1). An edge is lost when a step deletes or replaces text of the
+ * range next to it or across it, or text on either side of an insertion point: it waits at the
+ * start of the step's span, and each later step touching that spot is stacked on the change that
+ * lost it. Only an undo step that is the exact reverse of the top change — deleting what it
+ * inserted and inserting what it deleted, there — takes it off; when none is left, the edge is back
+ * where it was. Several changes there that the history merges into one undo step stay lost.
  */
-function mapEdges(held: Held, mapping: Mapping, undo: boolean): [number, number, Lost[][]] {
+function mapEdges(held: Held, tr: Transaction, undo: boolean): [number, number, Lost[][]] {
   const edges = [held.from, held.to]
   const lost = (held.lost ?? [[], []]).map((stack) => [...stack])
-  for (const map of mapping.maps) {
+  const point = held.kept.size === 0
+  tr.mapping.maps.forEach((map, step) => {
     const moved: Array<number | undefined> = []
-    const wide = (edges[0] as number) < (edges[1] as number)
     map.forEach((oldStart, oldEnd, newStart, newEnd) => {
+      const deleted = () => (tr.docs[step] as Node).slice(oldStart, oldEnd)
+      const inserted = () => (tr.docs[step + 1] ?? tr.doc).slice(newStart, newEnd)
       edges.forEach((pos, side) => {
+        if (moved[side] !== undefined || pos < oldStart || oldEnd < pos) return
         const stack = lost[side] as Lost[]
         const top = stack.at(-1)
-        const border = wide && newStart === newEnd && pos === (side === 0 ? oldStart : oldEnd)
-        if (moved[side] !== undefined) return
-        if (undo && top && pos === oldStart && newEnd - newStart === top.size) {
+        const inner = side === 0 ? pos < oldEnd : oldStart < pos // text of the range next to it
+        if (undo && pos === oldStart && reverses(top, deleted, inserted)) {
           stack.pop()
           moved[side] = newStart + top.offset
-        } else if (oldStart < oldEnd && ((oldStart < pos && pos < oldEnd) || border)) {
-          stack.push({ size: oldEnd - oldStart, offset: pos - oldStart })
+        } else if (stack.length > 0 || (oldStart < oldEnd && (point || inner))) {
+          stack.push({ deleted: deleted(), inserted: inserted(), offset: pos - oldStart })
           moved[side] = newStart
         }
       })
@@ -142,28 +158,27 @@ function mapEdges(held: Held, mapping: Mapping, undo: boolean): [number, number,
       const waits = (lost[side] as Lost[]).length > 0
       edges[side] = moved[side] ?? map.map(pos, waits || side === 1 ? -1 : 1)
     })
-  }
+  })
   return [edges[0] as number, edges[1] as number, lost]
 }
 
 /**
  * Maps a suggestion through a change. It is pending exactly when no edge is lost and its whole
- * range holds the kept slice (ADR 0005, section 3): text typed elsewhere never counts.
+ * range holds the kept slice (ADR 0005, section 3): text typed elsewhere never counts. A change
+ * outside the history, which undos only rebase over, leaves the lost edges lost for good.
  */
 function remap(held: Held, tr: Transaction): Held {
-  const { mapping, doc } = tr
   const undo = (tr.getMeta('history$') as { redo?: boolean } | undefined)?.redo === false
-  const [from, end, lost] = mapEdges(held, mapping, undo)
+  const [from, end, lost] = mapEdges(held, tr, undo)
   const to = Math.max(from, end)
-  // An insertion point whose text was deleted on both sides, by two steps, has lost its place.
-  const point = held.from === held.to && lost.every((stack) => stack.length === 0)
-  const result = point ? mapping.mapResult(held.from) : undefined
-  if (result?.deletedBefore && result.deletedAfter) for (const stack of lost) stack.push(GONE)
-  const waiting = lost.some((stack) => stack.length > 0) ? lost : undefined
-  if (!waiting && to - from === held.kept.size && doc.slice(from, to).eq(held.kept)) {
+  const outside = tr.getMeta('addToHistory') === false
+  const waiting = lost.some((stack) => stack.length > 0)
+    ? lost.map((stack) => (outside && stack.length > 0 ? [GONE] : stack))
+    : undefined
+  if (!waiting && to - from === held.kept.size && tr.doc.slice(from, to).eq(held.kept)) {
     return { ...held, from, to, stale: false, shown: undefined, lost: undefined }
   }
-  const shown = mapPieces(held.shown ?? shift(held.pieces, held.from), mapping)
+  const shown = mapPieces(held.shown ?? shift(held.pieces, held.from), tr.mapping)
   return { ...held, from, to, stale: true, shown, lost: waiting as Held['lost'] }
 }
 

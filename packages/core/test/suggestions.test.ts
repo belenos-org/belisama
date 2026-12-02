@@ -503,9 +503,11 @@ describe('FR-SU11, FR-SU12: mapping and staleness', () => {
     const { editor } = editorWith(doc(p('Hello very long world')))
     add(editor, onText(editor, 's', 'very long', { text: 'long' }))
     const from = find(editor, 'very long')
-    edit(editor, (tr) => tr.delete(from - 1, from + 10))
+    edit(editor, (tr) => closeHistory(tr.delete(from - 1, from + 10)))
     expect(states(editor)).toEqual([['s', 'stale']])
-    edit(editor, (tr) => tr.insertText('Z', from - 1))
+    edit(editor, (tr) => closeHistory(tr.insertText('Z', from - 1)))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    editor.run('undo')
     expect(states(editor)).toEqual([['s', 'stale']])
     editor.run('undo')
     expect(states(editor)).toEqual([['s', 'pending']])
@@ -598,6 +600,81 @@ describe('FR-SU11, FR-SU12: mapping and staleness', () => {
     expect(states(editor)).toEqual([['s', 'stale']])
   })
 
+  it('FR-SU11: an undo restoring other text of the same size where a lost edge waits leaves it stale (B1′)', () => {
+    const { editor } = editorWith(doc(p('one three five eels and more')))
+    add(editor, onText(editor, 's', 'three', { text: 'four' }))
+    const from = find(editor, 'three')
+    edit(editor, (tr) => closeHistory(tr.delete(from + 3, from + 11))) // "ee five "
+    expect(editor.getJSON()).toEqual(doc(p('one threels and more')))
+    edit(editor, (tr) => closeHistory(tr.delete(from + 3, from + 11))) // "eels and", as long
+    expect(editor.getJSON()).toEqual(doc(p('one thr more')))
+    editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('one threels and more')))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    expect(editor.run('applySuggestion', 's')).toBe('refused')
+    expect(editor.getJSON()).toEqual(doc(p('one threels and more')))
+    editor.run('undo')
+    expect(states(editor)).toEqual([['s', 'pending']])
+    expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from, to: from + 5 })
+  })
+
+  it('FR-SU11: an edge deleted with its text, then by a change outside the history, stays stale for good', () => {
+    // The same text deleted earlier at that spot, and undone after a change the history only
+    // rebases over, must not bring the edge back between letters that were never its own.
+    const { editor } = editorWith(doc(p('xababy')))
+    edit(editor, (tr) => closeHistory(tr.delete(2, 4)))
+    add(editor, { id: 's', range: { from: 1, to: 3 }, expected: 'xa', replacement: { text: 'z' } })
+    edit(editor, (tr) => tr.delete(2, 4).setMeta('addToHistory', false))
+    expect(editor.getJSON()).toEqual(doc(p('xy')))
+    editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('xaby')))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    expect(editor.run('applySuggestion', 's')).toBe('refused')
+  })
+
+  it('FR-SU11: undoing one by one the changes made where a lost edge waits restores it', () => {
+    const { editor } = editorWith(doc(p('one three five')))
+    add(editor, onText(editor, 's', 'three', { text: 'four' }))
+    const from = find(editor, 'three')
+    const range = () => suggestionsOf(state(editor))[0]?.range
+    // The last letter deleted, then the space after it, at the same spot.
+    edit(editor, (tr) => closeHistory(tr.delete(from + 4, from + 5)))
+    edit(editor, (tr) => closeHistory(tr.delete(from + 4, from + 5)))
+    editor.run('undo')
+    expect(states(editor)).toEqual([['s', 'stale']])
+    editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('one three five')))
+    expect([states(editor), range()]).toEqual([[['s', 'pending']], { from, to: from + 5 }])
+    // Text deleted across its start, other text typed there and deleted, then three undos.
+    edit(editor, (tr) => closeHistory(tr.delete(from - 2, from + 2))) // "e th"
+    edit(editor, (tr) => closeHistory(tr.insertText('XYZW', from - 2)))
+    edit(editor, (tr) => closeHistory(tr.delete(from - 2, from + 2)))
+    for (let i = 0; i < 3; i++) editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('one three five')))
+    expect([states(editor), range()]).toEqual([[['s', 'pending']], { from, to: from + 5 }])
+  })
+
+  it('FR-SU11: changes at a lost edge that the history merges into one undo step leave it stale (known limit)', () => {
+    const { editor } = editorWith(doc(p('one three five')))
+    add(editor, onText(editor, 's', 'three', { text: 'four' }))
+    const from = find(editor, 'three')
+    // The last letter deleted, then the space after it, in one undo group: one merged undo step.
+    edit(editor, (tr) => tr.delete(from + 4, from + 5))
+    edit(editor, (tr) => tr.delete(from + 4, from + 5))
+    editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('one three five')))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    expect(editor.run('applySuggestion', 's')).toBe('refused')
+    // Its text deleted, then a letter typed there, in one undo group.
+    editor.run('ignoreSuggestion', 's')
+    add(editor, onText(editor, 't', 'three', { text: 'four' }))
+    edit(editor, (tr) => closeHistory(tr.delete(from, from + 5)))
+    edit(editor, (tr) => tr.insertText('Z', from))
+    editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('one three five')))
+    expect(states(editor)).toEqual([['t', 'stale']])
+  })
+
   it('FR-SU11: an insertion point stays pending when text is typed exactly there', () => {
     const { editor } = editorWith(doc(p('Hello world')))
     add(editor, { id: 'i', range: { from: 6, to: 6 }, expected: '', replacement: { text: ',' } })
@@ -618,16 +695,47 @@ describe('FR-SU11, FR-SU12: mapping and staleness', () => {
     expect(events.map((event) => event.state)).toEqual(['pending', 'stale', 'pending'])
   })
 
-  it('FR-SU11: an insertion point stays pending when text on one side of it is deleted, and is stale when both sides are (M1)', () => {
+  it('FR-SU11: an insertion point is stale once text on either side of it is deleted, and pending again when undos reverse it (M1′)', () => {
     const { editor } = editorWith(doc(p('Hello world, friends')))
     add(editor, { id: 'i', range: { from: 6, to: 6 }, expected: '', replacement: { text: ',' } })
-    edit(editor, (tr) => tr.delete(4, 6)) // before it
-    edit(editor, (tr) => tr.delete(4, 6)) // after it
-    expect(states(editor)).toEqual([['i', 'pending']])
-    expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from: 4, to: 4 })
-    edit(editor, (tr) => tr.delete(4, 5).delete(3, 4)) // both sides, in one transaction
+    const range = () => suggestionsOf(state(editor))[0]?.range
+    edit(editor, (tr) => closeHistory(tr.delete(4, 6))) // before it
+    expect([states(editor), range()]).toEqual([[['i', 'stale']], { from: 4, to: 4 }])
+    editor.run('undo')
+    expect([states(editor), range()]).toEqual([[['i', 'pending']], { from: 6, to: 6 }])
+    edit(editor, (tr) => closeHistory(tr.delete(6, 8))) // after it
+    expect(states(editor)).toEqual([['i', 'stale']])
+    editor.run('undo')
+    expect([states(editor), range()]).toEqual([[['i', 'pending']], { from: 6, to: 6 }])
+    // Its context deleted by two transactions, one on each side: never applied in between.
+    edit(editor, (tr) => closeHistory(tr.delete(3, 6)))
+    edit(editor, (tr) => closeHistory(tr.delete(3, 10)))
+    expect(editor.getJSON()).toEqual(doc(p('He friends')))
     expect(states(editor)).toEqual([['i', 'stale']])
     expect(editor.run('applySuggestion', 'i')).toBe('refused')
+    editor.run('undo')
+    expect(states(editor)).toEqual([['i', 'stale']])
+    editor.run('undo')
+    expect([states(editor), range()]).toEqual([[['i', 'pending']], { from: 6, to: 6 }])
+    // Backspace three times, then Delete seven times, each its own undo step, then ten undos.
+    for (const at of [6, 5, 4]) edit(editor, (tr) => closeHistory(tr.delete(at - 1, at)))
+    for (let i = 0; i < 7; i++) edit(editor, (tr) => closeHistory(tr.delete(3, 4)))
+    expect(editor.getJSON()).toEqual(doc(p('He friends')))
+    expect(editor.run('applySuggestion', 'i')).toBe('refused')
+    for (let i = 0; i < 10; i++) editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('Hello world, friends')))
+    expect([states(editor), range()]).toEqual([[['i', 'pending']], { from: 6, to: 6 }])
+    // The same keys as one undo group: the history merges them into one undo step (known limit).
+    for (const at of [6, 5, 4]) edit(editor, (tr) => tr.delete(at - 1, at))
+    for (let i = 0; i < 7; i++) edit(editor, (tr) => tr.delete(3, 4))
+    editor.run('undo')
+    expect(editor.getJSON()).toEqual(doc(p('Hello world, friends')))
+    expect(states(editor)).toEqual([['i', 'stale']])
+    editor.run('ignoreSuggestion', 'i')
+    add(editor, { id: 'i', range: { from: 6, to: 6 }, expected: '', replacement: { text: ',' } })
+    // Both sides in one transaction.
+    edit(editor, (tr) => tr.delete(6, 7).delete(5, 6))
+    expect(states(editor)).toEqual([['i', 'stale']])
   })
 
   it('FR-SU11: a stale suggestion shows its pieces where they went; those whose content went are dropped', () => {
