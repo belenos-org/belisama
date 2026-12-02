@@ -62,6 +62,16 @@ describe('FR-Y1: the stylesheet', () => {
     }
   })
 
+  it('FR-D1: interim dictated text reads a component token from a semantic one, and not by colour alone', () => {
+    const rule =
+      /\n\s*\.belisama-dictation-interim \{([^}]*)\}/.exec(STYLESHEET)?.[1]?.replace(/\s+/g, ' ') ??
+      ''
+    expect(rule).toContain(
+      'color: var(--belisama-dictation-interim-color, var(--belisama-color-muted));',
+    )
+    expect(rule).toContain('text-decoration: underline dotted;')
+  })
+
   it('FR-SU23: suggestions read component tokens from semantic ones, and not by colour alone', () => {
     const rule = (selector: string) =>
       (

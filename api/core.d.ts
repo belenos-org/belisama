@@ -179,6 +179,37 @@ export declare function insertNode(name: string, attrs?: Attrs): Command;
  */
 export declare function insertBlock(build: (schema: Schema) => Node | null, caret?: 'after' | 'inside'): Command;
 export {};
+// dictation.d.ts
+import type { Outcome } from './composition.ts';
+import type { Editor, Feature } from './editor.ts';
+/** What a host does with dictated text; every call returns what the editor did. */
+export type DictationController = {
+    /**
+     * Shows `text` (no line break) in a text widget at the insertion point, replacing the previous
+     * interim text; the document does not change. Dropped (`refused`) during a composition.
+     */
+    interim(text: string): Outcome;
+    /**
+     * Inserts `text` (not empty, no line break) at the bookmark in one transaction and one undo
+     * step, and clears the interim text; queued during a composition.
+     */
+    commit(text: string): Outcome;
+    /** Clears the interim text; `refused` when there is none. */
+    cancel(): Outcome;
+    /** Ends the dictation: clears the interim text; every later call is refused. */
+    destroy(): Outcome;
+};
+/**
+ * The dictation feature for `createEditor({ features })`: its plugin and the commands that
+ * `dictation(editor)` runs. No key is bound.
+ */
+export declare function dictationFeature(): Feature;
+/**
+ * Starts a dictation in an editor created with `dictationFeature()`, with a bookmark taken from
+ * the selection; a later controller of the same editor supersedes this one. Throws a
+ * `ConfigurationError` without the feature.
+ */
+export declare function dictation(editor: Editor): DictationController;
 // editor.d.ts
 import type { Schema } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';

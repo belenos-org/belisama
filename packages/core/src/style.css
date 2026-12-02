@@ -32,7 +32,7 @@
   /*
    * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
    * host can redefine them for a brand or a scheme on any element around the editor. Component
-   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`) are not declared: rules read them with the
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`) are not declared: rules read them with the
    * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
    */
   :root {
@@ -280,6 +280,12 @@
     color: var(--belisama-suggestion-stale-color, var(--belisama-color-muted));
     text-decoration-style: dashed;
     border-bottom-style: dashed;
+  }
+
+  /* Interim dictated text (@belisama/core/dictation): not yet in the document, muted and dotted. */
+  .belisama-dictation-interim {
+    color: var(--belisama-dictation-interim-color, var(--belisama-color-muted));
+    text-decoration: underline dotted;
   }
 
   /* The current suggestion, while the caret is in it. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
 // Size, line and bundle-content rules of core (ADR 0002, section 5; M1 specification NFR-2,
-// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1, NFR-S3, FR-SU24). Pure functions; scripts/check-size.ts measures and calls them.
+// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1 to NFR-S3, FR-SU24, FR-D7). Pure functions; scripts/check-size.ts measures and calls them.
 
 export type SizeReport = {
   /** One bundle per JavaScript entry of core, plus `. + ./markdown` when both exist. */
@@ -19,6 +19,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '@belisama/blocks .': 15_000,
   /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */
   './suggestions': 15_000,
+  /** Measured the same way (NFR-S2). */
+  './dictation': 3_000,
 }
 /** Code lines of core at the M1 exit (ADR 0002, section 5), for the modules of its existing entries. */
 export const LINE_TARGET = 3_000
@@ -26,7 +28,10 @@ export const LINE_TARGET = 3_000
  * Entries with their own line budget (ADR 0005, section 8): measured with the modules shipped by
  * `.` and the ProseMirror modules that `.` loads left out, so that their numbers are their own.
  */
-export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = { './suggestions': 900 }
+export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
+  './suggestions': 900,
+  './dictation': 200,
+}
 export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 
 /** Modules that only one entry may load (FR-M3, FR-SU24). */
@@ -36,10 +41,21 @@ const ENTRY_MODULES: Readonly<Record<string, string>> = {
   'prosemirror-changeset': './suggestions',
 }
 const NETWORK_APIS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon']
+/** Audio capture and speech recognition: the host's, never belisama's (ADR 0005, section 6). */
+const CAPTURE_APIS = [
+  'getUserMedia',
+  'MediaRecorder',
+  'AudioContext',
+  'SpeechRecognition',
+  'webkitSpeechRecognition',
+]
 
+const named = (names: readonly string[], code: string): string[] =>
+  names.filter((name) => new RegExp(`(?<![\\w$])${name}(?![\\w$])`).test(code))
 /** The network API names that `code` contains as whole identifiers or strings (FR-G5). */
-export const networkApis = (code: string): string[] =>
-  NETWORK_APIS.filter((name) => new RegExp(`(?<![\\w$])${name}(?![\\w$])`).test(code))
+export const networkApis = (code: string): string[] => named(NETWORK_APIS, code)
+/** The audio capture and speech recognition names that `code` contains (FR-D7). */
+export const captureApis = (code: string): string[] => named(CAPTURE_APIS, code)
 
 /** Every rule that the measured bundles and code lines break, as readable messages. */
 export function checkSize(report: SizeReport): string[] {
@@ -56,6 +72,12 @@ export function checkSize(report: SizeReport): string[] {
     }
     const apis = networkApis(code)
     if (apis.length > 0) violations.push(`${name}: names network APIs: ${apis.join(', ')}`)
+    const capture = captureApis(code)
+    if (capture.length > 0) {
+      violations.push(
+        `${name}: names audio capture or speech recognition APIs: ${capture.join(', ')}`,
+      )
+    }
   }
   if (report.codeLines > LINE_TARGET) {
     violations.push(

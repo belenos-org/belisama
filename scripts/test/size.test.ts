@@ -127,7 +127,41 @@ describe('the suggestions entry (ADR 0005, section 8)', () => {
   })
 
   it('NFR-S3: an entry with its own budget is measured apart, with the modules of . external', () => {
-    expect(OWN_ENTRIES).toEqual(['./suggestions'])
+    expect(OWN_ENTRIES).toEqual(['./suggestions', './dictation'])
+  })
+})
+
+describe('the dictation entry (ADR 0005, section 8)', () => {
+  it('NFR-S2: refuses ./dictation above 3 KB', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './dictation', gzip: 3_000 }),
+        bundle({ name: './dictation', gzip: 3_001 }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './dictation: 3001 bytes minified and gzip -9, above the target of 3000',
+    ])
+  })
+
+  it('NFR-S3: counts the lines of ./dictation apart, against its own budget of 200', () => {
+    expect(
+      checkSize({ bundles: [], codeLines: 3_000, entryLines: { './dictation': 200 } }),
+    ).toEqual([])
+    expect(
+      checkSize({ bundles: [], codeLines: 3_000, entryLines: { './dictation': 201 } }),
+    ).toEqual(['./dictation sources: 201 code lines, above the target of 200'])
+  })
+
+  it('FR-D7: refuses a bundle of ./dictation that names audio capture or speech recognition', () => {
+    const code =
+      'navigator.mediaDevices.getUserMedia(c);new MediaRecorder(s);new webkitSpeechRecognition'
+    expect(
+      checkSize({ bundles: [bundle({ name: './dictation', gzip: 2_000, code })], codeLines: 10 }),
+    ).toEqual([
+      './dictation: names audio capture or speech recognition APIs: getUserMedia, MediaRecorder, webkitSpeechRecognition',
+    ])
   })
 })
 

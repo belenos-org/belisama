@@ -71,7 +71,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | Export | Kind | Description |
 |---|---|---|
 | `createEditor(options)` | function | Mounts an editor in `options.mount` and returns an `Editor`. Throws a `DocumentError` for invalid `content` and a `ConfigurationError` when neither `idPrefix` nor the mount element's `id` is given; in both cases the DOM is untouched. |
-| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `imageProtocols?` (schemes images may use besides `http`, `https`, relative URLs and raster `data:` images, such as `['blob']`; the same four are refused), see [Images](#images), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued), `onMenu?` (called with the slash menu's `MenuState` each time it changes, for the renderer), `onAnnounce?` (announces a text politely; without it, the editor creates its own visually hidden live region after the editable area and removes it on `destroy`), `features?` (the `Feature`s of entry points such as [`suggestions()`](#suggestions-belisamacoresuggestions), in order). |
+| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `imageProtocols?` (schemes images may use besides `http`, `https`, relative URLs and raster `data:` images, such as `['blob']`; the same four are refused), see [Images](#images), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onSettled?` (called with the final outcome of each change that was queued), `onMenu?` (called with the slash menu's `MenuState` each time it changes, for the renderer), `onAnnounce?` (announces a text politely; without it, the editor creates its own visually hidden live region after the editable area and removes it on `destroy`), `features?` (the `Feature`s of entry points such as [`suggestions()`](#suggestions-belisamacoresuggestions) and [`dictationFeature()`](#dictation-belisamacoredictation), in order). |
 | `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `run(name, ...args)` (runs a definition's command: `refused` at once when it does not apply, `queued` during a composition; throws a `ConfigurationError` for an unknown name), `can(name, ...args)` (whether `run` would apply now, without changing anything: the enabled state of a toolbar button), `menu` (the [slash menu](#slash-menu): `state()`, `select(id)`, `close()`), `destroy()`. |
 | `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress, or that changes queued during one are being replayed (a change the host asks for from a callback meanwhile): the change runs, in request order, after `compositionend` and after the changes queued before it. |
 | `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). A queued change that throws is settled `refused` and the queue goes on; the first error (of a change or of `onSettled`) is then thrown on its own, in a microtask, never into an unrelated call. |
@@ -304,6 +304,41 @@ editor.view.dom.addEventListener('keydown', (event) => {
 })
 ```
 
+## Dictation: `@belisama/core/dictation`
+
+A separate entry ([ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), section 6): the host recognises speech — in its back end, a browser API or a device — and hands the editor text; belisama shows interim text and inserts final text at the caret. It never captures audio, never calls a recogniser and announces nothing: punctuation, capitalisation and language are the host's.
+
+<!-- example-prelude
+declare const mount: HTMLElement
+-->
+```ts
+import { createEditor } from '@belisama/core'
+import { dictation, dictationFeature } from '@belisama/core/dictation'
+
+const editor = createEditor({ mount, features: [dictationFeature()] })
+const dictating = dictation(editor) // the bookmark: the selection of this moment
+dictating.interim('A first') // a text widget at the bookmark; the document does not change
+dictating.commit('A first sentence.') // 'done': inserted, one undo step; the widget goes
+dictating.commit(' And a second.') // after the first
+dictating.destroy() // ends the dictation; later calls are refused
+```
+
+| Export | Kind | Description |
+|---|---|---|
+| `dictationFeature()` | function | The `Feature` to give `createEditor({ features })`: the dictation plugin and the commands its controllers run (`dictationStart`, `dictationInterim`, `dictationCommit`, `dictationCancel`, `dictationEnd`, which take a controller's private token: use the controller). No key is bound. |
+| `dictation(editor)` | function | Starts a dictation and returns its `DictationController`. The **bookmark** is taken from the selection of that moment (after the composition, if one is in progress) and mapped through every later transaction, whoever makes it: text typed exactly at it comes before the dictated text. A later `dictation(editor)` supersedes the earlier controller, whose calls are then refused; `setJSON` ends the dictation. Throws a `ConfigurationError` when the editor has no `dictationFeature()`. |
+| `DictationController` | type | `interim(text)`, `commit(text)`, `cancel()` and `destroy()`, each returning an `Outcome`. |
+| `interim(text)` | method | Shows `text` in `span.belisama-dictation-interim`, a text-only widget at the insertion point, replacing the previous interim text; `''` hides it. A transaction of plugin metadata only, with `addToHistory: false` and without closing the undo group. Dropped (`refused`) during a composition: the next one replaces it anyway. |
+| `commit(text)` | method | Inserts `text` at the bookmark in **one transaction and one undo step**, closed on both sides, so that undo removes the dictated phrase and nothing typed around it; clears the interim text. The text takes the marks typing would give it. Then the bookmark is the end of the inserted text. During a composition it is `queued` and inserted when the composition ends, at the bookmark mapped through it. Refused: an empty text, a text holding `\n` or `\r` (a new paragraph is not dictation's), anything but a string. |
+| `cancel()`, `destroy()` | method | `cancel` hides the interim text (`refused` when there is none); `destroy` hides it and ends the dictation. Both are state-only, and queued during a composition. |
+
+Where a commit goes:
+
+- **A caret**: at the caret of the start, mapped. The caret moves after the text when it was still at the bookmark; a caret moved elsewhere meanwhile stays where it is.
+- **A text selection**: the selected text is replaced, as typing would; text deleted meanwhile leaves a point where it was.
+- **A node selection** (an image, a figure, an embed): the node is never replaced; the text goes after it.
+- **Outside a textblock** (after a block node, a gap cursor): the text goes to the nearest position in a textblock, after the bookmark first, else before it. Dictation never creates a paragraph.
+
 ## Slash menu
 
 The menu is headless: belisama keeps its state, handles its keys and sets the ARIA attributes of the editable area; the host or an adapter renders the listbox from `onMenu` and `editor.menu.state()`.
@@ -348,6 +383,7 @@ Every rule is inside `@layer belisama`, so any unlayered rule of the host wins. 
 - `.belisama-editor` (the editable area): never wider than its container; long words and addresses wrap (`overflow-wrap: anywhere`); images and videos shrink to fit. Mobile-first: no width breakpoint and no width above 320 CSS pixels.
 - `.belisama-menu` and `.belisama-menu-option`: the classes that `MenuState.attributes` and `MenuItem.attributes` carry, for a renderer that applies them. Options are at least `--belisama-target-size` high; the active one has the accent colours, and an outline in forced-colors mode.
 - `.belisama-live`: the visually hidden live region.
+- Interim dictated text, `.belisama-dictation-interim`: muted and underlined with dots.
 - Suggestions, never told apart by colour alone: `.belisama-suggestion-deleted` is struck through; `.belisama-suggestion-inserted` and `.belisama-suggestion-inserted-block` have a background and a bottom border, so that they differ from links; `.belisama-suggestion-stale` has dashed lines and muted text; `.belisama-suggestion-current` outlines the current suggestion while the caret is in it. In forced-colors mode the lines and the outline use system colours.
 
 ### Theming
@@ -356,12 +392,12 @@ belisama's look is a contract of CSS custom properties, in three levels:
 
 1. **Brand tokens**: the host's own palette and fonts. belisama never reads them.
 2. **Semantic tokens** (`--belisama-color-*`, `--belisama-radius`, `--belisama-space`, `--belisama-shadow`, `--belisama-target-size`): declared on `:root` with plain, accessible defaults. A host sets them from its brand tokens.
-3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
+3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
 
 | Semantic token | Default (light, dark) | Used for |
 |---|---|---|
 | `--belisama-color-text` | `#1c1b19`, `#ecebe7` | Text of belisama's controls; the gap cursor |
-| `--belisama-color-muted` | `#5f5b54`, `#a9a59c` | Secondary text of a host's kit; stale suggestions |
+| `--belisama-color-muted` | `#5f5b54`, `#a9a59c` | Secondary text of a host's kit; stale suggestions; interim dictated text |
 | `--belisama-color-surface` | `#ffffff`, `#1f1f1d` | The editing surface of a host's kit (not read by core) |
 | `--belisama-color-raised` | `#ffffff`, `#2a2a27` | Popups such as the slash menu |
 | `--belisama-color-border` | `#8a857c`, `#77736b` | Boundaries of controls (at least 3:1 on the surface, WCAG 2.2 SC 1.4.11) |
@@ -381,6 +417,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-suggestion-deleted-color` | deleted |
 | `--belisama-suggestion-inserted-color`, `--belisama-suggestion-inserted-background`, `--belisama-suggestion-inserted-border` | text, inserted-surface, inserted |
 | `--belisama-suggestion-stale-color`, `--belisama-suggestion-current-outline` | muted, focus |
+| `--belisama-dictation-interim-color` | muted |
 
 **Light and dark.** The defaults use `light-dark()`, so they follow the page's `color-scheme`. A page that declares `color-scheme: light dark` follows the system; `light` or `dark` forces one.
 
