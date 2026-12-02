@@ -330,6 +330,53 @@ Automated, on happy-dom under Bun and Node, offline; each has a test whose name 
 
 M2 exits when every criterion above has a green test under both runners, NFR-B1 to NFR-B3 hold, MC-3 is recorded and the maintainer accepts the M2 report.
 
+## M4 — specification (proposed)
+
+Proposed on 2026-12-02 at 07:45 CET, with [ADR 0007](../decisions/0007-end-to-end-tests.md) (end-to-end tests). M4 hardens what exists: `core` and `blocks` now, `vue` once the maintainer has written it (M3), and the M5 entry points once ADR 0005 is accepted. Its automated part starts while M1 to M3 wait for the maintainer, because it needs neither his code nor his checks (the session's instruction of 2026-12-02 at 06:49, "continue what is not blocked"); its exit still needs his manual checks.
+
+### Goal
+
+Show in a real browser engine what happy-dom cannot: compositions through the browser's input-method path, the native paste, layout at narrow widths, real key events, and the accessibility tree. Then complete the guides, and gather every manual check in one checklist for the maintainer.
+
+### Criteria
+
+End-to-end criteria run in Chromium (ADR 0007), offline, in the `e2e` stage; each has at least one test whose name starts with its ID. "The page" is an end-to-end page of `e2e/pages/` hosting `core` and `blocks` through their public entries.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| E2E-C1 | A paragraph with the caret inside it | A dead-key composition (`´` then `é`, `^` then `ê`) and a multi-step composition (three updates, then a commit) run through CDP | The text holds the committed characters only, once; the document has no other change; one undo step removes the composed text |
+| E2E-C2 | A composition in progress in a paragraph, a list item, a heading, a figure caption and the quote's attribution | Enter, Backspace, a mark shortcut and `/` arrive as key events flagged by the browser as composing | None changes the document or opens the slash menu before `compositionend`; the committed text is intact |
+| E2E-C3 | A composition in progress | The host runs a command, `setJSON`, `setLink`, an image-picker answer and an embed-picker answer | Each is queued and applied after `compositionend`, in order, without losing or duplicating the composed text |
+| E2E-C4 | A composition in the figure's alternative-text and credit fields and in the embed's fields | It is committed | The field holds the committed text; the node's attributes change once, after `compositionend` |
+| E2E-P1 | The page in a secure context | `text/html` and `text/plain` are written on the clipboard and the native paste command runs, into a paragraph, a list item, a caption and a quote | The document matches the expected JSON; neither the DOM nor the JSON holds a `script`, `style`, `iframe`, `object` or `embed` element, an `on*` attribute or a disallowed URL |
+| E2E-P2 | Office-suite HTML fixtures (a word processor's and an online document editor's, written by hand from their public formats) and Markdown-looking plain text | They are pasted natively | Headings, lists, links, strong and emphasis survive; styles, classes and comments do not; plain text is inserted as text |
+| E2E-P3 | The page | Any request leaves for another origin than `https://belisama.test` during the whole suite | The test fails (no request was made by the suite) |
+| E2E-N1 | The page at 320 × 640 CSS pixels with touch emulation, a long URL, a figure, a gallery and an embed | It is laid out | The document's scroll width does not exceed its client width |
+| E2E-N2 | The same page with the default target size, then with `--belisama-target-size: 24px` | Every control that belisama renders (slash-menu options, the blocks' buttons and fields) is measured | Each is at least 44 × 44 CSS pixels, then at least 24 × 24 |
+| E2E-N3 | Touch emulation | The slash menu is opened by typing `/` and an option is tapped | The entry's command runs, as with a pointer click |
+| E2E-K1 | The page, with real key events only | Every documented key of core's keymap and of the blocks runs, and the slash menu, the figure's fields and the embed are reached and used | Each does what the READMEs say; focus is never lost (always inside the page) nor trapped (Tab and Shift-Tab leave every field) |
+| E2E-A1 | Chromium's accessibility tree | The editor is created, the slash menu opens and its active option moves, a figure is selected | The editable area is a multi-line textbox with the host's label; the menu is a listbox with options and an active descendant; the figure's fields have names, and the required alternative text says so |
+| E2E-A2 | The polite live region | The menu filters to no result, an entry is chosen, a refusal happens | Each announcement appears in the region, once, in the host's strings |
+
+**Documentation criteria**: every package README has the sections of AGENTS.md (purpose, install line, minimal example, API surface, non-goals), and its examples are type-checked by a test (DOC-1); a guide for hosts, `docs/guides/`, covers defining a block, ports and policies, theming, and composition safety for a host's own commands (DOC-2).
+
+**Manual criteria** (the maintainer, on a workstation): **MC-5** gathers MC-1 to MC-3 and adds a screen reader (Orca on Linux, or NVDA) on the demo, an operating-system IME (a desktop IME, or French dead keys) in Chromium and Firefox, and Chrome DevTools' device mode at the agreed sizes. It replaces nothing: MC-1 to MC-3 keep their milestones.
+
+### Tasks
+
+| Task | Content | Owner | Depends on |
+|---|---|---|---|
+| M4-T1 | This specification and ADR 0007, independently reviewed, settled under the rule of 10:36 | Agent | — |
+| M4-T2 | The end-to-end image, the CDP client and page helpers (with unit tests), the `e2e` stage, `ci.yml`, a first page and a planted proof | Agent | M4-T1 |
+| M4-T3 | E2E-C1 to E2E-C4 | Agent | M4-T2 |
+| M4-T4 | E2E-P1 to E2E-P3 | Agent | M4-T2 |
+| M4-T5 | E2E-N1 to E2E-N3, E2E-K1, E2E-A1, E2E-A2 | Agent | M4-T2 |
+| M4-T6 | DOC-1, DOC-2; gates; independent judge; M4 report (automated part) | Agent | M4-T3 to M4-T5 |
+| M4-T7 | End-to-end tests of `@belisama/vue` (after M3) and of the M5 entry points (after ADR 0005) | Agent | M3, M5 |
+| M4-T8 | MC-5 | Maintainer | M4-T6 |
+
+M4 exits when every criterion above has a green test, M4-T7 is done for what exists, MC-5 is recorded and the maintainer accepts the M4 report.
+
 ## M5 — specification (proposed)
 
 M5 starts with [ADR 0005](../decisions/0005-suggestions-dictation-ai.md), **proposed** on 2026-11-30 at 16:50 and revised at 16:57 after an independent review (the maintainer asked at 16:36 to start M5 as soon as possible). Its criteria IDs (FR-S…, FR-D…, FR-AI…) are written here once the ADR has been reviewed and accepted.
