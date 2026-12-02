@@ -4,7 +4,7 @@
 
 `belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. Later, in an optional AI milestone, suggestions — whether they come from a person or from a model — will be shown as a readable diff and applied or ignored in one step.
 
-> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. This README describes the intended feature set; version `0.1.0` of `@belisama/core` and `@belisama/blocks` is their first release for npm, and names and signatures may change in any minor version before `1.0`. Work starts with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come in a separate and optional milestone (M5), which starts with its ADR as soon as possible.
+> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. The optional AI milestone (M5) is in progress since its ADR was accepted: core's suggestion and dictation entries and the optional, still unpublished `@belisama/ai` are written and tested ([ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md), [ai's README](packages/ai/README.md)). This README describes the intended feature set; version `0.1.0` of `@belisama/core` and `@belisama/blocks` is their first release for npm, and names and signatures may change in any minor version before `1.0`. Work started with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come in a separate and optional milestone (M5).
 
 ---
 
@@ -14,7 +14,7 @@ belisama exists so that editing does not come with a toll. Its goal is an **edit
 
 - **Free software, all the way down.** Every package is released under the [CeCILL-C](#license) licence. There is no paid edition, no "pro" extension, no private registry and no licence key. Every dependency is under a permissive free licence.
 - **No telemetry.** No analytics, no beacons, no update checks, no crash reports.
-- **No network calls in `core`, `blocks` and `vue`.** These packages never open a connection. They do not call an AI model, a transcription service, an upload endpoint or a collaboration server. The application does, and hands the results to the editor as typed data. The AI integration planned for later lives in a separate, optional package and is never required: any call it makes goes through adapters that the application supplies and controls.
+- **No network calls in `core`, `blocks` and `vue`.** These packages never open a connection. They do not call an AI model, a transcription service, an upload endpoint or a collaboration server. The application does, and hands the results to the editor as typed data. The AI integration lives in a separate, optional package, `@belisama/ai`, and is never required: it opens no connection either, and every call it makes goes through ports that the application supplies and controls.
 - **Framework-agnostic core.** `@belisama/core` uses only the DOM and ProseMirror. Framework adapters are thin and optional.
 - **JSON is the canonical format.** A document is stored as validated JSON that does not depend on any framework. Markdown import and export are provided for interchange.
 - **Accessible, mobile-first and IME-safe.** Every menu and popup works with the keyboard and is announced to screen readers. The layout is responsive, designed from a phone-sized screen up, and belisama's own controls are sized for touch. The document is never modified during an input-method composition, so programmatic changes — and, later, dictation and suggestions — do not break typing in any language.
@@ -37,34 +37,31 @@ These facts were checked on the npm registry and on the vendors' own pages on 20
 
 ---
 
-## Packages (planned)
+## Packages
 
 | Package | Purpose |
 |---|---|
-| [`@belisama/core`](#belisamacore) | Base schema, commands, plugins (history, input rules, paste cleaning, slash menu), JSON and Markdown serialisation, extension API for custom blocks |
+| [`@belisama/core`](#belisamacore) | Base schema, commands, plugins (history, input rules, paste cleaning, slash menu), JSON and Markdown serialisation, extension API for custom blocks; the separate entries `./suggestions` and `./dictation` (M5) |
 | [`@belisama/blocks`](#belisamablocks) | Generic blocks built with the public extension API: figure, gallery, quote, embed |
 | [`@belisama/vue`](#belisamavue) | Vue 3 adapter: mounts the editor and renders node views and menus as Vue components |
-| `@belisama/ai` *(later, optional; provisional name)* | AI integration for the [AI milestone](#later-ai-features-optional-milestone). It may build on lugos (`@lugos/*`), decided by its own ADR at the start of that milestone |
+| [`@belisama/ai`](packages/ai/README.md) *(optional; private, not released yet)* | Turns a model's structured answer into suggestions and a transcript into dictated text, through ports the application supplies ([AI features](#ai-features-optional-milestone)). No AI SDK and no `@lugos/*`: lugos's ports adapt in a few lines |
 
 ```text
 prosemirror-* (MIT)  <- core
 core                 <- blocks
 core                 <- vue        (vue 3 as a peer dependency)
-
-later, optional (its own ADR):
-core                 <- ai
-@lugos/*             <- ai         (possible, if the ADR of the ai package decides so)
+core                 <- ai         (optional; its model and recogniser are the application's ports)
 
 your application     -> core, blocks, vue, its own blocks through the extension API, and optionally ai
 ```
 
-There are no other edges. In particular, `core`, `blocks` and `vue` depend on no AI SDK, no agent framework (including `@lugos/*`) and no service client, and are complete without the AI package. Only the optional `@belisama/ai` may depend on `@lugos/*`; lugos never depends on belisama.
+There are no other edges. In particular, `core`, `blocks` and `vue` depend on no AI SDK, no agent framework (including `@lugos/*`) and no service client, and are complete without the AI package. Only the optional `@belisama/ai` may ever depend on `@lugos/*`, through an amendment of ADR 0005 once lugos is published; today it depends on `core` alone. lugos never depends on belisama.
 
 ---
 
 ## Quick look
 
-> **Not a stable API before `1.0`.** The first example follows the current API of `core` and `blocks` and is type-checked against them (see their READMEs: [core](packages/core/README.md), [blocks](packages/blocks/README.md)); the second shows an intended shape only.
+> **Not a stable API before `1.0`.** Both examples follow the current API and are type-checked against it (see the READMEs of [core](packages/core/README.md), [blocks](packages/blocks/README.md) and [ai](packages/ai/README.md)).
 
 <!-- example-prelude
 import type { NodeDefinition, NodeJSON } from '@belisama/core'
@@ -90,22 +87,57 @@ const editor = createEditor({
 })
 ```
 
-The optional AI milestone (M5) would add suggestions and dictation; the shape below is indicative only, settled by that milestone's ADR:
+The optional AI milestone (M5) adds suggestions and dictation. The application keeps the model, the microphone and the transcription; the editor receives data:
 
-```ts indicative
-// Your application asks its own AI service, then hands the result over as data.
-editor.suggestions.add({
-  id: 's-42',
-  range: { from: 120, to: 310 },
-  replacement: { text: 'A tighter version of the paragraph.' },
-  label: 'Shorter',
+<!-- example-prelude
+import type { AskPort, TranscribePort } from '@belisama/ai'
+declare const mount: HTMLElement
+declare const askMyBackEnd: AskPort
+declare const transcribeOnMyServer: TranscribePort<Blob>
+declare const recording: Blob
+-->
+```ts
+import { createEditor } from '@belisama/core'
+import { dictation, dictationFeature } from '@belisama/core/dictation'
+import { suggestions } from '@belisama/core/suggestions'
+import { dictateFrom, requestSuggestions } from '@belisama/ai'
+
+const editor = createEditor({
+  mount,
+  content: {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A very long sentence.' }] }],
+  },
+  features: [suggestions(), dictationFeature()],
 })
-editor.suggestions.apply('s-42')  // one transaction, one undo step
-editor.suggestions.ignore('s-42') // the document is untouched
+
+// A suggestion is data, from a person, a rule or a model; core checks it and shows it as a diff.
+editor.run('addSuggestions', [
+  {
+    id: 's-42',
+    range: { from: 3, to: 12 },
+    expected: 'very long', // the text the application saw there
+    replacement: { text: 'short' },
+    label: 'Shorter',
+  },
+])
+editor.run('applySuggestion', 's-42') // one transaction, one undo step
+editor.run('ignoreSuggestion', 's-42') // or: the document is untouched
+
+// With the optional @belisama/ai, your back end asks the model; quotes are found in the text.
+const answer = await requestSuggestions({
+  ask: askMyBackEnd,
+  instructions: 'Suggest tighter wordings.',
+  state: editor.view.state,
+  idPrefix: 'tighter-1',
+})
+editor.run('addSuggestions', answer.suggestions)
 
 // Your application owns the microphone and the transcription.
-editor.dictation.interim('the exhibition opens')       // shown, not inserted
-editor.dictation.commit('The exhibition opens on Friday.') // inserted at the cursor
+const dictating = dictation(editor) // at the caret
+dictating.interim('the exhibition opens') // shown, not inserted
+dictating.commit('The exhibition opens on Friday.') // inserted, one undo step
+await dictateFrom(transcribeOnMyServer, recording, dictating) // or through @belisama/ai
 ```
 
 ---
@@ -145,21 +177,21 @@ A thin Vue 3 adapter.
 - Renders node views and the slash menu (and, with the AI milestone, the suggestion controls) as Vue components that the application can replace.
 - Contains no editing logic: everything it does is available from `@belisama/core`.
 
-### Later: AI features (optional milestone)
+### AI features (optional milestone)
 
-Planned after the non-AI editor (M0 to M4), as milestone M5. `core`, `blocks` and `vue` are complete and usable without them, and keep their promise of no network call.
+Milestone M5, in progress since [ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md) was accepted. `core`, `blocks` and `vue` are complete and usable without them, and keep their promise of no network call.
 
 - **Suggestions in diff, applied or ignored.**
-  - A suggestion is **typed data**: an id, a range, a replacement and an optional label. The application creates it (directly, or through the optional AI package); `core` never calls a model.
+  - A suggestion is **typed data**: an id, a range, the text the application saw there, a replacement and an optional label. The application creates it (directly, or through the optional AI package); `core` checks it as untrusted input and never calls a model. They live in the entry `@belisama/core/suggestions`.
   - The difference between the current range and the replacement is computed with `prosemirror-changeset` and shown as decorations (insertions and deletions). Showing a suggestion **does not modify the document**.
   - **Apply** replaces the range in **one transaction**, which is also one undo step. **Ignore** removes the decorations and leaves the document untouched.
   - When the document changes under a pending suggestion, its range is mapped through the change. If the edited text overlaps the suggestion, the suggestion becomes **stale** and can no longer be applied blindly.
-  - Every suggestion is announced to screen readers and reachable from the keyboard.
+  - Every suggestion is announced to screen readers and reachable from the keyboard; no key is bound by default.
 - **Dictation.**
   - The application captures audio and transcribes it, locally or on its server. belisama only receives text.
-  - Interim text is shown as a decoration at the cursor. Final text is inserted at the cursor in one transaction.
+  - Interim text is shown as a text widget at the cursor, never in the document. Final text is inserted at a bookmark taken from the cursor, in one transaction and one undo step. It lives in the entry `@belisama/core/dictation`.
   - **Nothing is inserted during an input-method composition.** Text that arrives during a composition waits for `compositionend`.
-- **An optional AI package** (provisional name `@belisama/ai`). It may build on lugos, a free AI-agent SDK by the same maintainer (`@lugos/*`), whose adapters the application supplies and controls. Its scope, and whether the SDK-free mechanisms above live in `core` or in this package, are decided by its own ADR at the start of the milestone.
+- **An optional AI package**, `@belisama/ai` (private until its first release is decided). It gives a model a JSON Schema, finds each quote of the model's answer exactly once in the text (positions from a model are never used), and commits a transcript to a dictation; the model and the recogniser are ports that the application supplies. It depends on `core` only: lugos (`@lugos/*`), a free AI-agent SDK by the same maintainer, is not published yet, and its ports adapt to these in a few lines.
 
 ---
 
@@ -187,7 +219,7 @@ Planned after the non-AI editor (M0 to M4), as milestone M5. `core`, `blocks` an
 | M2 | `blocks`: figure, gallery, quote, embed |
 | M3 | `vue`: the Vue 3 adapter |
 | M4 | Hardening: accessibility, mobile, IME, end-to-end tests, guides |
-| M5 (optional; it starts with its ADR as soon as possible) | AI: suggestions in diff applied or ignored, dictation at the cursor, and the optional `@belisama/ai` package, possibly built on lugos (its own ADR at the start of the milestone) |
+| M5 (optional; in progress since ADR 0005 was accepted) | AI: suggestions in diff applied or ignored, dictation at the cursor (both in `core`, without AI), and the optional `@belisama/ai` package, whose model and recogniser are the application's ports |
 
 ## Community
 
