@@ -199,6 +199,10 @@ belisama is meant to be built in the open, with the people who use it.
 - **Where.** The repository, issues and discussions are on GitHub at [`belenos-org/belisama`](https://github.com/belenos-org/belisama). The [`belenos-org`](https://github.com/belenos-org) organisation gathers the free-software projects that share these promises: belisama and lugos. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 - **Governance.** For now, one maintainer, Jonathan Mercier, takes the decisions and records the reasons. As regular contributors arrive, the way decisions are taken will be revisited in an ADR.
 
+## Guides
+
+For hosts: [defining a block](docs/guides/defining-a-block.md), [ports and policies](docs/guides/ports-and-policies.md), [theming](docs/guides/theming.md) and [composition safety](docs/guides/composition-safety.md).
+
 ## Contributing
 
 See [AGENTS.md](AGENTS.md) for the engineering rules that apply to every contributor, human or AI, and [CONTRIBUTING.md](CONTRIBUTING.md) for the practical steps. Contributions are accepted under the project licence, with a `Signed-off-by` line (DCO).

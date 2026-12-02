@@ -1,0 +1,136 @@
+# Defining a block
+
+Read [core's README](../../packages/core/README.md) for the API; this guide shows how the pieces fit.
+
+belisama ships generic blocks only (`@belisama/blocks`: figure, gallery, quote, embed). A block that belongs to your product — an artwork card, an event, a venue — lives in **your** application and uses the same public API as `@belisama/blocks` does: `defineNode` from `@belisama/core`. There is no private hook.
+
+This guide builds two blocks: an atomic *note* (attributes only) and a *callout* that holds paragraphs. Every example below is type-checked against the published types by `scripts/check-readmes.ts`.
+
+## An atomic block
+
+<!-- example-prelude
+declare const mount: HTMLElement
+-->
+```ts
+import { createEditor, defineNode, insertNode } from '@belisama/core'
+
+export const note = defineNode({
+  name: 'note',
+  spec: {
+    group: 'block',
+    atom: true,
+    attrs: { text: { default: '' } },
+    parseDOM: [{ tag: 'aside.note', getAttrs: (dom) => ({ text: dom.textContent ?? '' }) }],
+    toDOM: (node) => ['aside', { class: 'note' }, String(node.attrs.text)],
+  },
+  markdown: 'fenced', // written as a ```belisama:note fence holding the node's JSON
+  validate: ({ text }) => (typeof text === 'string' && text.trim() !== '' ? null : 'text is empty'),
+  commands: { insertNote: (text: string) => insertNode('note', { text }) },
+  slash: [
+    {
+      id: 'note',
+      label: 'Note',
+      keywords: ['remark', 'aside'],
+      command: insertNode('note', { text: 'New note' }),
+    },
+  ],
+})
+
+// `mount` needs an id (it prefixes every id the editor creates), or pass `idPrefix`.
+const editor = createEditor({ mount, extensions: [note] })
+editor.run('insertNote', 'Check the dates') // 'done', 'queued' or 'refused'
+```
+
+What each part does:
+
+- **`name`** must be new: a name already used by a built-in (`paragraph`, `heading`, …) or another definition is a `ConfigurationError` at `createEditor`, before the DOM is touched.
+- **`spec`** is a ProseMirror `NodeSpec`. `toDOM` must return the **array form** and stay inside a restriction that lets the same definition render on a server: no `style`, no `on*` handler, no `script`, `iframe` or other element that runs code or loads something, no `src` unless the attribute is declared as an image resource (below). Every render is checked; a definition outside it is refused when the editor is created.
+- **`markdown`** is mandatory, so that Markdown export never loses a block silently. `'fenced'` is lossless for any block node; a mapping onto CommonMark or a custom one is also possible (core's README, *Markdown*).
+- **`validate`** returns `null` or a short reason. A document holding an invalid node is refused whole by `setJSON`; a command that would create one is refused; a pasted one is dropped, its text kept.
+- **`commands`** are factories of ProseMirror commands, run with `editor.run(name, ...args)`. They go through the composition guard (see [Composition safety](composition-safety.md)).
+- **`slash`** adds entries to the headless slash menu. Choosing one replaces `/query` and runs the command as one undo step. The label may be a function of the strings, for translation.
+
+## A block with content
+
+A block that holds other nodes is inserted with `insertBlock`, which builds the node from the editor's schema and can put the caret inside it:
+
+<!-- example-prelude
+declare const mount: HTMLElement
+-->
+```ts
+import { createEditor, defineNode, insertBlock } from '@belisama/core'
+
+const LEVELS = ['info', 'warning'] as const
+
+export const callout = defineNode({
+  name: 'callout',
+  spec: {
+    group: 'block',
+    content: 'paragraph+',
+    isolating: true, // core's keys never merge it with its neighbours
+    attrs: { level: { default: 'info' } },
+    parseDOM: [
+      {
+        tag: 'div.callout',
+        getAttrs: (dom) => ({ level: dom.getAttribute('data-level') ?? 'info' }),
+      },
+    ],
+    toDOM: (node) => ['div', { class: 'callout', 'data-level': String(node.attrs.level) }, 0],
+  },
+  markdown: 'fenced',
+  validate: ({ level }) =>
+    LEVELS.includes(level as (typeof LEVELS)[number]) ? null : 'unknown level',
+  commands: {
+    insertCallout: (level: string) =>
+      insertBlock(
+        (schema) => {
+          const paragraph = schema.nodes.paragraph?.create()
+          return paragraph ? (schema.nodes.callout?.create({ level }, paragraph) ?? null) : null
+        },
+        'inside', // the caret goes into the new callout's first paragraph
+      ),
+  },
+})
+
+const editor = createEditor({ mount, extensions: [callout] })
+editor.run('insertCallout', 'warning')
+```
+
+`insertBlock` refuses when the builder returns `null` or when the node fails a validator. Inside an isolating node that cannot hold the new block (a caption), the block goes after it, never inside.
+
+## Resources: images and links
+
+A node attribute that holds a URL is declared, so that core checks it on every path (JSON, commands, paste, Markdown, server HTML):
+
+- `resources: { src: 'image' }`: the attribute passes core's image check (`http`, `https`, relative, raster `data:` images, plus the editor's `imageProtocols`), and only such a definition may write `src`, only on an `img` element.
+- `resources: { url: 'link' }`: the attribute is `null` or passes the link check (`http`, `https`, `mailto`, relative, plus `linkProtocols`). It gives no right to write `src`.
+
+To narrow further — only your own media host, say — add a `validate` that refuses the rest. belisama never decides which addresses are acceptable for your product; it gives you the hook.
+
+## A node view
+
+A node view replaces a node's DOM in the editor only (the server renderer keeps `toDOM`). It is plain DOM, and it changes the document through `context.run`, which goes through the composition guard:
+
+<!-- example-prelude
+-->
+```ts
+import { type NodeViewFactory } from '@belisama/core'
+
+export const noteView: NodeViewFactory = (context) => {
+  const dom = document.createElement('aside')
+  dom.className = 'note'
+  dom.textContent = String(context.node.attrs.text)
+  return { dom }
+}
+// createEditor({ mount, extensions: [note], nodeViews: { note: noteView } })
+```
+
+Give every control a node view creates an accessible name, keep it reachable by keyboard, and never move focus away without returning it. The figure of `@belisama/blocks` is a worked example: labelled fields, a polite status region, Escape back to the caption.
+
+## Checklist
+
+- The block works with the keyboard alone, including its slash entry and any fields.
+- Its strings come from your application (translatable), not hard-coded in the DOM.
+- Its JSON round-trips: `getJSON()` then `setJSON()` gives the same document, and so do Markdown export and import.
+- Its `validate` refuses what your product must never store.
+- It loads nothing by itself: images come from the document's addresses, embeds from your embed policy ([Ports and policies](ports-and-policies.md)).
