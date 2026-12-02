@@ -279,6 +279,9 @@ export async function launch(options: LaunchOptions = {}): Promise<Browser> {
   const profile = mkdtempSync(join(tmpdir(), 'belisama-e2e-'))
   const child = spawn(executable, [...(options.prefix ?? []), ...chromiumArguments(profile)], {
     stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+    // Its own process group, so that `kill` also stops the helper processes (renderers, the
+    // zygote, utilities), which would otherwise outlive it and keep writing in the profile.
+    detached: true,
   })
   let stderr = ''
   child.stderr?.on('data', (chunk: Buffer) => {
@@ -290,10 +293,18 @@ export async function launch(options: LaunchOptions = {}): Promise<Browser> {
     child.once('error', () => resolve())
   })
   const kill = () => {
+    try {
+      if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL')
+    } catch {
+      // The group is gone already.
+    }
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   }
   process.once('exit', kill)
-  const removeProfile = () => rmSync(profile, { recursive: true, force: true })
+  // A helper process killed with the group may have been writing in the profile a moment before
+  // (ENOTEMPTY was seen before the group was killed): rmSync retries if so.
+  const removeProfile = () =>
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   try {
     await new Promise<void>((resolve, reject) => {
       child.once('spawn', resolve)
@@ -312,8 +323,12 @@ export async function launch(options: LaunchOptions = {}): Promise<Browser> {
   let closing: Promise<void> | undefined
   const close = (): Promise<void> => {
     closing ??= (async () => {
+      // The browser exits by itself after Browser.close; it is killed after 2 s at most.
       await Promise.race([
-        connection.send('Browser.close').catch(() => {}),
+        connection.send('Browser.close').then(
+          () => exited,
+          () => {},
+        ),
         exited,
         new Promise((resolve) => setTimeout(resolve, 2000)),
       ])
