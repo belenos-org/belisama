@@ -13,6 +13,7 @@ const PUBLISH =
 const ALLOWED_PUBLISH = /^npm publish \.\/[\w./${}-]+\.tgz(?:\s+--[a-z-]+(?:\s+[a-z]+)?)*$/
 const RELEASE = 'release.yml'
 const PUBLISH_JOB = 'publish'
+const RELEASE_TAG_CHECK = 'scripts/check-release-tag.sh'
 const PUBLISH_GUARD = "inputs.publish && github.ref == 'refs/heads/main'"
 const MAIN_GUARD = "github.ref == 'refs/heads/main'"
 const ID_TOKEN = /\bid-token:\s*write\b/
@@ -141,6 +142,13 @@ function checkRelease(text: string): string[] {
   const permissions = blockOf(publish, /^ {4}permissions:\s*$/)
   if (permissions.length !== 1 || !ID_TOKEN.test(permissions[0] ?? '')) {
     problems.push(`job ${PUBLISH_JOB} may only have the permission id-token: write`)
+  }
+  // A dispatch packs the head of main: its first run step checks that this commit carries the
+  // tag of its version, so that later commits are never published under it (ADR 0006, section 7).
+  const pack = jobs.find(({ name }) => name === 'pack')?.lines ?? []
+  const firstRun = pack.map((line) => /^\s*-?\s*run:\s*(.*)$/.exec(line)?.[1]).find(Boolean)
+  if (firstRun?.trim() !== RELEASE_TAG_CHECK) {
+    problems.push(`job pack must run ${RELEASE_TAG_CHECK} before any other run step`)
   }
   for (const { name, lines } of jobs) {
     const isPublishJob = name === PUBLISH_JOB

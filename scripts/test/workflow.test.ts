@@ -546,6 +546,7 @@ jobs:
       - uses: actions/checkout@${SHA} # v7.0.1
         with:
           persist-credentials: false
+      - run: scripts/check-release-tag.sh
       - run: scripts/ci-local.sh all
   publish:
     needs: pack
@@ -565,6 +566,23 @@ jobs:
 
 describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
   const check = (text: string) => checkWorkflow(text, 'release.yml')
+
+  // A dispatch packs the head of main: without this step, commits made after the release commit
+  // would be published under its version (found on 2026-12-02, before the first publication).
+  it('requires the pack job to check that the commit carries the tag of its version, first', () => {
+    const missing = 'job pack must run scripts/check-release-tag.sh before any other run step'
+    expect(check(release.replace('      - run: scripts/check-release-tag.sh\n', ''))).toEqual([
+      missing,
+    ])
+    expect(
+      check(
+        release.replace(
+          '      - run: scripts/check-release-tag.sh\n      - run: scripts/ci-local.sh all\n',
+          '      - run: scripts/ci-local.sh all\n      - run: scripts/check-release-tag.sh\n',
+        ),
+      ),
+    ).toEqual([missing])
+  })
 
   it('accepts a dispatch-only workflow whose guarded publish job alone may publish', () => {
     expect(check(release)).toEqual([])

@@ -39,6 +39,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - run: scripts/check-release-tag.sh
       - run: scripts/ci-local.sh all
       - run: scripts/ci-local.sh release-pack
       - id: summary
