@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkContainerfile,
   checkImagePins,
+  checkOfflineStages,
   checkWorkflow,
   publishCommandsIn,
 } from '../lib/workflow.ts'
@@ -85,24 +86,86 @@ describe('checkImagePins', () => {
   it('refuses an unpinned image in a variable, a container, an image key or a docker action', () => {
     expect(checkImagePins("BUN_IMAGE='oven/bun:latest'")).toEqual([
       'image "oven/bun:latest" is not pinned by digest',
+      'image "oven/bun:latest" is not qualified with a registry',
     ])
     expect(checkImagePins('    container: node:22')).toEqual([
       'image "node:22" is not pinned by digest',
+      'image "node:22" is not qualified with a registry',
     ])
     expect(checkImagePins('      image: postgres:17')).toEqual([
       'image "postgres:17" is not pinned by digest',
+      'image "postgres:17" is not qualified with a registry',
     ])
     expect(checkWorkflow(`${workflow}      - uses: docker://alpine:3\n`)).toEqual([
       'image "alpine:3" is not pinned by digest',
+      'image "alpine:3" is not qualified with a registry',
     ])
   })
 
   it('accepts a pinned image in a container block', () => {
-    expect(checkImagePins(`    container:\n      image: node:22@${DIGEST}\n`)).toEqual([])
+    expect(
+      checkImagePins(`    container:\n      image: docker.io/library/node:22@${DIGEST}\n`),
+    ).toEqual([])
   })
 
   it('accepts a docker action pinned by digest', () => {
-    expect(checkWorkflow(`${workflow}      - uses: docker://alpine:3@${DIGEST}\n`)).toEqual([])
+    expect(
+      checkWorkflow(`${workflow}      - uses: docker://docker.io/library/alpine:3@${DIGEST}\n`),
+    ).toEqual([])
+  })
+
+  it('refuses a pinned image without its registry, which short-name resolution would choose', () => {
+    expect(checkImagePins(`    container:\n      image: node:22@${DIGEST}\n`)).toEqual([
+      `image "node:22@${DIGEST}" is not qualified with a registry`,
+    ])
+    expect(checkWorkflow(`${workflow}      - uses: docker://alpine:3@${DIGEST}\n`)).toEqual([
+      `image "alpine:3@${DIGEST}" is not qualified with a registry`,
+    ])
+  })
+
+  it('reads the image of every container run or create, wherever it is named', () => {
+    const cases: [string, string[]][] = [
+      [
+        '  "$CONTAINER" run --rm --network=none alpine:latest true',
+        [
+          'image "alpine:latest" is not pinned by digest',
+          'image "alpine:latest" is not qualified with a registry',
+        ],
+      ],
+      [
+        '  podman run --rm -v "$ROOT:/app:Z" -w /app --network=none quay.io/x/y:latest true',
+        ['image "quay.io/x/y:latest" is not pinned by digest'],
+      ],
+      [
+        '  run --network=none quay.io/x/y:latest true',
+        ['image "quay.io/x/y:latest" is not pinned by digest'],
+      ],
+      [
+        `  run '-i --network=none' "alpine@${DIGEST}" true`,
+        [`image "alpine@${DIGEST}" is not qualified with a registry`],
+      ],
+      [
+        '  docker create --network=none --name x alp"ine:la"test',
+        [
+          'image "alpine:latest" is not pinned by digest',
+          'image "alpine:latest" is not qualified with a registry',
+        ],
+      ],
+      ['  X_IMAGE=quay.io/x/y:latest', ['image "quay.io/x/y:latest" is not pinned by digest']],
+      ['  "$CONTAINER" run --rm --network=none "$NODE_IMAGE" node -v', []],
+      // The helper's own parameters: its callers' images are read where they call it.
+      ['  "$CONTAINER" run --rm $options -w /app "$image" "$@"', []],
+      [
+        '  "$CONTAINER" run --network=none $opts alpine:latest',
+        [
+          'image "alpine:latest" is not pinned by digest',
+          'image "alpine:latest" is not qualified with a registry',
+        ],
+      ],
+      [`  "$CONTAINER" run --network=none "docker.io/library/node:22@${DIGEST}" node`, []],
+      [`  run --network=none 'ghcr.io/x/y@${DIGEST}' true`, []],
+    ]
+    for (const [line, problems] of cases) expect(checkImagePins(line), line).toEqual(problems)
   })
 
   it('refuses an image without a digest', () => {
@@ -156,9 +219,54 @@ describe('checkImagePins, the end-to-end image (ADR 0007, section 1)', () => {
     }
   })
 
+  it('counts every binding of E2E_TAG as an assignment, however it is spelt', () => {
+    const problems = [
+      `E2E_TAG must be assigned once, only as: ${E2E_TAG_LINE}`,
+      'image "localhost/belisama-e2e:$E2E_TAG" is not pinned by digest',
+    ]
+    for (const binding of [
+      'for E2E_TAG in latest; do :; done',
+      'read -r E2E_TAG < /tmp/tag',
+      'IFS=: read -r OTHER E2E_TAG',
+      'export E2E_TAG=latest',
+      'local E2E_TAG=latest',
+      'readonly E2E_TAG=latest',
+      'declare -r E2E_TAG=latest',
+      'typeset E2E_TAG',
+      'E2E_TAG+=x',
+      ': "${E2E_TAG:=latest}"',
+      ': ${E2E_TAG=latest}',
+      'printf -v E2E_TAG latest',
+      'unset E2E_TAG',
+      'eval "E2E_TAG=latest"',
+      'E2E_""TAG=latest',
+      'E2E_\\TAG=latest',
+      "'E2E_TAG'=latest",
+      'true; E2E_TAG=latest',
+      'env E2E_TAG=latest sh',
+    ]) {
+      expect(checkImagePins(`${E2E_TAG_LINE}\n${binding}\n${E2E_IMAGE_LINE}\n`), binding).toEqual(
+        problems,
+      )
+    }
+  })
+
+  it('reads E2E_TAG without binding it, and ignores comments', () => {
+    for (const line of ['echo "$E2E_TAG"', '# E2E_TAG=latest', 'printf %s "${E2E_TAG}"']) {
+      expect(checkImagePins(`${E2E_TAG_LINE}\n${line}\n${E2E_IMAGE_LINE}\n`), line).toEqual([])
+    }
+  })
+
+  it('reads the whole shell word of an image, quotes removed', () => {
+    expect(
+      checkImagePins(`${E2E_TAG_LINE}\nE2E_IMAGE="localhost/belisama-e2e:$E2E_TAG"-x\n`),
+    ).toEqual(['image "localhost/belisama-e2e:$E2E_TAG-x" is not pinned by digest'])
+  })
+
   it('reads image variables whose name holds a digit', () => {
     expect(checkImagePins("E2E_IMAGE='alpine:3'")).toEqual([
       'image "alpine:3" is not pinned by digest',
+      'image "alpine:3" is not qualified with a registry',
     ])
   })
 
@@ -170,6 +278,104 @@ describe('checkImagePins, the end-to-end image (ADR 0007, section 1)', () => {
   })
 })
 
+const STAGES = `#!/bin/sh
+CONTAINER="\${CONTAINER:-podman}"
+run() {
+  options=$1
+  image=$2
+  shift 2
+  "$CONTAINER" run --rm $options -e DO_NOT_TRACK=1 -v "$ROOT:/app:Z" -w /app "$image" "$@"
+}
+lock() {
+  run '' "$BUN_IMAGE" bun install
+}
+install() {
+  run '' "$BUN_IMAGE" sh -c 'rm -rf node_modules && bun install --frozen-lockfile'
+  if "$CONTAINER" image inspect "$E2E_IMAGE" >/dev/null 2>&1; then
+    echo exists
+  else
+    "$CONTAINER" build --build-arg NODE_IMAGE="$NODE_IMAGE" -t "$E2E_IMAGE" -f x .
+  fi
+}
+check() {
+  run --network=none "$BUN_IMAGE" bun run check
+}
+dco() {
+  git log | run '-i --network=none' "$BUN_IMAGE" bun scripts/check-dco.ts
+}
+e2e() {
+  if ! "$CONTAINER" image inspect "$E2E_IMAGE" >/dev/null 2>&1; then return 1; fi
+  "$CONTAINER" run --rm --network=none -e DO_NOT_TRACK=1 \\
+    -v "$ROOT:/app:ro,Z" -w /app "$E2E_IMAGE" node x
+}
+case "\${1:-all}" in
+  all) dco && install && check && e2e ;;
+esac
+`
+
+describe('checkOfflineStages (AGENTS.md, ADR 0001 section 9: only install and lock have network)', () => {
+  it('accepts stages whose every container runs with --network=none, install and lock apart', () => {
+    expect(checkOfflineStages(STAGES)).toEqual([])
+  })
+
+  it('refuses a container run without --network=none in any other stage', () => {
+    expect(
+      checkOfflineStages(
+        STAGES.replace('run --network=none "$BUN_IMAGE" bun run check', `run '' "$BUN_IMAGE" bun`),
+      ),
+    ).toEqual([`check: "run '' $BUN_IMAGE bun" runs a container without --network=none`])
+    expect(checkOfflineStages(STAGES.replace("'-i --network=none'", "'-i'"))).toEqual([
+      'dco: "run -i $BUN_IMAGE bun scripts/check-dco.ts" runs a container without --network=none',
+    ])
+    expect(checkOfflineStages(STAGES.replace('--rm --network=none -e', '--rm -e'))).toEqual([
+      'e2e: "$CONTAINER run --rm -e DO_NOT_TRACK=1 -v $ROOT:/app:ro,Z -w /app $E2E_IMAGE node x" runs a container without --network=none',
+    ])
+    expect(
+      checkOfflineStages(`${STAGES}docker run --rm docker.io/x/y@sha256:${'b'.repeat(64)} true\n`),
+    ).toEqual([
+      `top level: "docker run --rm docker.io/x/y@sha256:${'b'.repeat(64)} true" runs a container without --network=none`,
+    ])
+  })
+
+  it('refuses any network option other than --network=none, install included', () => {
+    expect(
+      checkOfflineStages(
+        STAGES.replace(
+          'run \'\' "$BUN_IMAGE" bun install\n',
+          'run \'--network=host\' "$BUN_IMAGE" bun install\n',
+        ),
+      ),
+    ).toEqual(['lock: only --network=none is allowed, not "--network=host"'])
+    expect(
+      checkOfflineStages(
+        STAGES.replace('--rm --network=none -e', '--rm --network=none --net host -e'),
+      ),
+    ).toEqual(['e2e: only --network=none is allowed, not "--net"'])
+  })
+
+  it('refuses building, pulling or any other container command outside install and lock', () => {
+    expect(
+      checkOfflineStages(
+        STAGES.replace(
+          '  run --network=none "$BUN_IMAGE" bun run check\n',
+          '  run --network=none "$BUN_IMAGE" bun run check\n  podman pull docker.io/x/y\n',
+        ),
+      ),
+    ).toEqual(['check: "podman pull docker.io/x/y" is allowed in install and lock only'])
+  })
+
+  it('refuses a stage that calls install or lock, and another name for the container command', () => {
+    expect(
+      checkOfflineStages(
+        STAGES.replace('  run --network=none "$BUN_IMAGE" bun run check\n', '  install\n'),
+      ),
+    ).toEqual(['check: calls install, which has network'])
+    expect(checkOfflineStages(`${STAGES}C="$CONTAINER"\n`)).toEqual([
+      'top level: the container command may only be named CONTAINER: "C=$CONTAINER"',
+    ])
+  })
+})
+
 const CONTAINERFILE = `# SPDX-License-Identifier: CECILL-C
 ARG NODE_IMAGE
 FROM \${NODE_IMAGE}
@@ -177,6 +383,8 @@ RUN printf '%s\\n' \\
       'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20261201T000000Z bookworm main' \\
       'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20261201T000000Z bookworm-security main' \\
       > /etc/apt/sources.list \\
+ && rm -f /etc/apt/sources.list.d/* \\
+ && apt-get update \\
  && apt-get install -y --no-install-recommends chromium fonts-dejavu-core
 USER node
 `
@@ -221,7 +429,9 @@ describe('checkContainerfile (ADR 0007, section 1)', () => {
           'http://deb.debian.org/debian',
         ),
       ),
-    ).toEqual(['address "http://deb.debian.org/debian" is not snapshot.debian.org at a timestamp'])
+    ).toEqual([
+      'apt source "http://deb.debian.org/debian" is not snapshot.debian.org at a timestamp',
+    ])
     expect(
       checkContainerfile(
         CONTAINERFILE.replace('debian/20261201T000000Z', 'debian/20261101T000000Z'),
@@ -237,6 +447,77 @@ describe('checkContainerfile (ADR 0007, section 1)', () => {
         CONTAINERFILE.replace('bookworm-security main', 'bookworm-security non-free'),
       ),
     ).toEqual(['only Debian main is allowed, not non-free'])
+  })
+
+  it('reads every deb and deb-src line, and wants each on snapshot.debian.org at the timestamp', () => {
+    const line =
+      'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20261201T000000Z bookworm main'
+    const add = (source: string) =>
+      checkContainerfile(CONTAINERFILE.replace(`'${line}'`, `'${line}' '${source}'`))
+    expect(
+      add('deb-src http://snapshot.debian.org/archive/debian/20261201T000000Z bookworm main'),
+    ).toEqual([])
+    for (const [source, uri] of [
+      ['deb ftp://ftp.debian.org/debian bookworm main', 'ftp://ftp.debian.org/debian'],
+      ['deb file:/srv/mirror bookworm main', 'file:/srv/mirror'],
+      ['deb mirror+http://example.org/list bookworm main', 'mirror+http://example.org/list'],
+      ['deb tor+http://example.onion/debian bookworm main', 'tor+http://example.onion/debian'],
+      ['deb-src cdrom:[Debian]/ bookworm main', 'cdrom:[Debian]/'],
+      [
+        'deb http://snapshot.debian.org/archive/ubuntu/20261201T000000Z noble main',
+        'http://snapshot.debian.org/archive/ubuntu/20261201T000000Z',
+      ],
+    ]) {
+      expect(add(source as string), source).toContain(
+        `apt source "${uri}" is not snapshot.debian.org at a timestamp`,
+      )
+    }
+  })
+
+  it('reads deb822 sources too', () => {
+    const deb822 = (uris: string, components = 'main') =>
+      CONTAINERFILE.replace(
+        ' && rm -f /etc/apt/sources.list.d/* \\\n',
+        ` && rm -f /etc/apt/sources.list.d/* \\\n && printf '%s\\\\n' 'Types: deb' 'URIs: ${uris}' 'Suites: bookworm' 'Components: ${components}' > /etc/apt/sources.list.d/x.sources \\\n`,
+      )
+    expect(
+      checkContainerfile(deb822('http://snapshot.debian.org/archive/debian/20261201T000000Z')),
+    ).toEqual([])
+    expect(checkContainerfile(deb822('http://deb.debian.org/debian'))).toEqual([
+      'apt source "http://deb.debian.org/debian" is not snapshot.debian.org at a timestamp',
+    ])
+    expect(
+      checkContainerfile(
+        deb822('http://snapshot.debian.org/archive/debian/20261201T000000Z', 'main contrib'),
+      ),
+    ).toEqual(['only Debian main is allowed, not contrib'])
+  })
+
+  it('refuses any other address, whatever its scheme', () => {
+    expect(
+      checkContainerfile(
+        CONTAINERFILE.replace('USER node', 'RUN curl ftp://example.org/x\nUSER node'),
+      ),
+    ).toEqual(['address "ftp://example.org/x" is not snapshot.debian.org at a timestamp'])
+  })
+
+  it('requires the base image sources to be removed before apt-get update', () => {
+    expect(
+      checkContainerfile(CONTAINERFILE.replace(' && rm -f /etc/apt/sources.list.d/* \\\n', '')),
+    ).toEqual(['the Containerfile must remove /etc/apt/sources.list.d/* before apt-get update'])
+  })
+
+  it('refuses unauthenticated apt sources and options', () => {
+    expect(
+      checkContainerfile(
+        CONTAINERFILE.replace('check-valid-until=no]', 'check-valid-until=no trusted=yes]'),
+      ),
+    ).toEqual(['apt must check signatures: "trusted=yes" is refused'])
+    expect(
+      checkContainerfile(
+        CONTAINERFILE.replace('apt-get install -y', 'apt-get install --allow-unauthenticated -y'),
+      ),
+    ).toEqual(['apt must check signatures: "--allow-unauthenticated" is refused'])
   })
 
   it('requires the image to run as the unprivileged node user', () => {

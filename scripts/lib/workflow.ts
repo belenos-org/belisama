@@ -29,10 +29,11 @@ const PINNED_IMAGE = /@sha256:[0-9a-f]{64}$/
 // A publish token or a private Tiptap registry has no use in a CI that never publishes.
 const FORBIDDEN_SECRETS =
   /\b(?:NPM_TOKEN|NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/i
-// Every way an image is referenced here: registry URLs, *_IMAGE variables,
-// `container:` and `image:` keys, and docker:// actions.
+// Every way an image is referenced here, read on a line's shell words: registry addresses (a host
+// with a dot, then a slash), *_IMAGE variables, `container:` and `image:` keys, and docker://
+// actions. The image of each container command is read apart (commandImage).
 const IMAGE_REFERENCES = [
-  /(?<![\w/])(docker\.io\/[^\s'"]+)/g,
+  /(?<![\w/.@:$=-])((?:[a-z0-9-]+\.)+[a-z0-9-]+(?::\d+)?\/[^\s'"]+)/g,
   /\b[A-Z0-9_]*IMAGE=['"]?([^'"\s]+)/g,
   /(?<![\w/.-])(localhost\/[^\s'"]+)/g,
   /^\s*(?:container|image):[^\S\n]*['"]?([^'"\s#]+)/gm,
@@ -253,6 +254,118 @@ export function checkWorkflow(text: string, name = 'ci.yml'): string[] {
   return [...problems, ...checkImagePins(text), ...checkContexts(text)]
 }
 
+/** The lines of a shell text, each with its backslash-newline continuations joined. */
+const logicalLines = (text: string): string[] => text.replace(/\\\n/g, ' ').split('\n')
+
+const OPERATORS = new Set([';', '&', '|', '(', ')', '&&', '||', ';;'])
+
+/**
+ * The words of one shell line as the shell reads them: quotes removed, backslashes resolved, a
+ * comment dropped; `;`, `&`, `|`, `&&`, `||`, `(` and `)` are words of their own. Enough for the
+ * subset the scripts use; anything it cannot read ends the word where it stands.
+ */
+export function shellWords(line: string): string[] {
+  const words: string[] = []
+  let word = ''
+  let started = false
+  const push = () => {
+    if (started) words.push(word)
+    word = ''
+    started = false
+  }
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i] as string
+    if (/\s/.test(c)) {
+      push()
+    } else if (c === '#' && !started) {
+      break
+    } else if (';&|()'.includes(c)) {
+      push()
+      const pair = line[i + 1] === c && c !== '(' && c !== ')' ? c + c : c
+      words.push(pair)
+      i += pair.length - 1
+    } else if (c === "'") {
+      const close = line.indexOf("'", i + 1)
+      const stop = close === -1 ? line.length : close
+      word += line.slice(i + 1, stop)
+      started = true
+      i = stop
+    } else if (c === '"') {
+      started = true
+      for (i++; i < line.length && line[i] !== '"'; i++) {
+        if (line[i] === '\\' && '$`"\\'.includes(line[i + 1] ?? '')) i++
+        word += line[i] ?? ''
+      }
+    } else if (c === '\\') {
+      word += line[i + 1] ?? ''
+      started = true
+      i++
+    } else {
+      word += c
+      started = true
+    }
+  }
+  push()
+  return words
+}
+
+/** The simple commands of a list of words, split at the operators. */
+const simpleCommands = (words: readonly string[]): string[][] => {
+  const commands: string[][] = [[]]
+  for (const word of words) {
+    if (OPERATORS.has(word)) commands.push([])
+    else commands.at(-1)?.push(word)
+  }
+  return commands.filter((command) => command.length > 0)
+}
+
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}'])
+const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/
+
+/** The command name and its arguments, after keywords and leading assignments. */
+const nameAndArguments = (command: readonly string[]): string[] => {
+  let index = 0
+  while (index < command.length) {
+    const word = command[index] as string
+    if (!KEYWORDS.has(word) && !ASSIGNMENT.test(word)) break
+    index++
+  }
+  return command.slice(index)
+}
+
+const CONTAINER_COMMAND = /^(?:\$CONTAINER|\$\{CONTAINER\}|podman|docker)$/
+// The options of `run` and `create` that take their value as the next word.
+const OPTIONS_WITH_VALUE = new Set([
+  ...['-v', '--volume', '-e', '--env', '-w', '--workdir', '--name', '-u', '--user', '--network'],
+  ...['--net', '--mount', '--entrypoint', '--env-file', '-p', '--publish', '--security-opt'],
+  ...['--cap-add', '--cap-drop', '--tmpfs', '--shm-size', '--platform', '--pull', '--label'],
+  ...['-l', '--hostname', '-h', '--ulimit', '--userns', '--device', '--add-host', '--dns'],
+])
+
+/** The image a container command names: `run`'s and `create`'s image, `pull`'s, `build -t`'s. */
+function commandImage(words: readonly string[]): string | undefined {
+  const [name, subcommand, ...rest] = words
+  // ci-local.sh's helper: `run <options> <image> <command...>`.
+  if (name === 'run') return subcommand === undefined ? undefined : rest[0]
+  if (name === undefined || !CONTAINER_COMMAND.test(name)) return undefined
+  const args = subcommand === 'container' || subcommand === 'image' ? rest.slice(1) : rest
+  const action = subcommand === 'container' || subcommand === 'image' ? rest[0] : subcommand
+  if (action === 'build') {
+    const tag = args.findIndex((word) => word === '-t' || word === '--tag')
+    return tag === -1 ? undefined : args[tag + 1]
+  }
+  if (action !== 'run' && action !== 'create' && action !== 'pull') return undefined
+  for (let index = 0; index < args.length; index++) {
+    const word = args[index] as string
+    // A bare expansion of another variable holds options (the helper's `$options`) or a
+    // parameter (its `"$image"`), whose values are checked where the helper is called.
+    const isOtherVariable = /^\$(?:\w+|\{\w+\}|@)$/.test(word) && !IMAGE_VARIABLE.test(word)
+    if (!word.startsWith('-') && !isOtherVariable) return word
+    if (OPTIONS_WITH_VALUE.has(word)) index++
+  }
+  return undefined
+}
+
 // biome-ignore-start lint/suspicious/noTemplateCurlyInString: shell and Containerfile syntax
 /**
  * The end-to-end image is built locally by ci-local.sh, so it has no digest (ADR 0007, section 1):
@@ -262,43 +375,157 @@ export function checkWorkflow(text: string, name = 'ci.yml'): string[] {
 export const E2E_IMAGE = 'localhost/belisama-e2e:$E2E_TAG'
 export const E2E_TAG_LINE =
   'E2E_TAG=$({ cat "$ROOT/scripts/e2e.Containerfile"; printf \'%s\' "$NODE_IMAGE"; } | sha256sum | cut -c1-12)'
-const E2E_TAG_ASSIGNMENT = /^\s*(?:export\s+|readonly\s+|local\s+)?E2E_TAG\+?=/
+/** Commands that bind the variables named as their arguments (`read -r A E2E_TAG`). */
+const BINDERS = new Set([
+  ...['export', 'readonly', 'local', 'declare', 'typeset', 'read', 'for', 'select', 'unset'],
+  ...['getopts', 'mapfile', 'readarray'],
+])
+/**
+ * Whether one simple command binds E2E_TAG: an assignment anywhere in it (`export`, `env`, `eval`
+ * and `let` included), a `${E2E_TAG:=…}` expansion, a binder naming it, `printf -v E2E_TAG`, or an
+ * `eval` naming it otherwise than as an expansion.
+ */
+function bindsE2eTag(command: readonly string[]): boolean {
+  if (command.some((word) => /^E2E_TAG\+?=|\$\{E2E_TAG:?=/.test(word))) return true
+  const [name, ...rest] = nameAndArguments(command)
+  if (name === 'printf') return rest.some((word, i) => word === 'E2E_TAG' && rest[i - 1] === '-v')
+  if (name === 'eval') return rest.some((word) => /(?<![\w$]|\$\{)E2E_TAG\b/.test(word))
+  return BINDERS.has(name ?? '') && rest.includes('E2E_TAG')
+}
 /** A reference to another image variable, whose own value is checked where it is assigned. */
 const IMAGE_VARIABLE = /^\$(?:[A-Z][A-Z0-9_]*IMAGE|\{[A-Z][A-Z0-9_]*IMAGE\})$/
+/** A registry host first: a name with a dot or a port, or localhost (no short-name resolution). */
+const QUALIFIED = /^(?:localhost|[\w-]+(?:\.[\w-]+)+|[\w-]+:\d+)(?::\d+)?\//
 
+/**
+ * Every image the text names (registry addresses, *_IMAGE values, `container:` and `image:` keys,
+ * docker:// actions, the image of each container command), read as the shell reads its words:
+ * each must be pinned by digest and qualified with its registry, but for another image variable
+ * and the end-to-end image, whose tag must be bound once, by E2E_TAG_LINE.
+ */
 export const checkImagePins = (text: string): string[] => {
-  const images = new Set(
-    IMAGE_REFERENCES.flatMap((pattern) =>
-      [...text.matchAll(pattern)].map((match) => match[1] ?? ''),
-    ),
+  const lines = logicalLines(text)
+  const words = lines.map(shellWords)
+  const plain = words.map((line) => line.join(' '))
+  const images = new Set<string>()
+  for (const line of plain) {
+    for (const pattern of IMAGE_REFERENCES) {
+      for (const match of line.matchAll(pattern)) images.add(match[1] ?? '')
+    }
+  }
+  for (const line of words) {
+    for (const command of simpleCommands(line)) {
+      const image = commandImage(nameAndArguments(command))
+      if (image !== undefined) images.add(image)
+    }
+  }
+  const binding = lines.filter((_, index) => simpleCommands(words[index] ?? []).some(bindsE2eTag))
+  const bindings = words.reduce(
+    (sum, line) => sum + simpleCommands(line).filter(bindsE2eTag).length,
+    0,
   )
-  const assignments = text.split('\n').filter((line) => E2E_TAG_ASSIGNMENT.test(line))
-  const tagged = assignments.length === 1 && assignments[0]?.trim() === E2E_TAG_LINE
+  const tagged = bindings === 1 && binding[0]?.trim() === E2E_TAG_LINE
   const problems =
-    assignments.length > 0 && !tagged
-      ? [`E2E_TAG must be assigned once, only as: ${E2E_TAG_LINE}`]
-      : []
-  const unpinned = [...images].filter(
-    (image) =>
-      image !== '' &&
-      !PINNED_IMAGE.test(image) &&
-      !IMAGE_VARIABLE.test(image) &&
-      !(tagged && image === E2E_IMAGE),
-  )
-  return [...problems, ...unpinned.map((image) => `image "${image}" is not pinned by digest`)]
+    bindings > 0 && !tagged ? [`E2E_TAG must be assigned once, only as: ${E2E_TAG_LINE}`] : []
+  for (const image of images) {
+    if (image === '' || IMAGE_VARIABLE.test(image) || (tagged && image === E2E_IMAGE)) continue
+    if (!PINNED_IMAGE.test(image)) problems.push(`image "${image}" is not pinned by digest`)
+    if (!image.includes('$') && !QUALIFIED.test(image)) {
+      problems.push(`image "${image}" is not qualified with a registry`)
+    }
+  }
+  return problems
+}
+// biome-ignore-end lint/suspicious/noTemplateCurlyInString: shell and Containerfile syntax
+
+/** The stages of ci-local.sh that may reach the network (AGENTS.md; ADR 0001, section 9). */
+const NETWORK_STAGES = new Set(['install', 'lock'])
+
+/**
+ * Only `install` and `lock` have network (ci-local.sh's header): outside their bodies, every
+ * container run or create, direct or through the `run` helper, names `--network=none` literally;
+ * no other container command but `image inspect` runs; no stage calls install or lock; no other
+ * variable names the container command; and no network option but `--network=none` appears.
+ */
+export function checkOfflineStages(script: string): string[] {
+  const problems: string[] = []
+  let stage = 'top level'
+  for (const line of logicalLines(script)) {
+    const opens = /^([A-Za-z_]\w*)\(\)\s*\{/.exec(line)
+    if (opens?.[1] !== undefined) {
+      stage = opens[1]
+      continue
+    }
+    if (/^\}/.test(line)) {
+      stage = 'top level'
+      continue
+    }
+    const words = shellWords(line)
+    const where = `${stage === 'top level' ? 'top level' : stage}`
+    for (const word of words.flatMap((w) => w.split(/\s+/))) {
+      if (/^--net(?:work)?(?:=|$)/.test(word) && word !== '--network=none') {
+        problems.push(`${where}: only --network=none is allowed, not "${word}"`)
+      }
+    }
+    for (const command of simpleCommands(words)) {
+      const alias = command.find(
+        (word) =>
+          ASSIGNMENT.test(word) && /\$\{?CONTAINER\b/.test(word) && !/^CONTAINER=/.test(word),
+      )
+      if (alias !== undefined) {
+        problems.push(`${where}: the container command may only be named CONTAINER: "${alias}"`)
+      }
+      if (NETWORK_STAGES.has(stage) || stage === 'run') continue
+      const [name, ...rest] = nameAndArguments(command)
+      const shown = [name, ...rest].map((word) => (word === '' ? "''" : word)).join(' ')
+      if (name === undefined) continue
+      if (NETWORK_STAGES.has(name) && stage !== 'top level') {
+        problems.push(`${where}: calls ${name}, which has network`)
+      }
+      const offline = (options: readonly string[]) =>
+        options.flatMap((w) => w.split(/\s+/)).includes('--network=none')
+      if (name === 'run' && rest.length > 0 && !offline(rest.slice(0, 1))) {
+        problems.push(`${where}: "${shown}" runs a container without --network=none`)
+      }
+      if (!CONTAINER_COMMAND.test(name)) continue
+      const action = rest[0] === 'container' ? rest[1] : rest[0]
+      if (rest[0] === 'image' && rest[1] === 'inspect') continue
+      if (action === 'run' || action === 'create') {
+        if (!offline(rest)) {
+          problems.push(`${where}: "${shown}" runs a container without --network=none`)
+        }
+      } else {
+        problems.push(`${where}: "${shown}" is allowed in install and lock only`)
+      }
+    }
+  }
+  return problems
 }
 
+// biome-ignore-start lint/suspicious/noTemplateCurlyInString: Containerfile syntax
 const ONE_FROM = 'the Containerfile must have exactly one FROM, "FROM ${NODE_IMAGE}"'
 const NODE_IMAGE_ARG =
   'the Containerfile must declare "ARG NODE_IMAGE", without a default, before FROM'
-// biome-ignore-end lint/suspicious/noTemplateCurlyInString: shell and Containerfile syntax
-const SNAPSHOT = /^http:\/\/snapshot\.debian\.org\/archive\/debian(?:-security)?\/(\d{8}T\d{6}Z)$/
+// biome-ignore-end lint/suspicious/noTemplateCurlyInString: Containerfile syntax
+const SNAPSHOT =
+  /^https?:\/\/snapshot\.debian\.org\/archive\/debian(?:-security)?\/(\d{8}T\d{6}Z)\/?$/
 const NOT_MAIN = /(?<![\w-])(contrib|non-free-firmware|non-free)(?![\w-])/g
+// One-line sources: `deb [options] uri suite component...`, inside quotes or not.
+const ONE_LINE_SOURCE =
+  /(?<![\w./+-])deb(?:-src)?[ \t]+(?:\[([^\]\n]*)\][ \t]+)?([^\s'"]+)(?:[ \t]+[^\s'"\\]+)*/g
+// deb822 sources: the URIs field, whatever file it is written to.
+const DEB822_URIS = /(?<![\w-])URIs:[ \t]*([^'"\n]+)/g
+// An address of any scheme: `x://`, and the apt schemes that need no slashes.
+const ADDRESS = /(?<![\w+.-])(?:[a-z][a-z0-9+.-]*:\/\/|(?:file|cdrom|mirror(?:\+\w+)?):)[^\s'"]*/g
+const INSECURE =
+  /(?<![\w-])(trusted=yes|allow-insecure=yes|allow-weak=yes|allow-downgrade-to-insecure=yes|--allow-unauthenticated|--allow-insecure-repositories|AllowUnauthenticated|AllowInsecureRepositories|AllowWeakRepositories|AllowDowngradeToInsecureRepositories)/g
 
 /**
  * The end-to-end Containerfile (ADR 0007, section 1): built FROM the pinned Node image passed as
- * a build argument, so that its digest lives in ci-local.sh only; apt sources on
- * snapshot.debian.org at one timestamp, Debian main only; run as the unprivileged node user.
+ * a build argument, so that its digest lives in ci-local.sh only; every apt source — each `deb`
+ * and `deb-src` line and each deb822 `URIs` field — on snapshot.debian.org at one timestamp,
+ * Debian main only, signatures checked, the base image's own sources removed before
+ * `apt-get update`; no other address of any scheme; run as the unprivileged node user.
  */
 export function checkContainerfile(text: string): string[] {
   const problems: string[] = []
@@ -307,6 +534,7 @@ export function checkContainerfile(text: string): string[] {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'))
+  const body = instructions.join('\n')
   const isFrom = (line: string) => /^from\b/i.test(line)
   const froms = instructions.filter(isFrom)
   // biome-ignore lint/suspicious/noTemplateCurlyInString: Containerfile syntax
@@ -316,12 +544,23 @@ export function checkContainerfile(text: string): string[] {
   const arg = instructions.indexOf('ARG NODE_IMAGE')
   if (args.length !== 1 || arg === -1 || (from !== -1 && arg > from)) problems.push(NODE_IMAGE_ARG)
   const timestamps = new Set<string>()
-  for (const [address] of text.matchAll(/\bhttps?:\/\/[^\s'"]+/g)) {
-    const timestamp = SNAPSHOT.exec(address)?.[1]
+  const sources = [
+    ...[...body.matchAll(ONE_LINE_SOURCE)].map((match) => match[2] ?? ''),
+    ...[...body.matchAll(DEB822_URIS)].flatMap((match) => (match[1] ?? '').trim().split(/\s+/)),
+  ]
+  for (const uri of sources) {
+    const timestamp = SNAPSHOT.exec(uri)?.[1]
     if (timestamp === undefined) {
-      problems.push(`address "${address}" is not snapshot.debian.org at a timestamp`)
+      problems.push(`apt source "${uri}" is not snapshot.debian.org at a timestamp`)
     } else {
       timestamps.add(timestamp)
+    }
+  }
+  for (const [address] of body.matchAll(ADDRESS)) {
+    if (!sources.includes(address) && SNAPSHOT.exec(address) === null) {
+      problems.push(`address "${address}" is not snapshot.debian.org at a timestamp`)
+    } else if (!sources.includes(address)) {
+      timestamps.add(SNAPSHOT.exec(address)?.[1] ?? '')
     }
   }
   if (timestamps.size > 1) {
@@ -329,8 +568,16 @@ export function checkContainerfile(text: string): string[] {
       `the snapshot sources must share one timestamp, not ${[...timestamps].sort().join(', ')}`,
     )
   }
-  for (const [, component] of text.matchAll(NOT_MAIN)) {
+  for (const [, component] of body.matchAll(NOT_MAIN)) {
     problems.push(`only Debian main is allowed, not ${component}`)
+  }
+  for (const [option] of body.matchAll(INSECURE)) {
+    problems.push(`apt must check signatures: "${option}" is refused`)
+  }
+  const update = body.search(/\bapt(?:-get)?\s+update\b/)
+  const removed = body.search(/\brm\s+-r?f\s+\/etc\/apt\/sources\.list\.d\/\*/)
+  if (update !== -1 && (removed === -1 || removed > update)) {
+    problems.push('the Containerfile must remove /etc/apt/sources.list.d/* before apt-get update')
   }
   if (instructions.at(-1) !== 'USER node')
     problems.push('the Containerfile must end with "USER node"')
