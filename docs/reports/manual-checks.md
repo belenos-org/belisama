@@ -22,6 +22,14 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/demo
 
 The page has a Content-Security-Policy that blocks every remote request. Use a French AZERTY layout. Orca starts and stops with Super+Alt+S on GNOME.
 
+## Automated pre-check
+
+Since 2026-12-02 (18:30 CET), `e2e/demo.e2e.ts` runs the machine-checkable part of MC-1 to MC-5 on the built demo (`dist/demo/`, built by the `e2e` stage) in headless Chromium, offline, with the end-to-end driver of ADR 0007; each test names the step it pre-checks. It covers the three viewports with touch emulation (no horizontal scroll after a long URL, taps on the editor, the toolbar, the link panel, the menu options and the pickers), the keyboard path (toolbar roving focus, every shortcut of the tooltips, lists, link panel, pickers, figure fields, suggestion and dictation keys and buttons), compositions through CDP's input-method path (dead-key style `´ é` and `^ ê`, **Bold in 3 s** and a streamed phrase during a composition), native paste of Google Docs-like and hostile HTML, the contrast of text, active option and focus ring for each brand and scheme, and the accessibility tree's names, states and roles.
+
+What it found (kept as `it.fails` until fixed): Google Docs' bold and italic, which are `font-weight: 700` and `font-style: italic` span styles, are lost when pasted into a page whose Content-Security-Policy forbids inline styles (the demo's), because Chromium keeps a blocked `style` attribute out of the CSSOM; and the demo page asks for `/favicon.ico`, which it does not ship.
+
+What stays for the session below: what a screen reader says, operating-system dead keys and IMEs, the AZERTY layout, real paste from Word, LibreOffice and Google Docs, Firefox, a long press and the feel of touch.
+
 ## Order of the session (about 1 h 30)
 
 1. **Chromium, device mode, no screen reader** (about 30 min).
