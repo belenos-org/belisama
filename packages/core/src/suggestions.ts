@@ -79,7 +79,10 @@ export type SuggestionInfo = {
 }
 
 export type SuggestionsOptions = {
-  /** Receives each outcome once, after the view has been updated. */
+  /**
+   * Receives each outcome once, after the view has been updated. It runs while the view updates
+   * its plugin views and must not change the editor.
+   */
   readonly onEvent?: (event: SuggestionEvent) => void
 }
 

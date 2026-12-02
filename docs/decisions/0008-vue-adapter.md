@@ -51,10 +51,10 @@ The demo works around the gap today by listening to `selectionchange`, `keyup`, 
 
 **Decision:** `createEditor` gains `onUpdate?: (editor: Editor) => void`. Its contract, each rule with a test:
 
-- it is called **once for each state the view takes**: after each dispatched transaction (after `onChange` when the document changed), and once after `setJSON` has set the new state (also when `setJSON` was queued during a composition and runs at its end). A command run through `editor.run` may dispatch more than one transaction (`runAlone` closes the history group with a second one); each is a state, and each is reported;
+- it is called **once for each state the view takes**: after each dispatched transaction (after `onChange` when the document changed), and once after `setJSON` has set the new state (also when `setJSON` was queued during a composition and runs at its end). A change may dispatch more than one transaction (`runCommand`, used by node views and ports, closes the history group with a second one); each is a state, and each is reported; when the slash menu is open, `setJSON` first closes it, a state of its own;
 - it is **not** called for the initial state, nor after `destroy`;
 - it is meant to **read**: `editor.view.state`, `editor.can`, `editor.menu.state()`, `suggestionsOf`. A change requested from it goes through the guard like any other (`queued` during a composition) and, when applied, is reported by a nested call; hosts should not do it;
-- `onMenu` is called while the view updates its state and must not change the editor (documented in `core`'s README with `onUpdate`).
+- `onMenu` and the suggestions' `onEvent` are called while the view updates its state and must not change the editor (documented in `core`'s README with `onUpdate`): a change from them would be reported twice.
 
 It is a mechanism, not a policy, and it adds no state. Written test-first by an agent in `core` (allowed by the authorship rule), with a patch changeset; it does not change `onChange`.
 

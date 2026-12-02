@@ -258,8 +258,8 @@ export type EditorOptions = {
     onChange?: (editor: Editor) => void;
     /**
      * Called once for each state the view takes: after each dispatched transaction (after
-     * `onChange`), and after `setJSON` sets its document. Not for the initial state, nor after
-     * `destroy`. For reading the state (ADR 0008, section 4): a change requested from it is
+     * `onChange`), and after `setJSON` sets its document (an open slash menu's closing is reported
+     * first). Not for the initial state, nor after `destroy`. For reading the state (ADR 0008, section 4): a change requested from it is
      * guarded like any other and reported by a nested call.
      */
     onUpdate?: (editor: Editor) => void;
@@ -314,8 +314,10 @@ export type Editor = {
         /** Closes the menu and leaves the text as it is. */
         close(): void;
     };
-    /** Removes everything the editor added to the mount element; afterwards `run`, `setJSON` and
-     * `menu.select` are `refused` and `can` is false. */
+    /**
+     * Removes everything the editor added to the mount element. Afterwards `run`, `setJSON` and
+     * `menu.select` are `refused`, `can` is false and a transaction dispatched to the view is ignored.
+     */
     destroy(): void;
 };
 export declare function createEditor(options: EditorOptions): Editor;
@@ -691,7 +693,10 @@ export type SuggestionInfo = {
     readonly current: boolean;
 };
 export type SuggestionsOptions = {
-    /** Receives each outcome once, after the view has been updated. */
+    /**
+     * Receives each outcome once, after the view has been updated. It runs while the view updates
+     * its plugin views and must not change the editor.
+     */
     readonly onEvent?: (event: SuggestionEvent) => void;
 };
 /**

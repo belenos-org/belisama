@@ -370,7 +370,7 @@ Suggestion and dictation controls (M5-T7, after M3); a styled kit or a component
 | Task | Content | Owner | Depends on |
 |---|---|---|---|
 | M3-T1 | ADR 0008 and this specification, independently reviewed; the maintainer answers ADR 0008's questions 1 and 2 | Agent, then maintainer | — |
-| M3-T2 | `core`: `onUpdate`, test-first, README and changeset — **done** on 2026-12-02 at 17:05 (8 tests in `packages/core/test/update.test.ts`, red before the change: 7 with no call, and `run` after `destroy` threw `TypeError: null is not an object (evaluating 'this.docView.matchesNode')`; now `refused`, and `can` false, after `destroy`) | Agent | M3-T1 (section 4) |
+| M3-T2 | `core`: `onUpdate`, test-first, README and changeset — **done** on 2026-12-02 at 17:05 (8 tests in `packages/core/test/update.test.ts`, red before the change: 7 with no call, and `run` after `destroy` threw `TypeError: null is not an object (evaluating 'this.docView.matchesNode')`; now `refused`, and `can` false, after `destroy`); judged at 17:20 (accept with findings: 0 blockers, 0 major, 5 minor, 3 nits; two mutations survived — the dropped dispatch after `destroy` and `menu.select`'s check — now caught; 11 tests) | Agent | M3-T1 (section 4) |
 | M3-T3 | `packages/vue` tooling: manifest, edges, `tsconfig`, build, size entry, coverage, pack consumer, test helper, the demo page's HTML, policy and build flags (ADR 0008, sections 3 and 7); for option B of section 2, the SFC toolchain | Agent | M3-T1 (question 1), the maintainer's first file |
 | M3-T4 | The editor component, content and options (FR-VU1 to FR-VU3) | Maintainer | M3-T3 |
 | M3-T5 | Reactive state and commands (FR-VU4, FR-VU5) | Maintainer | M3-T2, M3-T4 |
