@@ -16,7 +16,7 @@ Never send tokens, credentials or personal data in a report. Use placeholders.
 
 ## Supported versions
 
-belisama is pre-alpha and no version is published. Until `1.0`, fixes land on `main` and in the next release only.
+belisama is pre-alpha (`0.x`). Until `1.0`, only the latest published version is supported: fixes land on `main` and in the next release only.
 
 ## Scope
 

@@ -1,14 +1,12 @@
 # @belisama/blocks
 
-> **Status: pre-alpha, not published.** Milestone M2: automated part done ([M2 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m2-report.md)); its exit waits for the maintainer's manual check MC-3 and acceptance ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m2--specification), [ADR 0004](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0004-blocks-design.md)).
+> **Status: pre-alpha, `0.x`.** Every minor version may break the API until `1.0`; see [CHANGELOG.md](https://github.com/belenos-org/belisama/blob/main/packages/blocks/CHANGELOG.md). Milestone M2: automated part done ([M2 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m2-report.md)); its exit waits for the maintainer's manual check MC-3 and acceptance ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m2--specification), [ADR 0004](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0004-blocks-design.md)).
 
 ## Purpose
 
 The generic blocks of an article — a figure, a gallery, a quote with attribution and an embed — for the belisama editor, made only with the public extension API of `@belisama/core`. No network: images, links and players come from the host through ports.
 
 ## Install
-
-Not published yet. Once it is published:
 
 ```sh
 npm install @belisama/core @belisama/blocks

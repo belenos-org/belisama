@@ -1,14 +1,12 @@
 # @belisama/core
 
-> **Status: pre-alpha, not published.** Milestone M1: automated part done ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m1--specification-approved), [ADR 0003](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0003-core-design.md), [M1 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m1-report.md)); its exit waits for the maintainer's manual checks and acceptance (M1-T13). The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries. The API may still change before a first release.
+> **Status: pre-alpha, `0.x`.** Every minor version may break the API until `1.0`; see [CHANGELOG.md](https://github.com/belenos-org/belisama/blob/main/packages/core/CHANGELOG.md). Milestone M1: automated part done ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m1--specification-approved), [ADR 0003](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0003-core-design.md), [M1 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m1-report.md)); its exit waits for the maintainer's manual checks and acceptance (M1-T13). The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries.
 
 ## Purpose
 
 `@belisama/core` holds the base schema, commands, plugins (history, input rules, paste cleaning, headless slash menu), JSON and Markdown serialisation, HTML output and the extension API for custom blocks. It uses only the DOM, ProseMirror and its own code.
 
 ## Install
-
-Not published yet. Once it is published:
 
 ```sh
 npm install @belisama/core
