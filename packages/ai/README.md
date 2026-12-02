@@ -64,6 +64,7 @@ console.log(`${refused.length} item(s) of the answer refused`)
 <!-- example-prelude
 import type { AskPort, TranscribePort } from '@belisama/ai'
 // lugos's types, as declared in its sources at commit 8125b02 (the parts these adapters use).
+// © 2026 Jonathan Mercier and the lugos contributors, CeCILL-C
 type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue }
 type Message =
   | { readonly role: 'system'; readonly content: string }

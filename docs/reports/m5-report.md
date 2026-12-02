@@ -15,7 +15,7 @@ M5 started when the maintainer accepted [ADR 0005](../decisions/0005-suggestions
   - `interim` shows a text-only widget, never a change to the document;
   - `commit` inserts at a bookmark mapped through every transaction, in one transaction and one undo step;
   - `cancel` and `destroy` clear the widget and end the dictation;
-  - calls made during a composition are queued until it ends.
+  - during a composition, `commit`, `cancel` and `destroy` are queued until it ends; `interim` is dropped.
 - **`createEditor({ features })`** (main entry): entry points add their plugins and commands to `editor.run` and `editor.can`. `Feature.onQueued` reports queued calls.
 - **`@belisama/ai`** (`packages/ai`, private, `0.0.0`, outside the `0.1.0` release):
   - `answerSchema` and `suggestFrom`, which anchors a model's quotes exactly once in one textblock, after NFC normalisation;
@@ -163,7 +163,7 @@ From core's README, the notes of ADR 0005 and the decisions log:
 - **Re-judge of M5-T3** (`3537cf7`): **reject**, with 1 blocker, 2 major and 2 minor findings. All were answered test-first by 09:44 (`5d4aff8`, `09b7a9f`, `f66e89a`).
   - The blocker: an undo restoring other text of the same size made a suggestion pending.
   - A seeded twin-document test now guards the rule.
-- **Independent judge of M5** (M5-T6): pending (last section).
+- **Independent judge of M5** (M5-T4 to M5-T6, `e546e1a`): **accept with findings**, with 0 blockers, 0 major, 6 minor findings and 3 nits, all answered test-first by 10:58 (`0151d8a` to `32aee29`; last section).
 
 ## Decisions taken by the agent, open to veto
 
@@ -178,6 +178,7 @@ Each is in the [decisions log](../context/decisions.md), dated, with its reasoni
 - 09:58, M5-T4: dictation through `dictationFeature()`, one dictation per editor, bookmark mapping and the caret, the nearest text position, refused texts, and the interim widget, which is not announced.
 - 10:12, M5-T5: the ports' shapes, the request text, untrusted answers and their limits, matching per cluster, ids, the snapshot, and the packaging outside the release.
 - 10:30, M5-T6: the demo's fake sources, announcements through the editor's live region, no enabled-state checks during a composition, the README's keys, and the dictation timer in the page only.
+- 10:58: the answers to the judge of M5: a whole-document selection replaced by dictation, the release rule for `@belisama` dependencies (ADR 0006, section 7, note), and the changeset `ignore` rule.
 
 ## Commits
 
@@ -193,6 +194,7 @@ On `main`, local, not pushed:
 | `4412c07` | T4 |
 | `9310140`, `64981cd` | T5 |
 | `802c8bc`, and this report's commit | T6 (agent part) |
+| `0151d8a`, `f4897c1`, `f1b597c`, `23e63bf`, `32aee29`, and the commit recording them | T6, the judge of M5 |
 
 ## What remains for the maintainer
 
@@ -228,7 +230,7 @@ Open `http://127.0.0.1:8000/` in Chromium, then in Firefox. Use a desktop window
    - Expected: *Suggestion ignored.*; the document is unchanged (the *JSON* panel at the bottom does not change).
 6. Type a letter inside a pending suggestion (inside "a number of", for example), then press Ctrl+Z.
    - Expected: it becomes out of date: dashed lines, *out of date* in the list, *Apply current* unavailable when it is current, and the announcement *Suggestion out of date.* Ctrl+Z makes it pending again: the list says *pending*, and nothing is announced (a known limit). Record whether you would want an announcement.
-7. Tab through the *Review* buttons: *Previous*, *Next*, *Apply current*, *Ignore current*, *Apply all*, *Ignore all*. Use each with Enter, and once with Space.
+7. Use the *Review* buttons: *Previous*, *Next*, *Apply current*, *Ignore current*, *Apply all*, *Ignore all*, each with Enter, and once with Space. Focus returns to the editor after each control, so each button needs its own Tab sequence from the editor (Tab, or Shift+Tab, until the button is reached).
    - Expected: each is announced with its name, and as unavailable (dimmed) when it has nothing to do; after each, focus is back in the editor; *Apply all* is one Ctrl+Z.
 8. Tab into the list and use an item's *Apply* and *Ignore*.
    - Expected: they are announced with the item's label, for example "Apply, Heading level 2"; they act on that item only.
@@ -267,4 +269,23 @@ To be filled by the maintainer.
 
 ## Independent judge's verdict
 
-**Pending.** The independent judge of M5 (M5-T6) runs after this report. Its verdict, findings and their answers are recorded here and in the [plan](../context/plan.md#m5--specification).
+**Accept with findings** (judge of M5-T4 to M5-T6 at `e546e1a`): 0 blockers, 0 major findings, 6 minor findings and 3 nits. Each was answered test-first, with the failing test named by its criterion and observed red, then green. After the answers: 724 tests under Bun and 724 under Node, every gate of `check` green, DCO clean, the API snapshots, sizes and line budgets within their targets (`./dictation` 1,338 B).
+
+Minor findings:
+
+1. **A hostile list threw out of `suggestFrom`** (a throwing getter on an element, a proxy whose traps throw). The list's length and elements are now read as own data properties inside a `try`; an answer that throws when read (a revoked proxy, a throwing `getOwnPropertyDescriptor`) is refused whole with `shape`, an element behind a getter is refused with `shape` at its index, and a proxy's `get` trap is never called. FR-AI2 test (`0151d8a`).
+2. **The whole-character boundary check was not pinned by a test.** A FR-AI2 case: the text `a\u0300\u0301`, the quote `à`, refused with `anchor`; replacing the check by `if (true)` makes it fail (observed) (`0151d8a`).
+3. **Each item normalised every textblock again.** Each textblock is now normalised once per answer; a FR-AI2 test counts the calls to `String.prototype.normalize` (1,200 before, at most characters + items after), with no timing (`0151d8a`).
+4. **Release order.** Packed today, `@belisama/ai` would declare `"@belisama/core": "^0.1.0"`, while the `0.1.0` candidate of `core` lacks `./suggestions` and `./dictation`. The release mode of the tarball gate now refuses an `@belisama` dependency not packed in the same release, a range whose lowest version is not the release's own, and an import of an `@belisama` sub-path that the tarball packed beside it does not export. Unchanged for `core` and `blocks` at `0.1.0`: on `release/0.1.0` the gate gives 0 violations and the same two integrities. Recorded as a note of ADR 0006, section 7 (`32aee29`).
+5. **A changeset mixing an ignored package with a versioned one** passed `check-changesets`, though `changeset version` refuses it (`getRelevantChangesets` in `@changesets/assemble-release-plan` 7.1.0; a changeset naming only ignored packages is allowed). The check now reads `.changeset/config.json` and skips packages as Changesets' `shouldSkipPackage` does (the `ignore` list, private packages when they are not versioned, a missing version), and refuses an `ignore` entry that is not a package name (`23e63bf`).
+6. **Dictation over a whole-document selection (Ctrl+A) appended at the end.** It now replaces the document with one paragraph holding the text, as typing over Ctrl+A does, with the caret after the text; the interim text shows at the end of the last textblock. FR-D4 test; FR-D4's row, the README and a `patch` changeset updated (`f1b597c`).
+
+Nits:
+
+7. *Outcome* said calls during a composition are queued: it now says that `commit`, `cancel` and `destroy` are queued and `interim` is dropped.
+8. `dictateFrom` read `transcript.text` through any getter: it now reads an own data property only (FR-AI4 test, `f4897c1`). `interim` returned `done` when the document had no textblock (only a horizontal rule): it is now `refused` (FR-D1 test, `f1b597c`).
+9. The prelude of lugos's copied types in `packages/ai/README.md` now carries "© 2026 Jonathan Mercier and the lugos contributors, CeCILL-C".
+
+Also answered: MC-4 step A.7 now says that focus returns to the editor after each control, so each button needs its own Tab sequence.
+
+Nothing was left unanswered. MC-4 (M5-T8) and the maintainer's acceptance of this report remain.
