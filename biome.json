@@ -57,6 +57,33 @@
       }
     },
     {
+      "includes": ["packages/vue/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "error"
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "vue is the Vue 3 adapter: no React.",
+                  "react-dom": "vue is the Vue 3 adapter: no React."
+                },
+                "patterns": [
+                  {
+                    "group": ["react/**", "react-dom/**"],
+                    "message": "vue is the Vue 3 adapter: no React module."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/*/src/**"],
       "linter": {
         "rules": {

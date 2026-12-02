@@ -1,0 +1,37 @@
+{
+  "name": "@belisama/vue",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Vue 3 adapter for the belisama editor: mount, reactive state, a replaceable slash menu and Vue node views, with no component library.",
+  "type": "module",
+  "license": "CECILL-C",
+  "author": "Jonathan Mercier",
+  "homepage": "https://github.com/belenos-org/belisama/tree/main/packages/vue#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/belenos-org/belisama.git",
+    "directory": "packages/vue"
+  },
+  "bugs": {
+    "url": "https://github.com/belenos-org/belisama/issues"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "LICENSE.fr"
+  ],
+  "peerDependencies": {
+    "@belisama/core": "workspace:^",
+    "vue": "^3.5.0"
+  }
+}

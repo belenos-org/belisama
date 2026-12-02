@@ -312,14 +312,14 @@ describe('checkPacked in release mode (ADR 0006, section 1)', () => {
 })
 
 describe('releasedPackages (ADR 0006, section 3)', () => {
-  it('a release packs the packages of the Changesets fixed groups only: ai waits for its own decision', () => {
+  it('a release packs the packages of the Changesets fixed groups only: ai and vue wait for their own decision', () => {
     const config = { fixed: [['@belisama/core', '@belisama/blocks']], ignore: ['@belisama/ai'] }
     expect([...releasedPackages(config)]).toEqual(['@belisama/core', '@belisama/blocks'])
     const repository = JSON.parse(
       readFileSync(new URL('../../.changeset/config.json', import.meta.url), 'utf8'),
     )
     expect([...releasedPackages(repository)]).toEqual(['@belisama/core', '@belisama/blocks'])
-    expect(repository.ignore).toEqual(['@belisama/ai'])
+    expect(repository.ignore).toEqual(['@belisama/ai', '@belisama/vue'])
   })
 
   it('reads nothing from a malformed configuration', () => {

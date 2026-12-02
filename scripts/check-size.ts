@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: CECILL-C
 // Usage: bun scripts/check-size.ts — build first. Bundles each JavaScript entry of core's
-// package.json, the main entry of blocks with core and ProseMirror left out, and that of ai with
-// core left out (Bun bundler, minified, browser target), measures them with gzip -9, and fails on
-// any rule of scripts/lib/size.ts: size targets (NFR-2, NFR-B2, NFR-S1, NFR-S2), code lines
-// (NFR-3, NFR-S3), modules outside their entry (FR-M3, FR-SU24), network API names (FR-G5) and
-// audio capture or speech recognition names (FR-D7). An entry with its own budget
-// is bundled with the modules of `.` external and its own lines are counted apart. Writes
-// dist/size/; no network.
+// package.json, the main entry of blocks with core and ProseMirror left out, and those of ai and
+// vue with their peers left out (core, and vue for vue) (Bun bundler, minified, browser target),
+// measures them with gzip -9, and fails on any rule of scripts/lib/size.ts: size targets (NFR-2,
+// NFR-B2, NFR-S1, NFR-S2, NFR-VU1), code lines (NFR-3, NFR-S3), modules outside their entry
+// (FR-M3, FR-SU24), network API names (FR-G5) and audio capture or speech recognition names
+// (FR-D7). An entry with its own budget is bundled with the modules of `.` external and its own
+// lines are counted apart. Writes dist/size/; no network.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -115,6 +115,20 @@ bundles.push(
     '@belisama/ai .',
     join(AI, 'dist/index.js'),
     Object.keys(aiManifest.peerDependencies ?? {}).flatMap((name) => [name, `${name}/*`]),
+  ),
+)
+
+// vue's own code only (NFR-VU1; ADR 0008, sections 1 and 7): its peers, vue and core, are left
+// out, with core's entries.
+const VUE = 'packages/vue'
+const vueManifest = JSON.parse(readFileSync(join(VUE, 'package.json'), 'utf8')) as {
+  peerDependencies?: Record<string, string>
+}
+bundles.push(
+  measure(
+    '@belisama/vue .',
+    join(VUE, 'dist/index.js'),
+    Object.keys(vueManifest.peerDependencies ?? {}).flatMap((name) => [name, `${name}/*`]),
   ),
 )
 

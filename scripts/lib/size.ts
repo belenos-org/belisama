@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
 // Size, line and bundle-content rules of core (ADR 0002, section 5; M1 specification NFR-2,
-// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1 to NFR-S3, FR-SU24, FR-D7). Pure functions; scripts/check-size.ts measures and calls them.
+// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1 to NFR-S3, FR-SU24, FR-D7; ADR 0008: NFR-VU1). Pure functions; scripts/check-size.ts measures and calls them.
 
 export type SizeReport = {
   /** One bundle per JavaScript entry of core, plus `. + ./markdown` when both exist. */
@@ -19,6 +19,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '@belisama/blocks .': 15_000,
   /** ai's own code, core excluded (ADR 0005, section 8; NFR-S2). */
   '@belisama/ai .': 8_000,
+  /** vue's own code, vue and core excluded (ADR 0002, section 5; ADR 0008, section 1; NFR-VU1). */
+  '@belisama/vue .': 10_000,
   /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */
   './suggestions': 15_000,
   /** Measured the same way (NFR-S2). */

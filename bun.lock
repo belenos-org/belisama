@@ -8,6 +8,7 @@
         "@belisama/ai": "workspace:*",
         "@belisama/blocks": "workspace:*",
         "@belisama/core": "workspace:*",
+        "@belisama/vue": "workspace:*",
         "@biomejs/biome": "2.6.9",
         "@changesets/cli": "3.1.0",
         "@types/node": "22.20.7",
@@ -55,6 +56,14 @@
         "prosemirror-view": "^1.44.0",
       },
     },
+    "packages/vue": {
+      "name": "@belisama/vue",
+      "version": "0.0.0",
+      "peerDependencies": {
+        "@belisama/core": "workspace:^",
+        "vue": "^3.5.0",
+      },
+    },
   },
   "packages": {
     "@babel/helper-string-parser": ["@babel/helper-string-parser@7.29.15", "", {}, "sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w=="],
@@ -72,6 +81,8 @@
     "@belisama/blocks": ["@belisama/blocks@workspace:packages/blocks"],
 
     "@belisama/core": ["@belisama/core@workspace:packages/core"],
+
+    "@belisama/vue": ["@belisama/vue@workspace:packages/vue"],
 
     "@biomejs/biome": ["@biomejs/biome@2.6.9", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.9", "@biomejs/cli-android-x64": "2.6.9", "@biomejs/cli-darwin-arm64": "2.6.9", "@biomejs/cli-darwin-x64": "2.6.9", "@biomejs/cli-linux-arm64": "2.6.9", "@biomejs/cli-linux-arm64-musl": "2.6.9", "@biomejs/cli-linux-x64": "2.6.9", "@biomejs/cli-linux-x64-musl": "2.6.9", "@biomejs/cli-win32-arm64": "2.6.9", "@biomejs/cli-win32-x64": "2.6.9" }, "bin": { "biome": "bin/biome" } }, "sha512-RelCBDzTXu4DBU8c35P4iMrDO80SUjW0OgjDA7CT1z3UcCU5IclWTZ2XnMelI4frQL//xg2K2BQxAhcOKxdPQA=="],
 

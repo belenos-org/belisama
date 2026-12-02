@@ -249,8 +249,8 @@ export function consumerEntries(manifest: { name?: string; exports?: unknown }):
 
 /**
  * The packages a release publishes: those of the Changesets `fixed` groups, which move in
- * lockstep (ADR 0006, section 3). Others, such as the private `@belisama/ai` until its first
- * release is decided, are left out of a release.
+ * lockstep (ADR 0006, section 3). Others, such as the private `@belisama/ai` and `@belisama/vue`
+ * until their first release is decided, are left out of a release.
  */
 export function releasedPackages(config: unknown): ReadonlySet<string> {
   const fixed = (config as { fixed?: unknown } | null)?.fixed

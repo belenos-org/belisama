@@ -4,3 +4,12 @@ telemetry = false
 
 # No `exact = true`: published manifests declare caret ranges on the locked versions, and the
 # committed bun.lock pins the repository (ADR 0006, section 2).
+
+[test]
+# The test DOM exists before any test file is loaded (ADR 0008, section 3; facts §1q, measured at
+# 16:35). Bun resolves `vue` through its `node` condition to the CommonJS build, which is evaluated
+# before the body of the test file that imports it, so importing test/support/dom.ts first is not
+# enough there: `@vue/runtime-dom` would capture no `document`. vue's test DOM is preloaded because
+# it also registers `SVGElement` and `MathMLElement`. The other packages' test files still import
+# their own test DOM first, as under Vitest, which needs no preload.
+preload = ["./packages/vue/test/support/dom.ts"]

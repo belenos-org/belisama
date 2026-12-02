@@ -6,6 +6,6 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@belisama/ai"],
+  "ignore": ["@belisama/ai", "@belisama/vue"],
   "privatePackages": { "version": true, "tag": false }
 }

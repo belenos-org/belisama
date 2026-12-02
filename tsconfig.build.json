@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/core/tsconfig.build.json" },
     { "path": "packages/blocks/tsconfig.build.json" },
-    { "path": "packages/ai/tsconfig.build.json" }
+    { "path": "packages/ai/tsconfig.build.json" },
+    { "path": "packages/vue/tsconfig.build.json" }
   ]
 }
