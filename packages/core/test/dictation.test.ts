@@ -4,7 +4,7 @@
 // through the composition guard (invariant 3). belisama never captures audio nor recognises speech.
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
 import { undoDepth } from 'prosemirror-history'
-import { NodeSelection, TextSelection, type Transaction } from 'prosemirror-state'
+import { AllSelection, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dictation, dictationFeature } from '../src/dictation.ts'
 import { ConfigurationError, type Editor, type NodeJSON } from '../src/index.ts'
@@ -12,6 +12,7 @@ import {
   closeAll,
   doc,
   find,
+  hr,
   open,
   p,
   select,
@@ -71,6 +72,15 @@ describe('FR-D1, FR-D3: interim text', () => {
     // The typed comma is still one open undo group: nothing closed it.
     editor.run('undo')
     expect(editor.getJSON()).toEqual(doc(p('Hello world')))
+  })
+
+  it('FR-D1: interim is refused when the document has no text position to show it', () => {
+    const editor = editorWith(doc(hr))
+    const controller = dictation(editor)
+    expect(controller.interim('lost')).toBe('refused')
+    expect(widgets(editor)).toEqual([])
+    expect(controller.commit('lost')).toBe('refused')
+    expect(editor.getJSON()).toEqual(doc(hr))
   })
 
   it('FR-D1: interim text holding markup is shown as text', () => {
@@ -221,6 +231,28 @@ describe('FR-D4: the bookmark', () => {
     expect(editor.getJSON()).toEqual(
       doc(p('Before and after'), image('https://example.org/cat.png')),
     )
+  })
+
+  it('FR-D4: a whole-document selection (Ctrl+A) is replaced, as typing would', () => {
+    const content = doc(p('One ', text('bold', strong)), hr, p('Two'))
+    const typed = editorWith(content)
+    typed.view.dispatch(state(typed).tr.setSelection(new AllSelection(state(typed).doc)))
+    type(typed, 'N') // typing over Ctrl+A leaves one paragraph holding the text
+    expect(typed.getJSON()).toEqual(doc(p('N')))
+    const editor = editorWith(content)
+    editor.view.dispatch(state(editor).tr.setSelection(new AllSelection(state(editor).doc)))
+    const controller = dictation(editor)
+    expect(controller.interim('New')).toBe('done')
+    expect(widgets(editor)).toEqual(['New'])
+    expect(controller.commit('New text')).toBe('done')
+    expect(editor.getJSON()).toEqual(doc(p('New text')))
+    expect(state(editor).selection.empty).toBe(true)
+    expect(state(editor).selection.from).toBe(find(editor, 'New text') + 'New text'.length)
+    controller.commit(' again')
+    expect(editor.getJSON()).toEqual(doc(p('New text again')))
+    editor.run('undo')
+    editor.run('undo')
+    expect(editor.getJSON()).toEqual(content)
   })
 
   it('FR-D4: a selected range deleted meanwhile leaves a point where it was', () => {

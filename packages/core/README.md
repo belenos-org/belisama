@@ -328,7 +328,7 @@ dictating.destroy() // ends the dictation; later calls are refused
 | `dictationFeature()` | function | The `Feature` to give `createEditor({ features })`: the dictation plugin and the commands its controllers run (`dictationStart`, `dictationInterim`, `dictationCommit`, `dictationCancel`, `dictationEnd`, which take a controller's private token: use the controller). No key is bound. |
 | `dictation(editor)` | function | Starts a dictation and returns its `DictationController`. The **bookmark** is taken from the selection of that moment (after the composition, if one is in progress) and mapped through every later transaction, whoever makes it: text typed exactly at it comes before the dictated text. A later `dictation(editor)` supersedes the earlier controller, whose calls are then refused; `setJSON` ends the dictation. Throws a `ConfigurationError` when the editor has no `dictationFeature()`. |
 | `DictationController` | type | `interim(text)`, `commit(text)`, `cancel()` and `destroy()`, each returning an `Outcome`. |
-| `interim(text)` | method | Shows `text` in `span.belisama-dictation-interim`, a text-only widget at the insertion point, replacing the previous interim text; `''` hides it. A transaction of plugin metadata only, with `addToHistory: false` and without closing the undo group. Dropped (`refused`) during a composition: the next one replaces it anyway. |
+| `interim(text)` | method | Shows `text` in `span.belisama-dictation-interim`, a text-only widget at the insertion point, replacing the previous interim text; `''` hides it. A transaction of plugin metadata only, with `addToHistory: false` and without closing the undo group. Dropped (`refused`) during a composition: the next one replaces it anyway; refused too when the document has no textblock to show it in. |
 | `commit(text)` | method | Inserts `text` at the bookmark in **one transaction and one undo step**, closed on both sides, so that undo removes the dictated phrase and nothing typed around it; clears the interim text. The text takes the marks typing would give it. Then the bookmark is the end of the inserted text. During a composition it is `queued` and inserted when the composition ends, at the bookmark mapped through it. Refused: an empty text, a text holding `\n` or `\r` (a new paragraph is not dictation's), anything but a string. |
 | `cancel()`, `destroy()` | method | `cancel` hides the interim text (`refused` when there is none); `destroy` hides it and ends the dictation. Both are state-only, and queued during a composition. |
 
@@ -337,7 +337,8 @@ Where a commit goes:
 - **A caret**: at the caret of the start, mapped. The caret moves after the text when it was still at the bookmark; a caret moved elsewhere meanwhile stays where it is.
 - **A text selection**: the selected text is replaced, as typing would; text deleted meanwhile leaves a point where it was.
 - **A node selection** (an image, a figure, an embed): the node is never replaced; the text goes after it.
-- **Outside a textblock** (after a block node, a gap cursor): the text goes to the nearest position in a textblock, after the bookmark first, else before it. Dictation never creates a paragraph.
+- **The whole document** (Ctrl+A): it is replaced by one paragraph holding the text, as typing would replace it; the interim text shows at the end of the last textblock.
+- **Outside a textblock** (after a block node, a gap cursor): the text goes to the nearest position in a textblock, after the bookmark first, else before it. Dictation never creates a paragraph there.
 
 ## Slash menu
 

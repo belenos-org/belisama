@@ -23,7 +23,8 @@ import { runCommand } from './runner.ts'
 export type DictationController = {
   /**
    * Shows `text` (no line break) in a text widget at the insertion point, replacing the previous
-   * interim text; the document does not change. Dropped (`refused`) during a composition.
+   * interim text; the document does not change. Dropped (`refused`) during a composition, and
+   * refused when the document has no textblock to show it in.
    */
   interim(text: string): Outcome
   /**
@@ -51,15 +52,23 @@ const LINE_BREAK = /[\n\r]/
 const bookmarkOf = ({ from, to }: Selection, node: boolean): Bookmark =>
   node ? { from: to, to } : { from, to }
 
-/** Where text goes: the bookmark in textblocks, else the nearest text position, after it first. */
+/**
+ * Where text goes: the bookmark in textblocks, or over the whole document (Ctrl+A), which is
+ * replaced as typing would; else the nearest text position, after it first.
+ */
 function placeOf(doc: Node, { from, to }: Bookmark): Bookmark | undefined {
-  if (doc.resolve(from).parent.inlineContent && doc.resolve(to).parent.inlineContent) {
+  const whole = from === 0 && to === doc.content.size && from < to
+  if (whole || (doc.resolve(from).parent.inlineContent && doc.resolve(to).parent.inlineContent)) {
     return { from, to }
   }
   const $to = doc.resolve(to)
   const near = Selection.findFrom($to, 1, true) ?? Selection.findFrom($to, -1, true)
   return near ? { from: near.from, to: near.from } : undefined
 }
+
+/** Where interim text shows: the end of the bookmark, in a textblock; `undefined` without one. */
+const shownAt = (doc: Node, { to }: Bookmark): number | undefined =>
+  placeOf(doc, { from: to, to })?.to
 
 const sessionOf = (state: EditorState, owner: Owner): Session | undefined => {
   const session = KEY.getState(state)
@@ -100,11 +109,11 @@ function plugin(): Plugin<Value> {
     props: {
       decorations(state) {
         const session = KEY.getState(state)
-        const place = session?.interim && placeOf(state.doc, session.mark)
-        if (!session || !place) return null
+        const at = session?.interim ? shownAt(state.doc, session.mark) : undefined
+        if (!session || at === undefined) return null
         const text = session.interim
         return DecorationSet.create(state.doc, [
-          Decoration.widget(place.to, widget(text), { side: -1, key: `dictation:${text}` }),
+          Decoration.widget(at, widget(text), { side: -1, key: `dictation:${text}` }),
         ])
       },
     },
@@ -122,12 +131,16 @@ const start =
     return true
   }
 
-/** State-only commands: interim text, cancel and end. Interim is dropped during a composition. */
+/**
+ * State-only commands: interim text, cancel and end. Interim is dropped during a composition, and
+ * refused where no text position can show it.
+ */
 const interim =
   (owner: Owner, text: unknown): Command =>
   (state, dispatch, view) => {
     const session = sessionOf(state, owner)
     if (!session || !accepts(text, true) || view?.composing) return false
+    if (shownAt(state.doc, session.mark) === undefined) return false
     dispatch?.(only(state, { ...session, interim: text }))
     return true
   }
@@ -162,7 +175,9 @@ const commit =
     const insert: Command = (current, apply) => {
       const { selection } = current
       const tr = current.tr.insertText(text, place.from, place.to)
-      const at = tr.mapping.map(place.to)
+      // The end of the text: the nearest text position before the mapped end, which is outside
+      // any textblock when the whole document was replaced.
+      const at = Selection.near(tr.doc.resolve(tr.mapping.map(place.to)), -1).from
       const { from, to } = session.mark
       if (selection.to === to && (selection.from === from || selection instanceof NodeSelection)) {
         tr.setSelection(TextSelection.create(tr.doc, at))

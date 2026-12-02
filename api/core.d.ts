@@ -186,7 +186,8 @@ import type { Editor, Feature } from './editor.ts';
 export type DictationController = {
     /**
      * Shows `text` (no line break) in a text widget at the insertion point, replacing the previous
-     * interim text; the document does not change. Dropped (`refused`) during a composition.
+     * interim text; the document does not change. Dropped (`refused`) during a composition, and
+     * refused when the document has no textblock to show it in.
      */
     interim(text: string): Outcome;
     /**
