@@ -2,7 +2,7 @@
 // The end-to-end page of the M5 entry points (ADR 0007, section 4; plan task M4-T7): a host of
 // core with `@belisama/core/suggestions`, `@belisama/core/dictation` and the blocks, through their
 // public entries. Its keys for the suggestion commands are the opt-in example of core's README
-// (Alt+Shift with the arrows, Enter and Backspace), since belisama binds none.
+// (Alt+Shift with Page Down, Page Up, Enter and Backspace), since belisama binds none.
 import { blocks } from '@belisama/blocks'
 import { createEditor, type NodeJSON, type Settled } from '@belisama/core'
 import { type DictationController, dictation, dictationFeature } from '@belisama/core/dictation'
@@ -29,8 +29,8 @@ const announced = recordAnnouncements(mount)
 
 /** The README's opt-in keys; `pressed` records what each key ran and its outcome. */
 const keys: Record<string, string> = {
-  ArrowDown: 'nextSuggestion',
-  ArrowUp: 'previousSuggestion',
+  PageDown: 'nextSuggestion',
+  PageUp: 'previousSuggestion',
   Enter: 'applySuggestion',
   Backspace: 'ignoreSuggestion',
 }

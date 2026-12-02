@@ -1101,7 +1101,7 @@ describe('MC-4 A: suggestions by keyboard', () => {
     ).toBe(0)
   })
 
-  it('MC-4 A3: Alt+Shift+ArrowDown visits each suggestion in list order and wraps; Alt+Shift+ArrowUp goes back', async () => {
+  it('MC-4 A3: Alt+Shift+PageDown visits each suggestion in list order and wraps; Alt+Shift+PageUp goes back', async () => {
     const count = (await labels()).length
     const index = () =>
       page.evaluate<number>(
@@ -1109,15 +1109,15 @@ describe('MC-4 A: suggestions by keyboard', () => {
       )
     const visited: number[] = []
     for (let step = 0; step < count; step++) {
-      await key('ArrowDown', ['Alt', 'Shift'])
+      await key('PageDown', ['Alt', 'Shift'])
       visited.push(await index())
     }
     const start = visited[0] as number
     expect(start).toBeGreaterThanOrEqual(0)
     expect(visited).toEqual(visited.map((_, step) => (start + step) % count))
-    await key('ArrowDown', ['Alt', 'Shift'])
+    await key('PageDown', ['Alt', 'Shift'])
     expect(await index()).toBe(start) // wrapped
-    await key('ArrowUp', ['Alt', 'Shift'])
+    await key('PageUp', ['Alt', 'Shift'])
     expect(await index()).toBe(visited.at(-1))
     expect(await focused()).toBe('editor')
   })
@@ -1139,7 +1139,7 @@ describe('MC-4 A: suggestions by keyboard', () => {
 
   it('MC-4 A5: Alt+Shift+Backspace ignores the current one without changing the document', async () => {
     const before = await json()
-    await key('ArrowDown', ['Alt', 'Shift'])
+    await key('PageDown', ['Alt', 'Shift'])
     const label = await current()
     await key('Backspace', ['Alt', 'Shift'])
     await page.waitFor(
@@ -1150,7 +1150,7 @@ describe('MC-4 A: suggestions by keyboard', () => {
   })
 
   it('MC-4 A7: the Review buttons act (Enter, once Space) and give the focus back; Apply all is one Ctrl+Z; with nothing held they are unavailable', async () => {
-    await key('ArrowDown', ['Alt', 'Shift'])
+    await key('PageDown', ['Alt', 'Shift'])
     const first = await current()
     await pressButton('Next')
     expect(await focused()).toBe('editor')
@@ -1169,7 +1169,7 @@ describe('MC-4 A: suggestions by keyboard', () => {
     expect(await focused()).toBe('editor')
 
     before = await json()
-    await key('ArrowDown', ['Alt', 'Shift'])
+    await key('PageDown', ['Alt', 'Shift'])
     await pressButton('Ignore current')
     await page.waitFor(
       "document.getElementById('suggestions-held').textContent === 'Held suggestions (4)'",
@@ -1474,5 +1474,20 @@ describe('MC-5 A and MC-1.5: the accessibility tree (structure only, not speech)
     )
     expect(previous.map(name)).toEqual(['Previous'])
     await page.evaluate('document.activeElement.blur()')
+  })
+
+  it("MC-4 B: no key of the demo is one of the screen readers' own commands", async () => {
+    // Found with Orca on 2026-12-02 (21:21), with real key presses: Orca takes Alt+Shift with
+    // the arrows, Home and End for its table navigation, in browse and focus mode alike, and
+    // says "Not in a table"; the page never sees them. NVDA and JAWS take Ctrl+Alt with the
+    // arrows for theirs.
+    const shortcuts = await page.evaluate<string[]>(
+      "[...document.querySelectorAll('[aria-keyshortcuts]')].map((e) => e.getAttribute('aria-keyshortcuts'))",
+    )
+    const taken = /^(Alt\+Shift|Control\+Alt)\+(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End)$/
+    expect(shortcuts.length).toBeGreaterThan(0)
+    expect(shortcuts.filter((keys) => taken.test(keys))).toEqual([])
+    const hint = await page.evaluate<string>("document.querySelector('.review-keys').textContent")
+    expect(hint).not.toMatch(/[↑↓]/)
   })
 })

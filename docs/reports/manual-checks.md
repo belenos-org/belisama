@@ -40,6 +40,20 @@ What it found, both fixed at 19:05 test-first and now passing: Google Docs' bold
 - **Dictation (MC-4 C):** *Dictation started: phrases go where the caret is now*; *Dictated: The exhibition opens on Friday*; *Dictation ended*.
 - **Not covered by this run:** what a person hears (voice, interruptions), Orca's own commands (browse-mode reading with the arrows, its key echo), Firefox, operating-system dead keys and IMEs.
 
+## Real keys with Orca in Chromium and Firefox (2026-12-02, 21:30)
+
+`scripts/manual/orca.sh chromium` and `scripts/manual/orca.sh firefox` now press the keys through the compositor (`scripts/manual/orca-keys.py`, mutter's `org.gnome.Mutter.RemoteDesktop`, keycodes on a French AZERTY keymap), as a physical keyboard does, so Orca sees them and its own commands run; the page is only read, not typed into. Chromium 157, Firefox 160, Orca 50.3; transcripts in `dist/orca/chromium/transcript.txt` (292 utterances) and `dist/orca/firefox/transcript.txt` (234), run of 21:40.
+
+- **Defect found and fixed (21:40):** Orca takes Alt+Shift with the arrows, Home and End (table navigation, in focus mode too): at 21:29 each Alt+Shift+↓ or ↑ said *Pas dans un tableau.* and the current suggestion did not move. The demo, the e2e page and `core`'s README example now use **Alt+Shift+Page Down / Page Up** (Orca binds only the keypad's Page keys), and `e2e/demo.e2e.ts` checks that no review button's `aria-keyshortcuts` uses Orca's, NVDA's or JAWS's table keys. In Chromium each press now moves and is announced: *Suggestion: Plainer …*, *Suggestion: Shorter …*, *Suggestion: Plainer …*; nothing is typed.
+- **Orca's commands:** browse mode reads the page with Down and moves by heading with H (*Suggestions, en-tête 2*; *Held suggestions (0), en-tête 3*; *Dictation, en-tête 2*); Orca+A switches to *Mode navigation* and back to *Mode focus* in both browsers; keys are echoed (*entrée*, *échap*, *retour arrière*, *alt gauche*; letters too in Firefox).
+- **Changed text (MC-4 A10):** reading a line with a suggestion says *début de suppression … fin de suppression* and *début d'insertion … fin d'insertion*, in both browsers.
+- **AZERTY (MC-1, MC-5 B1):** dead keys give *Une fête naïf ê*; Ctrl+Alt+& and Ctrl+Alt+é make a heading 1 then 2 (Firefox says *en-tête 1*, *en-tête 2*; Chromium says nothing, the document has the `h2`).
+- **Slash menu (MC-2):** the same in both browsers as at 20:37.
+- **Apply and ignore (MC-4 A4, A5):** Chromium says *Suggestion applied.*, *annuler* on Ctrl+Z, then *Suggestion ignored.* Firefox says *Suggestion ignored.*, and Ctrl+Z after Alt+Shift+Enter gives back *belisama demo, en-tête 1*, so the heading suggestion was applied, but *Suggestion applied.* is not said: Orca reads the following line instead.
+- **Open, Firefox only:** only the first Alt+Shift+Page Down says *Suggestion: …*; on the next two presses Orca reads the line the caret enters (*Liste à 2 éléments …*, *sortie de la liste …*) and the polite announcement is not said. As with *Suggestion applied.*, the caret line seems to take its place. Listen for this in the Firefox session before changing anything.
+- **Other notes:** Firefox says the *Brand* and *Colour scheme* labels in browse mode as *cliquable* (they are `<label>` elements, not controls; MC-5 A1 asks that no control is said *clickable*: maintainer to judge). Both browsers read an embedded object (*￼*) after Enter in an empty paragraph and around suggestions (low priority, open). In Firefox the link *A talk* is not a Tab stop, so the script's second Tab reaches *Add hand-written suggestions* and MC-4 runs on those four suggestions rather than the fake model's.
+- **Still for a person:** the voice and interruptions, real IMEs, real paste from Word, LibreOffice Writer and Google Docs, and touch.
+
 ## Order of the session (about 45 minutes, since the pre-check)
 
 Only what a machine cannot check is left. Steps the pre-check covers may be skipped; run them if something looks wrong.

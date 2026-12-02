@@ -1,206 +1,278 @@
 // SPDX-License-Identifier: CECILL-C
-// Drives the demo over the Chrome DevTools Protocol while Orca listens (scripts/manual/orca.sh):
-// the screen-reader steps of MC-1 to MC-5. Prints "STEP <time> <name>" before each step and
-// "STATE <time> <label>: <focus> || live: <live regions>" at checkpoints; Orca's debug log has the
-// speech with the same clock. Keys reach Chromium, not Orca: Orca's own commands (browse-mode
-// reading, its key echo) are not exercised, only what it says on focus, state and live changes.
-import { keyEvents, type Modifier } from '../lib/page.ts'
+// Drives the demo for scripts/manual/orca.sh with real key presses: they go through mutter
+// (orca-keys.py, RemoteDesktop) like a physical AZERTY keyboard's, so Orca sees them (its key echo
+// and its own commands) and the browser composes dead keys itself. Prints "STEP <time> <name>"
+// before each step; with Chromium it also reads the page over the Chrome DevTools Protocol, for
+// "STATE <time> <label>: <focus> || <last block>" lines and screenshots, but never acts through it.
+// Orca's debug log has the speech with the same clock. `bun orca-drive.ts <chromium|firefox> <out>`.
+import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
 
-const targets = (await (await fetch('http://127.0.0.1:9222/json')).json()) as {
-  type: string
-  url: string
-  webSocketDebuggerUrl: string
-}[]
-const target = targets.find((t) => t.type === 'page' && t.url.startsWith('http://127.0.0.1:8000'))
-if (!target) throw new Error('no demo page')
-const socket = new WebSocket(target.webSocketDebuggerUrl)
-await new Promise((done) => socket.addEventListener('open', done, { once: true }))
-let id = 0
-const pending = new Map<number, (value: unknown) => void>()
-socket.addEventListener('message', (event) => {
-  const message = JSON.parse(String(event.data)) as {
-    id?: number
-    result?: unknown
-    error?: unknown
-  }
-  if (message.id !== undefined) pending.get(message.id)?.(message.error ?? message.result)
+const [browser = 'chromium', out = '.'] = process.argv.slice(2)
+
+// ─── Keys: evdev codes, and the characters of a French AZERTY layout ──────────────────────────────
+const CODES: Record<string, number> = {
+  Escape: 1,
+  Backspace: 14,
+  Tab: 15,
+  Enter: 28,
+  Control: 29,
+  Shift: 42,
+  Alt: 56,
+  Space: 57,
+  Home: 102,
+  ArrowUp: 103,
+  PageUp: 104,
+  ArrowLeft: 105,
+  ArrowRight: 106,
+  End: 107,
+  ArrowDown: 108,
+  PageDown: 109,
+  Insert: 110,
+  Delete: 111,
+  // Shortcut keys named by what they type on AZERTY: & and é are the keys of 1 and 2.
+  '&': 2,
+  é: 3,
+  a: 16,
+  z: 17,
+  h: 35,
+  DeadCircumflex: 26,
+}
+/** A character typed on AZERTY: its key and whether Shift is held. */
+const AZERTY: Record<string, readonly [number, boolean]> = {
+  ' ': [57, false],
+  é: [3, false],
+  è: [8, false],
+  à: [11, false],
+  ç: [10, false],
+  ',': [50, false],
+  ';': [51, false],
+  ':': [52, false],
+  '!': [53, false],
+  '/': [52, true],
+  '.': [51, true],
+  '?': [50, true],
+  '-': [7, false],
+  "'": [5, false],
+}
+for (const [letter, code] of Object.entries({
+  a: 16,
+  z: 17,
+  e: 18,
+  r: 19,
+  t: 20,
+  y: 21,
+  u: 22,
+  i: 23,
+  o: 24,
+  p: 25,
+  q: 30,
+  s: 31,
+  d: 32,
+  f: 33,
+  g: 34,
+  h: 35,
+  j: 36,
+  k: 37,
+  l: 38,
+  m: 39,
+  w: 44,
+  x: 45,
+  c: 46,
+  v: 47,
+  b: 48,
+  n: 49,
+})) {
+  AZERTY[letter] = [code, false]
+  AZERTY[letter.toUpperCase()] = [code, true]
+}
+
+const keys = spawn('python3', [join(import.meta.dirname, 'orca-keys.py')], {
+  stdio: ['pipe', 'pipe', 'inherit'],
 })
-const send = (method: string, params: object = {}) =>
-  new Promise((done) => {
-    const n = ++id
-    pending.set(n, done)
-    socket.send(JSON.stringify({ id: n, method, params }))
-  })
+const answers = createInterface({ input: keys.stdout })
+const waiting: ((line: string) => void)[] = []
+answers.on('line', (line) => waiting.shift()?.(line))
+const answer = () => new Promise<string>((done) => waiting.push(done))
+const ready = await answer()
+if (!ready.startsWith('ready')) throw new Error(`orca-keys: ${ready}`)
+const event = async (code: number, down: boolean) => {
+  keys.stdin.write(`code ${code} ${down ? 1 : 0}\n`)
+  await answer()
+}
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/** Presses `key` (a name of CODES) with modifiers held. */
+async function press(key: string, modifiers: string[] = [], pause = 350): Promise<void> {
+  const code = CODES[key]
+  if (code === undefined) throw new Error(`no key ${key}`)
+  for (const modifier of modifiers) await event(CODES[modifier] as number, true)
+  await event(code, true)
+  await event(code, false)
+  for (const modifier of [...modifiers].reverse()) await event(CODES[modifier] as number, false)
+  await sleep(pause)
+}
+/** Types `text` on AZERTY; `^` and `¨` are the dead keys (press the vowel after them). */
+async function type(text: string, pause = 300): Promise<void> {
+  for (const char of text) {
+    if (char === '^' || char === '¨') {
+      if (char === '¨') await event(CODES.Shift as number, true)
+      await event(CODES.DeadCircumflex as number, true)
+      await event(CODES.DeadCircumflex as number, false)
+      if (char === '¨') await event(CODES.Shift as number, false)
+    } else {
+      const [code, shift] = AZERTY[char] ?? []
+      if (code === undefined) throw new Error(`no AZERTY key for ${char}`)
+      if (shift) await event(CODES.Shift as number, true)
+      await event(code, true)
+      await event(code, false)
+      if (shift) await event(CODES.Shift as number, false)
+    }
+    await sleep(pause)
+  }
+}
+
+// ─── Reading the page (Chromium only, never acting) ──────────────────────────────────────────────
+let send: ((method: string, params?: object) => Promise<unknown>) | undefined
+if (browser === 'chromium') {
+  const targets = (await (await fetch('http://127.0.0.1:9222/json')).json()) as {
+    type: string
+    url: string
+    webSocketDebuggerUrl: string
+  }[]
+  const target = targets.find((t) => t.type === 'page' && t.url.startsWith('http://127.0.0.1:8000'))
+  if (target) {
+    const socket = new WebSocket(target.webSocketDebuggerUrl)
+    await new Promise((done) => socket.addEventListener('open', done, { once: true }))
+    let id = 0
+    const pending = new Map<number, (value: unknown) => void>()
+    socket.addEventListener('message', (message) => {
+      const data = JSON.parse(String(message.data)) as { id?: number; result?: unknown }
+      if (data.id !== undefined) pending.get(data.id)?.(data.result)
+    })
+    send = (method, params = {}) =>
+      new Promise((done) => {
+        const n = ++id
+        pending.set(n, done)
+        socket.send(JSON.stringify({ id: n, method, params }))
+      })
+  }
+}
 const stamp = () => {
   const d = new Date()
   return `${d.toTimeString().slice(0, 8)}.${String(d.getMilliseconds()).padStart(3, '0')}000`
 }
-const step = async (name: string, action: () => Promise<void>, settle = 1500) => {
+let shots = 0
+async function state(label: string): Promise<void> {
+  if (!send) return
+  const result = (await send('Runtime.evaluate', {
+    returnByValue: true,
+    expression: `(() => {
+      const a = document.activeElement
+      const name = a ? (a.getAttribute('aria-label') || (a.textContent || '').trim().slice(0, 30)) : ''
+      const blocks = [...document.querySelectorAll('.ProseMirror > *')]
+      const last = blocks.at(-1)
+      return (a ? a.tagName.toLowerCase() + ' ' + name : 'none') + ' || ' + (last ? last.tagName.toLowerCase() + ' "' + last.textContent + '"' : '')
+    })()`,
+  })) as { result?: { value?: string } }
+  console.log(`STATE ${stamp()} ${label}: ${result.result?.value}`)
+  const shot = (await send('Page.captureScreenshot', { format: 'png' })) as { data?: string }
+  if (shot.data) writeFileSync(join(out, `shot-${++shots}.png`), Buffer.from(shot.data, 'base64'))
+}
+async function step(name: string, action: () => Promise<void>, settle = 1500): Promise<void> {
   console.log(`STEP ${stamp()} ${name}`)
   await action()
   await sleep(settle)
+  await state(`after "${name}"`)
 }
-const press = async (key: string, modifiers: Modifier[] = []) => {
-  for (const params of keyEvents(key, modifiers)) await send('Input.dispatchKeyEvent', params)
-  await sleep(250)
-}
-const type = async (text: string) => {
-  for (const char of text) await press(char)
-}
-const evaluate = (expression: string) =>
-  send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-const where = async (label: string) => {
-  const r = (await evaluate(
-    `(() => { const a = document.activeElement; const d = (e) => e ? [e.tagName.toLowerCase(), e.getAttribute('role'), e.getAttribute('aria-label') || (e.textContent || '').trim().slice(0, 30), e.getAttribute('aria-disabled') || e.disabled].filter(Boolean).join(' | ') : 'none'; const live = [...document.querySelectorAll('[aria-live]')].map((n) => (n.textContent || '').trim()).filter(Boolean).join(' / '); return d(a) + ' || live: ' + live })()`,
-  )) as { result?: { value?: string } }
-  console.log(`STATE ${stamp()} ${label}: ${r.result?.value}`)
-}
-const focusButton = (label: string) =>
-  evaluate(
-    `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.focus()`,
-  )
 
-await send('Page.bringToFront')
-await send('Emulation.setFocusEmulationEnabled', { enabled: true })
-await sleep(1000)
-
-await step('MC-5 A1: Tab through the page from its start', async () => {
-  await evaluate('document.activeElement?.blur(); window.focus()')
-  for (let i = 0; i < 22; i++) {
-    console.log(`STEP ${stamp()} Tab ${i + 1}`)
-    await press('Tab')
-    await sleep(700)
-  }
+// ─── The scenario ─────────────────────────────────────────────────────────────────────────────────
+await sleep(1500)
+await step(
+  'MC-5 A1: browse mode, Down through the start of the page, then H to the next headings',
+  async () => {
+    for (let i = 0; i < 10; i++) await press('ArrowDown', [], 900)
+    for (let i = 0; i < 3; i++) await press('h', [], 900)
+  },
+)
+await step('MC-5 A1: Ctrl+Home, then Tab to the editor', async () => {
+  await press('Home', ['Control'], 900)
+  for (let i = 0; i < 4; i++) await press('Tab', [], 900)
 })
-await step('Editor: focus the end of the document', async () => {
-  await evaluate(`document.querySelector('[aria-label="Article body"]').focus()`)
+await step('MC-1.3 and MC-5 B1: dead keys in a new paragraph (fête, naïf, ê alone)', async () => {
   await press('End', ['Control'])
   await press('Enter')
-})
-await step('MC-2: slash menu opened, filtered, moved, closed', async () => {
-  await press('/')
-  await sleep(1200)
-  await type('ti')
-  await sleep(1200)
-  await press('ArrowDown')
-  await sleep(1200)
-  await where('menu after ArrowDown')
-  await press('Escape')
-})
-await step('MC-1.5: toolbar buttons and their pressed state', async () => {
-  await press('Backspace')
-  await press('Backspace')
-  await press('Backspace')
-  await press('b', ['Control'])
-  await where('before Shift+Tab')
-  await press('Tab', ['Shift'])
-  await sleep(1000)
-  await where('after Shift+Tab')
-  for (let i = 0; i < 4; i++) {
-    await press('ArrowRight')
-    await sleep(900)
-    await where('after ArrowRight')
-  }
-  await press('Tab')
+  await type('Une f^ete na¨if ^e')
 })
 await step(
-  'MC-3: insert an image by keyboard',
+  'MC-1 AZERTY: Ctrl+Alt+1 (the & key) makes it a heading 1, Ctrl+Alt+2 (é) a heading 2',
   async () => {
-    await press('b', ['Control'])
-    await type('/image')
-    await sleep(800)
-    await press('Enter')
-    await sleep(1500)
-    await where('picker opened?')
-    await press('ArrowDown')
-    await sleep(1000)
-    await where('after ArrowDown in picker')
-    await press('Tab')
-    await sleep(1000)
-    await where('after Tab in picker')
-    await press('Enter')
-    await sleep(1000)
-    await where('after Insert')
+    await press('&', ['Control', 'Alt'], 1200)
+    await state('after Ctrl+Alt+1')
+    await press('é', ['Control', 'Alt'], 1200)
   },
-  2000,
 )
+await step('MC-2: slash menu with the real keyboard', async () => {
+  await press('End', ['Control'])
+  await press('Enter')
+  await type('/ti', 700)
+  await press('ArrowDown', [], 1200)
+  await press('Escape', [], 1200)
+  for (let i = 0; i < 3; i++) await press('Backspace')
+})
 await step(
-  'MC-3: from the caption, the alternative-text field; emptied, refused',
+  'MC-4 A1: Tab to Ask the fake model, Enter',
   async () => {
-    await type('A caption')
-    await press('Tab')
-    await sleep(1500)
-    await where('after Tab from caption')
-    await press('a', ['Control'])
-    await press('Backspace')
-    await press('Enter')
-    await sleep(1500)
-    await where('after Enter on empty alt')
-    await press('Escape')
-  },
-  2000,
-)
-await step(
-  'MC-4 A1: Ask the fake model',
-  async () => {
-    await focusButton('Ask the fake model')
-    await sleep(1000)
-    await press('Enter')
+    await press('Tab', [], 900)
+    await press('Tab', [], 900)
+    await press('Enter', [], 2000)
   },
   2500,
 )
 await step(
-  'MC-4 A3: next suggestions, then back',
+  'MC-4 B: Alt+Shift+PageDown twice, Alt+Shift+PageUp; nothing typed, no screen-reader command',
   async () => {
-    await press('ArrowDown', ['Alt', 'Shift'])
-    await sleep(2500)
-    await press('ArrowDown', ['Alt', 'Shift'])
-    await sleep(2500)
-    await press('ArrowUp', ['Alt', 'Shift'])
-  },
-  2500,
-)
-await step(
-  'MC-4 A4: apply, then undo',
-  async () => {
-    await press('Enter', ['Alt', 'Shift'])
-    await sleep(2000)
-    await press('z', ['Control'])
+    await press('PageDown', ['Alt', 'Shift'], 2500)
+    await press('PageDown', ['Alt', 'Shift'], 2500)
+    await press('PageUp', ['Alt', 'Shift'], 2500)
   },
   2000,
 )
 await step(
-  'MC-4 A5: ignore the current one',
+  'MC-4 A10: read the line with the current suggestion (Down, then Up)',
   async () => {
-    await press('ArrowDown', ['Alt', 'Shift'])
-    await sleep(2500)
-    await press('Backspace', ['Alt', 'Shift'])
+    await press('ArrowDown', [], 2500)
+    await press('ArrowUp', [], 3000)
+    await press('ArrowRight', ['Control'], 1500)
+    await press('ArrowRight', ['Control'], 1500)
   },
   2000,
 )
 await step(
-  'MC-4 C: dictation started, committed, ended',
+  'MC-4 A4 and B: Alt+Shift+Enter applies, Ctrl+Z restores',
   async () => {
-    await evaluate(`document.querySelector('[aria-label="Article body"]').focus()`)
-    await press('End', ['Control'])
-    await focusButton('Dictate')
-    await sleep(800)
-    await press('Enter')
-    await sleep(2000)
-    await where('after Dictate')
-    await focusButton('Commit now')
-    await sleep(800)
-    await where('Commit now focused')
-    await press('Enter')
-    await sleep(2000)
-    await where('after Commit now')
-    await focusButton('Dictate')
-    await sleep(800)
-    await press('Enter')
+    await press('Enter', ['Alt', 'Shift'], 2500)
+    await press('z', ['Control'], 2500)
   },
-  2500,
+  2000,
 )
-await where('end')
+await step(
+  'MC-4 A5 and B: Alt+Shift+Backspace ignores',
+  async () => {
+    await press('Backspace', ['Alt', 'Shift'], 2500)
+  },
+  2000,
+)
+await step(
+  'Orca+A switches between focus and browse mode, twice',
+  async () => {
+    await press('a', ['Insert'], 2000)
+    await press('a', ['Insert'], 2000)
+  },
+  1500,
+)
 console.log(`STEP ${stamp()} END`)
-socket.close()
+keys.stdin.end()
+process.exit(0)

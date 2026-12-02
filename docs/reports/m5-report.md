@@ -224,7 +224,7 @@ Open `http://127.0.0.1:8000/` in Chromium, then in Firefox. Use a desktop window
    - Expected: focus is back in the editor; the screen reader says *Fake model: 4 suggestions added, 1 refused (anchor).*; in the paragraph that starts with "Suggestions:", the deletions are struck through and the insertions underlined on a tinted background; the list reads *Held suggestions (4)*.
 2. Shift+Tab back to the panel, reach *Add hand-written suggestions* and press Space.
    - Expected: 4 more suggestions: the title as a level-2 heading, a new paragraph after the quote, an emphasis on "quote", and a list item whose label shows `<img src=x onerror=alert(1)>` as text (no image, no alert).
-3. In the editor, press **Alt+Shift+↓** several times, then **Alt+Shift+↑**.
+3. In the editor, press **Alt+Shift+Page Down** several times, then **Alt+Shift+Page Up** (Alt+Shift with the arrows until 2026-12-02, 21:40: Orca takes them, see [manual checks](manual-checks.md#real-keys-with-orca-in-chromium-and-firefox-2026-12-02-2130)).
    - Expected: the caret goes to each suggestion in document order, wrapping around; the current one is outlined in the text and marked *current* in the list; each is announced as "Suggestion: ‹label›. Deletes: …. Inserts: …."
 4. On one suggestion, press **Alt+Shift+Enter**; then Ctrl+Z.
    - Expected: the text is replaced and *Suggestion applied.* is said; one Ctrl+Z restores the text in one step, and the suggestion does not come back.
@@ -242,7 +242,7 @@ Open `http://127.0.0.1:8000/` in Chromium, then in Firefox. Use a desktop window
 
 **B. The demo's keys on AZERTY**
 
-1. With the AZERTY layout active, in Chromium and then in Firefox, press each of Alt+Shift+↓, Alt+Shift+↑, Alt+Shift+Enter and Alt+Shift+Backspace in the editor, with and without the screen reader running.
+1. With the AZERTY layout active, in Chromium and then in Firefox, press each of Alt+Shift+Page Down, Alt+Shift+Page Up, Alt+Shift+Enter and Alt+Shift+Backspace in the editor, with and without the screen reader running.
    - Expected: each runs its command and nothing else: no character typed, no line break or deletion, no browser menu (Firefox shows its menu bar when Alt is released alone), no switch of keyboard layout, no screen-reader command.
 2. Record the shortcut that switches input sources on the workstation (GNOME's default is Super+Space; some set-ups use Alt+Shift). Record any other conflict, and what the screen reader's own keys are.
 

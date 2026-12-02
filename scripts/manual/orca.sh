@@ -3,25 +3,37 @@
 #
 # What Orca says on the demo, without a screen, a sound card or the network (manual checks MC-1 to
 # MC-5, screen-reader parts; see docs/reports/manual-checks.md). Not a gate: it needs the host's
-# Orca, mutter, Chromium and AT-SPI (written on Fedora 44: Orca 50.3, Chromium 157), and Bun.
+# Orca, mutter, AT-SPI, Chromium or Firefox (written on Fedora 44: Orca 50.3, Chromium 157,
+# Firefox 160), python3 with GObject introspection, and Bun.
 #
-#   scripts/ci-local.sh demo && scripts/manual/orca.sh     # transcript in dist/orca/transcript.txt
+#   scripts/ci-local.sh demo && scripts/manual/orca.sh chromium   # dist/orca/chromium/transcript.txt
+#   scripts/manual/orca.sh firefox                                # dist/orca/firefox/transcript.txt
 #
 # Everything runs in a new user and network namespace (no network, loopback only) and on private
 # D-Bus buses: a session bus without service files, so no portal or daemon of the person's desktop
 # is started or touched; the accessibility bus of at-spi-bus-launcher; mutter as a headless Wayland
-# compositor with one virtual monitor, so that Chromium has a real, active window; Orca with its
+# compositor with one virtual monitor and a French AZERTY keymap, so that the browser has a real,
+# active window; Orca with its
 # settings in a keyfile under dist/orca/ (no say-all on load). Orca's speech goes to a
 # speech-dispatcher that has no audio server in its runtime directory: nothing is heard, and Orca's
-# debug log records each "SPEECH OUTPUT". scripts/manual/orca-drive.ts presses keys over the Chrome
-# DevTools Protocol; scripts/manual/orca-transcript.ts merges its steps with the speech.
+# debug log records each "SPEECH OUTPUT". scripts/manual/orca-drive.ts presses real keys through
+# mutter's RemoteDesktop interface (scripts/manual/orca-keys.py), as a physical keyboard would, so
+# that Orca hears them and the browser composes dead keys; with Chromium it also reads the page and
+# takes screenshots over the Chrome DevTools Protocol, never acting through it.
+# scripts/manual/orca-transcript.ts merges its steps with the speech.
 set -eu
 ROOT=$(cd "$(dirname -- "$0")/../.." && pwd)
-OUT="$ROOT/dist/orca"
 
 if [ "${1:-}" != inside ]; then
+  BROWSER=${1:-chromium}
+  case $BROWSER in
+  chromium) browser_tool=chromium-browser ;;
+  firefox) browser_tool=firefox ;;
+  *) echo "usage: $0 [chromium|firefox]" >&2; exit 2 ;;
+  esac
+  OUT="$ROOT/dist/orca/$BROWSER"
   [ -f "$ROOT/dist/demo/index.html" ] || { echo "orca: no dist/demo: run scripts/ci-local.sh demo" >&2; exit 1; }
-  for tool in orca mutter chromium-browser /usr/libexec/at-spi-bus-launcher /usr/libexec/at-spi2-registryd dbus-run-session unshare bun python3; do
+  for tool in orca mutter "$browser_tool" setpriv /usr/libexec/at-spi-bus-launcher /usr/libexec/at-spi2-registryd dbus-run-session unshare bun python3; do
     command -v "$tool" >/dev/null || { echo "orca: $tool is missing" >&2; exit 1; }
   done
   rm -rf "$OUT" && mkdir -p "$OUT"
@@ -34,7 +46,7 @@ if [ "${1:-}" != inside ]; then
 </busconfig>
 EOF
   timeout 600 unshare --user --map-current-user --net --keep-caps \
-    dbus-run-session --config-file="$OUT/session.conf" -- "$0" inside >"$OUT/run.log" 2>&1 || {
+    dbus-run-session --config-file="$OUT/session.conf" -- "$0" inside "$BROWSER" "$OUT" >"$OUT/run.log" 2>&1 || {
     echo "orca: the run failed; see $OUT/run.log" >&2
     exit 1
   }
@@ -44,6 +56,7 @@ EOF
 fi
 
 # Inside the namespaces.
+BROWSER=$2 OUT=$3
 ip link set lo up
 unset WAYLAND_DISPLAY DISPLAY
 export XDG_RUNTIME_DIR="$OUT/runtime" XDG_CONFIG_HOME="$OUT/config" XDG_DATA_HOME="$OUT/data" \
@@ -58,17 +71,38 @@ address=$(gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus -
 # The registry is started by hand: its D-Bus activation goes through systemd, absent here.
 AT_SPI_BUS_ADDRESS=$address /usr/libexec/at-spi2-registryd --use-gnome-session=false >>"$OUT/at-spi.log" 2>&1 &
 python3 -m http.server 8000 --bind 127.0.0.1 --directory "$ROOT/dist/demo" >"$OUT/http.log" 2>&1 &
-mutter --headless --wayland --no-x11 --virtual-monitor 1280x800 --wayland-display=belisama-0 >"$OUT/mutter.log" 2>&1 &
+XKB_DEFAULT_LAYOUT=fr mutter --headless --wayland --no-x11 --virtual-monitor 1280x800 --wayland-display=belisama-0 >"$OUT/mutter.log" 2>&1 &
 sleep 3
 export WAYLAND_DISPLAY=belisama-0
 orca --replace --debug-file="$OUT/orca.log" >"$OUT/orca.out" 2>&1 &
 orca_pid=$!
 sleep 4
-chromium-browser --ozone-platform=wayland --window-size=1280,800 --force-renderer-accessibility \
-  --user-data-dir="$OUT/profile" --no-first-run --disable-background-networking --disable-component-update \
-  --disable-sync --disable-default-apps --remote-debugging-port=9222 http://127.0.0.1:8000/ >"$OUT/chromium.log" 2>&1 &
-sleep 6
-bun "$ROOT/scripts/manual/orca-drive.ts" >"$OUT/drive.log" 2>&1 || echo "orca: the drive failed" >&2
+if [ "$BROWSER" = chromium ]; then
+  chromium-browser --ozone-platform=wayland --window-size=1280,800 --force-renderer-accessibility \
+    --user-data-dir="$OUT/profile" --no-first-run --disable-background-networking --disable-component-update \
+    --disable-sync --disable-default-apps --remote-debugging-port=9222 http://127.0.0.1:8000/ >"$OUT/browser.log" 2>&1 &
+  sleep 6
+else
+  mkdir -p "$OUT/profile"
+  # No updates, telemetry, studies, first-run pages or default-browser question.
+  for pref in 'app.update.enabled", false' 'app.update.auto", false' \
+    'toolkit.telemetry.enabled", false' 'datareporting.healthreport.uploadEnabled", false' \
+    'datareporting.policy.dataSubmissionEnabled", false' 'app.shield.optoutstudies.enabled", false' \
+    'browser.shell.checkDefaultBrowser", false' 'browser.aboutwelcome.enabled", false' \
+    'browser.startup.homepage_override.mstone", "ignore"' 'startup.homepage_welcome_url", ""' \
+    'trailhead.firstrun.didSeeAboutWelcome", true' 'browser.newtabpage.enabled", false' \
+    'network.captive-portal-service.enabled", false' 'network.connectivity-service.enabled", false' \
+    'extensions.update.enabled", false' 'browser.safebrowsing.malware.enabled", false' \
+    'browser.safebrowsing.phishing.enabled", false' 'browser.translations.enable", false'; do
+    printf 'user_pref("%s);\n' "$pref"
+  done >"$OUT/profile/user.js"
+  # Without the capabilities kept for `ip link`: GTK's image loaders sandbox themselves with bwrap,
+  # which refuses to run with capabilities it did not get from a setuid bit.
+  MOZ_ENABLE_WAYLAND=1 setpriv --inh-caps=-all --ambient-caps=-all firefox --no-remote --profile "$OUT/profile" --width 1280 --height 800 \
+    http://127.0.0.1:8000/ >"$OUT/browser.log" 2>&1 &
+  sleep 8
+fi
+bun "$ROOT/scripts/manual/orca-drive.ts" "$BROWSER" "$OUT" >"$OUT/drive.log" 2>&1 || echo "orca: the drive failed" >&2
 sleep 4
 # SIGINT lets Orca shut down and flush its debug log; SIGTERM would lose its last seconds.
 kill -INT "$orca_pid"

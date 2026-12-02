@@ -235,8 +235,8 @@ export function suggestionPanel(editor: Editor, say: Speaker, events: Suggestion
     },
   })
   const review = [
-    command('Previous', 'previousSuggestion', 'Alt-Shift-ArrowUp'),
-    command('Next', 'nextSuggestion', 'Alt-Shift-ArrowDown'),
+    command('Previous', 'previousSuggestion', 'Alt-Shift-PageUp'),
+    command('Next', 'nextSuggestion', 'Alt-Shift-PageDown'),
     command('Apply current', 'applySuggestion', 'Alt-Shift-Enter'),
     command('Ignore current', 'ignoreSuggestion', 'Alt-Shift-Backspace'),
     command('Apply all', 'applyAll'),
@@ -252,9 +252,9 @@ export function suggestionPanel(editor: Editor, say: Speaker, events: Suggestion
     '+',
     kbd('Shift'),
     ' with ',
-    kbd('↓'),
+    kbd('Page Down'),
     ' next, ',
-    kbd('↑'),
+    kbd('Page Up'),
     ' previous, ',
     kbd('Enter'),
     ' apply, ',
@@ -330,11 +330,11 @@ export function suggestionPanel(editor: Editor, say: Speaker, events: Suggestion
   return { element, update }
 }
 
-/** The opt-in keymap of core's README: Alt+Shift with the arrows, Enter and Backspace. */
+/** The opt-in keymap of core's README: Alt+Shift with Page Down, Page Up, Enter and Backspace. */
 export function suggestionKeys(editor: Editor, after: () => void): void {
   const keys: Record<string, string> = {
-    ArrowDown: 'nextSuggestion',
-    ArrowUp: 'previousSuggestion',
+    PageDown: 'nextSuggestion',
+    PageUp: 'previousSuggestion',
     Enter: 'applySuggestion',
     Backspace: 'ignoreSuggestion',
   }
