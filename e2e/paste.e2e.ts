@@ -3,7 +3,7 @@
 // on the clipboard with the async Clipboard API, and Chromium's own paste command fires the paste
 // event. Each test first checks that the event carried the markup it pastes, so that a browser
 // that cleaned it on the way could not make the test pass.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { newPage, type Page, takeProblems } from '../scripts/lib/page.ts'
 import {
   blockquote,
@@ -74,6 +74,19 @@ const lineOne = [text('Bold', [strong]), ' text bad ', good] as const
  */
 const INERT_PARSE =
   /^Content-Security-Policy: (script-src-attr|style-src-attr|style-src-elem) refused inline$/
+/**
+ * The filter above lets the inline-policy reports of a paste through, so the editor's DOM itself
+ * must be checked after every HTML paste: `paste` sets this, `expectClean` and
+ * `expectNoOfficeTraces` clear it, and a test that pastes HTML without either fails.
+ */
+let domUnchecked = false
+afterEach(() => {
+  const unchecked = domUnchecked
+  domUnchecked = false
+  expect(unchecked, 'an HTML paste must be followed by expectClean or expectNoOfficeTraces').toBe(
+    false,
+  )
+})
 async function takeInertParseReports(): Promise<void> {
   // The violation events are dispatched in tasks of their own: let them run, and their reports
   // arrive, before taking them (a frame, then a task, then a round trip).
@@ -95,6 +108,7 @@ async function paste(html: string, plain: string, parts: readonly string[]): Pro
   for (const part of parts) expect(event?.html).toContain(part)
   expect(event?.text).toBe(plain)
   await takeInertParseReports()
+  domUnchecked = true
 }
 
 /** Neither the editor's DOM nor the JSON holds what a hostile paste could bring in. */
@@ -127,6 +141,7 @@ async function expectClean(): Promise<void> {
     expect(serialized).not.toContain(part)
   }
   expect(serialized).not.toMatch(/"on[a-z]+"/)
+  domUnchecked = false
 }
 
 describe('E2E-P1: hostile HTML pasted natively', () => {
@@ -137,6 +152,7 @@ describe('E2E-P1: hostile HTML pasted natively', () => {
     for (const part of ['<script>alert(3)</script>', '<b onmouseover="alert(2)">Bold</b>']) {
       expect(event?.html).toContain(part)
     }
+    await expectClean()
   })
 
   const cases: { name: string; start: Json; at: string; end: Json }[] = [
@@ -222,6 +238,7 @@ async function expectNoOfficeTraces(): Promise<void> {
     return traces
   })()`)
   expect(traces).toEqual([])
+  domUnchecked = false
 }
 
 describe('E2E-P2: office-suite HTML and Markdown-looking text pasted natively', () => {
