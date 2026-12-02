@@ -4,7 +4,7 @@
 // every transaction and stale while the slice of their range differs from the one they were
 // added on. The document never changes (invariant 1); nothing is dispatched during a composition.
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
-import { undoDepth } from 'prosemirror-history'
+import { closeHistory, undoDepth } from 'prosemirror-history'
 import {
   type Command,
   EditorState,
@@ -522,6 +522,80 @@ describe('FR-SU11, FR-SU12: mapping and staleness', () => {
     editor.run('undo')
     expect(states(editor)).toEqual([['s', 'pending']])
     expect(suggestionsOf(state(editor))[0]?.range).toEqual({ from, to: from + 4 })
+  })
+
+  it('FR-SU11: a stale suggestion is not pending again where its text lies inside its grown range (B1, repro 1)', () => {
+    const { editor, events } = editorWith(doc(p('one three five')))
+    add(editor, onText(editor, 's', 'three', { text: 'four' }))
+    edit(editor, (tr) => tr.insertText('e', find(editor, 'three') + 4)) // "threee": stale
+    edit(editor, (tr) => tr.insertText('!', state(editor).doc.content.size - 1)) // elsewhere
+    expect(states(editor)).toEqual([['s', 'stale']])
+    expect(editor.run('applySuggestion', 's')).toBe('refused')
+    expect(editor.getJSON()).toEqual(doc(p('one threee five!')))
+    expect(events.map((event) => event.state)).toEqual(['pending', 'stale'])
+  })
+
+  it('FR-SU11: a stale suggestion is not pending again on the same text typed next to it (B1, repro 2)', () => {
+    const { editor, events } = editorWith(doc(p('the cat sat')))
+    add(editor, onText(editor, 's', 'cat', { text: 'dog' }))
+    const from = find(editor, 'cat')
+    edit(editor, (tr) => tr.insertText('cow', from, from + 3))
+    edit(editor, (tr) => tr.insertText(' and cat', from + 3))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    expect(editor.run('applySuggestion', 's')).toBe('refused')
+    expect(editor.getJSON()).toEqual(doc(p('the cow and cat sat')))
+    expect(events.map((event) => event.state)).toEqual(['pending', 'stale'])
+  })
+
+  it('FR-SU11: a stale suggestion is pending again only when its whole range holds the kept slice', () => {
+    const { editor } = editorWith(doc(p('Hello very long world')))
+    add(editor, onText(editor, 's', 'very long', { text: 'long' }))
+    const from = find(editor, 'very long')
+    const range = () => suggestionsOf(state(editor))[0]?.range
+    // Its text deleted exactly, then typed again by hand at the same place: still stale.
+    edit(editor, (tr) => tr.delete(from, from + 9))
+    edit(editor, (tr) => tr.insertText('very long', from))
+    expect(editor.getJSON()).toEqual(doc(p('Hello very long world')))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    expect(editor.run('applySuggestion', 's')).toBe('refused')
+    // Typed next to its kept text after a change inside: still stale while the range differs.
+    editor.run('ignoreSuggestion', 's')
+    add(editor, onText(editor, 't', 'long', { text: 'short' }))
+    const at = find(editor, 'long')
+    edit(editor, (tr) => tr.insertText('X', at + 2))
+    edit(editor, (tr) => tr.insertText('long', at + 5))
+    edit(editor, (tr) => tr.insertText('long', at))
+    expect(states(editor)).toEqual([['t', 'stale']])
+    expect(range()).toEqual({ from: at + 4, to: at + 9 })
+  })
+
+  it('FR-SU11: an undo makes a stale suggestion pending again on exactly the span it restored, a redo never', () => {
+    const { editor } = editorWith(doc(p('Hello very long world')))
+    add(editor, onText(editor, 's', 'very long', { text: 'long' }))
+    const from = find(editor, 'very long')
+    const range = () => suggestionsOf(state(editor))[0]?.range
+    // Its text deleted exactly (a selected word deleted), then undone.
+    edit(editor, (tr) => tr.delete(from, from + 9))
+    expect([states(editor), range()]).toEqual([[['s', 'stale']], { from, to: from }])
+    editor.run('undo')
+    expect([states(editor), range()]).toEqual([[['s', 'pending']], { from, to: from + 9 }])
+    // A deletion across its start edge, then undone.
+    edit(editor, (tr) => tr.delete(from - 2, from + 2))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    editor.run('undo')
+    expect([states(editor), range()]).toEqual([[['s', 'pending']], { from, to: from + 9 }])
+    // Deleted, then typed again as a separate undo step: a redo brings back typed text, not the range.
+    edit(editor, (tr) => closeHistory(tr.delete(from, from + 9)))
+    edit(editor, (tr) => closeHistory(tr.insertText('very long', from)))
+    expect(states(editor)).toEqual([['s', 'stale']])
+    editor.run('undo')
+    expect(states(editor)).toEqual([['s', 'stale']])
+    editor.run('undo')
+    expect([states(editor), range()]).toEqual([[['s', 'pending']], { from, to: from + 9 }])
+    editor.run('redo')
+    editor.run('redo')
+    expect(editor.getJSON()).toEqual(doc(p('Hello very long world')))
+    expect(states(editor)).toEqual([['s', 'stale']])
   })
 
   it('FR-SU11: an insertion point stays pending when text is typed exactly there', () => {

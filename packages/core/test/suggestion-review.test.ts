@@ -249,6 +249,27 @@ describe('FR-SU18: apply all and ignore all', () => {
     expect(editor.run('applyAll')).toBe('refused')
   })
 
+  it('FR-SU18: applyAll never applies a stale suggestion whose text lies again in its range or next to it', () => {
+    const { editor } = editorWith(doc(p('one three five, the cat sat')))
+    add(
+      editor,
+      onText(editor, 'one', 'one', { text: '1' }),
+      onText(editor, 'three', 'three', { text: 'four' }),
+      onText(editor, 'cat', 'cat', { text: 'dog' }),
+    )
+    edit(editor, (tr) => tr.insertText('e', find(editor, 'three') + 4)) // "threee": stale
+    const cat = find(editor, 'cat')
+    edit(editor, (tr) => tr.insertText('cow', cat, cat + 3))
+    edit(editor, (tr) => tr.insertText(' and cat', cat + 3))
+    edit(editor, (tr) => tr.insertText('!', state(editor).doc.content.size - 1))
+    expect(editor.run('applyAll')).toBe('done')
+    expect(editor.getJSON()).toEqual(doc(p('1 threee five, the cow and cat sat!')))
+    expect(states(editor)).toEqual([
+      ['three', 'stale'],
+      ['cat', 'stale'],
+    ])
+  })
+
   it('FR-SU18: ignoreAll removes every pending one in one state-only transaction; stale ones stay', () => {
     const { editor, events } = editorWith(doc(p('One two three')))
     add(

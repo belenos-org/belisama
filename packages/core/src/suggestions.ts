@@ -2,10 +2,11 @@
 // The suggestions entry, @belisama/core/suggestions (ADR 0005, sections 1 to 5): suggestions are
 // data from a person, a rule or a model, checked and held by a plugin, shown as a diff in
 // decorations and never changing the document until applied. Each transaction maps them; a
-// suggestion whose range no longer holds the slice it was added on is stale until it does again.
+// suggestion whose range no longer holds the slice it was added on is stale until its whole range
+// holds it again, or until an undo restores the span its deleted edges were in.
 // Applying is one undo step through the composition guard; ignoring and moving between them are
 // state-only. No key is bound: hosts bind their own (ADR 0005, section 5).
-import type { Node, Slice } from 'prosemirror-model'
+import type { Node } from 'prosemirror-model'
 import {
   type Command,
   type EditorState,
@@ -25,6 +26,7 @@ import {
   checkSuggestion,
   cut,
   type Held,
+  type Lost,
   type RefusalReason,
 } from './suggestion-check.ts'
 import { decorationsOf, mapPieces, shift } from './suggestion-show.ts'
@@ -106,48 +108,56 @@ type Meta = {
 const KEY = new PluginKey<Value>('belisama-suggestions')
 const NONE: readonly SuggestionEvent[] = Object.freeze([])
 
-/** The first position from `from` where `kept` lies again, ending before `to`, or -1. */
-function search(doc: Node, from: number, to: number, kept: Slice): number {
-  for (let at = from; at + kept.size <= to; at++) {
-    if (doc.slice(at, at + kept.size).eq(kept)) return at
-  }
-  return -1
-}
-
-/** For a range reduced to a point: the changes of `mapping` around it, where its text may be back. */
-function around(mapping: Mapping, at: number): [number, number] {
-  let from = at
-  let to = at
-  mapping.maps.forEach((map, index) => {
-    const rest = mapping.slice(index + 1)
-    map.forEach((_oldStart, _oldEnd, start, end) => {
-      const [left, right] = [rest.map(start, -1), rest.map(end, 1)]
-      if (left <= to && right >= from) [from, to] = [Math.min(from, left), Math.max(to, right)]
+/**
+ * Maps the edges of a suggestion through a change. Typing exactly at an edge stays outside (`from`
+ * with association 1, `to` with −1). An edge inside a deleted span, or on its border when the span
+ * is text of the range deleted outright, is lost: it waits where the span was (association −1) with
+ * its place in it, and only an undo inserting a span of that size exactly there brings it back.
+ */
+function mapEdges(held: Held, mapping: Mapping, undo: boolean): [number, number, Lost[][]] {
+  const edges = [held.from, held.to]
+  const lost = (held.lost ?? [[], []]).map((stack) => [...stack])
+  for (const map of mapping.maps) {
+    const moved: Array<number | undefined> = []
+    const wide = (edges[0] as number) < (edges[1] as number)
+    map.forEach((oldStart, oldEnd, newStart, newEnd) => {
+      edges.forEach((pos, side) => {
+        const stack = lost[side] as Lost[]
+        const top = stack.at(-1)
+        const border = wide && newStart === newEnd && pos === (side === 0 ? oldStart : oldEnd)
+        if (moved[side] !== undefined) return
+        if (undo && top && pos === oldStart && newEnd - newStart === top.size) {
+          stack.pop()
+          moved[side] = newStart + top.offset
+        } else if (oldStart < oldEnd && ((oldStart < pos && pos < oldEnd) || border)) {
+          stack.push({ size: oldEnd - oldStart, offset: pos - oldStart })
+          moved[side] = newStart
+        }
+      })
     })
-  })
-  return [from, to]
+    edges.forEach((pos, side) => {
+      const waits = (lost[side] as Lost[]).length > 0
+      edges[side] = moved[side] ?? map.map(pos, waits || side === 1 ? -1 : 1)
+    })
+  }
+  return [edges[0] as number, edges[1] as number, lost]
 }
 
 /**
- * Maps a suggestion through a change. A pending range keeps out what is typed at its edges; a stale
- * one takes it in, so that a change restoring the kept slice, such as an undo, is found again.
+ * Maps a suggestion through a change. It is pending exactly when no edge is lost and its whole
+ * range holds the kept slice (ADR 0005, section 3): text typed elsewhere never counts.
  */
-function remap(held: Held, mapping: Mapping, doc: Node): Held {
-  const from = mapping.map(held.from, held.stale ? -1 : 1)
-  const to = Math.max(from, mapping.map(held.to, held.stale ? 1 : -1))
-  const { kept } = held
-  // A stale range reduced to a point looks for its text in the changes around it (an undo).
-  const [start, end] = held.stale && from === to ? around(mapping, from) : [from, to]
-  const found = held.stale
-    ? search(doc, start, end, kept)
-    : to - from === kept.size && doc.slice(from, to).eq(kept)
-      ? from
-      : -1
-  if (found >= 0) {
-    return { ...held, from: found, to: found + kept.size, stale: false, shown: undefined }
+function remap(held: Held, tr: Transaction): Held {
+  const { mapping, doc } = tr
+  const undo = (tr.getMeta('history$') as { redo?: boolean } | undefined)?.redo === false
+  const [from, end, lost] = mapEdges(held, mapping, undo)
+  const to = Math.max(from, end)
+  const waiting = lost.some((stack) => stack.length > 0) ? lost : undefined
+  if (!waiting && to - from === held.kept.size && doc.slice(from, to).eq(held.kept)) {
+    return { ...held, from, to, stale: false, shown: undefined, lost: undefined }
   }
   const shown = mapPieces(held.shown ?? shift(held.pieces, held.from), mapping)
-  return { ...held, from, to, stale: true, shown }
+  return { ...held, from, to, stale: true, shown, lost: waiting as Held['lost'] }
 }
 
 const render = (held: readonly Held[], doc: Node): DecorationSet =>
@@ -217,7 +227,7 @@ function apply(tr: Transaction, value: Value, state: EditorState): Value {
     events.push({ id: meta.refused, state: 'refused', reason: 'stale' })
   if (tr.docChanged) {
     held = held.map((one) => {
-      const next = remap(one, tr.mapping, tr.doc)
+      const next = remap(one, tr)
       if (next.stale !== one.stale)
         events.push({ id: one.id, state: next.stale ? 'stale' : 'pending' })
       return next

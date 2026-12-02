@@ -536,6 +536,13 @@ export type Held = {
     readonly pieces: readonly Piece[];
     /** Where its pieces are in the document while it is stale, mapped from where they were. */
     readonly shown?: readonly Piece[] | undefined;
+    /** For `from` and `to`: where they were in the spans deleted around them, the last innermost. */
+    readonly lost?: readonly [readonly Lost[], readonly Lost[]] | undefined;
+};
+/** An edge in a deleted span: `from` or `to` waits where the span was, for an undo to restore it. */
+export type Lost = {
+    readonly size: number;
+    readonly offset: number;
 };
 export type Checked = {
     readonly held: Held;
