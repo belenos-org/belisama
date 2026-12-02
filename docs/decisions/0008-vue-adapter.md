@@ -1,6 +1,6 @@
 # ADR 0008 — The Vue 3 adapter: tooling, tests and its contract with `core` (M3)
 
-- **Status:** **Proposed** on 2026-12-02 at 16:20 CET by the agent (plan task M3-T1), revised at 16:45 after an independent review (accept with findings, no blocker, 5 major; see [Review](#review)), when the maintainer started M3 ("go … M3 (Vue)", 15:40). Sections 3 to 8 are choices an experienced specialist can take from the sources below; the agent takes them under the rule of 10:36, open to the maintainer's veto. **Section 2 (how components are written) and section 6 (Vue node views for the generic blocks) are the maintainer's**: the first is a learning choice, the second was left to him by ADR 0004.
+- **Status:** section 2 **decided by the maintainer on 2026-12-02 at 16:21: option A**, render functions ("A"); section 6 waits for him; the other sections are the agent's, open to his veto. Proposed on 2026-12-02 at 16:20 CET by the agent (plan task M3-T1), revised at 16:45 after an independent review (accept with findings, no blocker, 5 major; see [Review](#review)), when the maintainer started M3 ("go … M3 (Vue)", 15:40). Sections 3 to 8 are choices an experienced specialist can take from the sources below; the agent takes them under the rule of 10:36, open to the maintainer's veto. **Section 2 (how components are written) and section 6 (Vue node views for the generic blocks) are the maintainer's**: the first is a learning choice, the second was left to him by ADR 0004.
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** `@belisama/vue` (`packages/vue`), written by the maintainer (AGENTS.md, *Authorship rule*); its tooling, tests and checks, which agents maintain; and the one change to `@belisama/core` it needs (section 4).
 - **Sources:** [ADR 0001](0001-foundations.md) ("its tooling … is decided in the M3 ADR", the allowed edges); [ADR 0002](0002-editing-foundation.md) section 5 (`vue` at most 10 KB on top of `core`, Vue excluded); [ADR 0003](0003-core-design.md) (extension API, ports, headless slash menu, node views); [ADR 0004](0004-blocks-design.md) (node views by node name, design question 8); [ADR 0005](0005-suggestions-dictation-ai.md) (`suggestionsOf`, the controls in `vue`); [ADR 0006](0006-releases.md); [ADR 0007](0007-end-to-end-tests.md); the [plan's M3 row](../context/plan.md#milestones-and-exit-criteria); the facts of [§1q](../context/facts.md#1q-vue-3-tooling-under-typescript-7-2026-12-02-1541-1610-cet).
@@ -26,7 +26,7 @@ Three facts shape the tooling ([§1q](../context/facts.md#1q-vue-3-tooling-under
 - **Importing it touches no DOM** (no side effect on import), and rendering its components on a server creates no editor, so a server-rendered host (the first consumer uses Nuxt) can use it; the editor exists only in the browser, from mount to unmount, with ids that are the same on the server and in the browser (`core` needs `mount.id` or `idPrefix`). How the components achieve this is the maintainer's design.
 - **Size**: at most **10 KB** minified and gzip -9 on top of `core`, `vue` and `@belisama/core` excluded (ADR 0002 section 5), measured by `check-size.ts` like the other entries.
 
-### 2. How components are written — **the maintainer's choice**
+### 2. How components are written — **the maintainer's choice: A (2026-12-02, 16:21)**
 
 | Option | What it means for him | Tooling it needs |
 |---|---|---|
@@ -40,7 +40,7 @@ A, B and B′ are allowed by the licence rules; the choice is reversible compone
 ### 3. Tests
 
 - Component tests mount with Vue's own `createApp(Component, props).mount(element)` on happy-dom, under **both** runners, like every other package. No `@vue/test-utils` (fact 2); a small helper in `packages/vue/test/support/` (mount, `nextTick`, unmount) is agent tooling.
-- happy-dom is registered before `vue` is imported (`@vue/runtime-dom` reads `document` on import): each test file imports `test/support/dom.ts` first, as in `core` and `blocks`.
+- happy-dom is registered before `vue` is evaluated (`@vue/runtime-dom` reads `document` on import). Under Vitest, importing `test/support/dom.ts` first is enough, as in `core` and `blocks`. Under Bun it is not: Bun resolves `vue` through its `node` condition to the CommonJS build, which runs before the test file's body, so the DOM comes from a `[test] preload` in `bunfig.toml` (measured at 16:35, [§1q](../context/facts.md#1q-vue-3-tooling-under-typescript-7-2026-12-02-1541-1610-cet)). Vue's renderer also reads `SVGElement` and `MathMLElement`, which the test DOM registers.
 - End-to-end tests (M4-T7) use ADR 0007's driver and a page of `e2e/pages/` that mounts the adapter; agents write them against the maintainer's adapter.
 - Coverage thresholds for `packages/vue` are set by the agents from the first measured value, as for the other packages; the tests are the agents' or the maintainer's, the code is his.
 
@@ -93,7 +93,7 @@ Vue's devtools hook is a local global, off in production builds (`__VUE_PROD_DEV
 
 ## Questions for the maintainer
 
-1. **Section 2:** render functions now (A, recommended), or single-file components with TypeScript 6 beside 7 for `vue-tsc` (B), or with TypeScript 7.1 beta and its content mapper (B′)?
+1. ~~**Section 2**~~ — **answered at 16:21: A.** The question was: render functions now (A, recommended), or single-file components with TypeScript 6 beside 7 for `vue-tsc` (B), or with TypeScript 7.1 beta and its content mapper (B′)?
 2. **Section 6:** only the mechanism for Vue node views (A, recommended), or Vue components for the generic blocks (B)?
 3. **Authorship:** M3 stays your code (AGENTS.md). If you want an agent to write some of it, say which part explicitly.
 
