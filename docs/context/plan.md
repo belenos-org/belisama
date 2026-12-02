@@ -332,7 +332,7 @@ M2 exits when every criterion above has a green test under both runners, NFR-B1 
 
 ## M3 — specification
 
-**Status: proposed** by the agent on 2026-12-02 at 16:20 CET with [ADR 0008](../decisions/0008-vue-adapter.md), when the maintainer started M3 (15:40). The code of `packages/vue` is the maintainer's (AGENTS.md, *Authorship rule*); the criteria say **what** the adapter does, not how he names or writes it, and the names below are only illustrative. Agents write the `core` change, the tooling, the tests he asks for, the end-to-end tests and the reviews.
+**Status: proposed** by the agent on 2026-12-02 at 16:20 CET with [ADR 0008](../decisions/0008-vue-adapter.md), revised at 16:45 after its independent review, when the maintainer started M3 (15:40). The code of `packages/vue` is the maintainer's (AGENTS.md, *Authorship rule*); the criteria say **what** the adapter does, not how he names or writes it, and the names below are only illustrative. Agents write the `core` change, the tooling, the tests he asks for, the end-to-end tests and the reviews.
 
 ### Goal
 
@@ -351,14 +351,14 @@ Suggestion and dictation controls (M5-T7, after M3); a styled kit or a component
 
 ### Criteria
 
-- **FR-VU1 (mount).** A component mounts an editor in its element on mount and destroys it on unmount; after unmount, no listener, live region or node-view application remains (test: mount, unmount, count).
-- **FR-VU2 (content).** The document is read and written as JSON through the component (for instance `v-model`): a change in the editor emits the new JSON once; a new value from the host replaces the document without emitting it back.
+- **FR-VU1 (mount).** A component mounts an editor in its element on mount and destroys it on unmount (test: after unmount, the mount element is empty, the live region is gone and every node-view component is unmounted).
+- **FR-VU2 (content).** The document is read and written as JSON through the component (for instance `v-model`): a change in the editor emits the new JSON once; a new value from the host replaces the document without emitting it back; the component's own emitted value, given back as its value, replaces nothing (the undo history and the selection are kept); a host value that arrives during a composition waits for its end.
 - **FR-VU3 (options).** Strings, ports, extensions, `features`, `idPrefix` and the other `createEditor` options reach the editor; options read only at creation are documented as such.
 - **FR-VU4 (reactive state).** The state a toolbar needs — which commands can run, which marks and block types are active, the menu's state — updates after every transaction, selection moves included (through `onUpdate`), and never writes to the editor during a composition.
-- **FR-VU5 (commands).** Every change goes through `editor.run`; nothing in `packages/vue` calls `view.dispatch` or imports `prosemirror-*` (dependency-graph check, plus a test that a command run during a composition reports `queued`).
-- **FR-VU6 (slash menu).** A slash-menu component renders `MenuState` and can be replaced by the host's (a slot or a prop); with the default one, ADR 0003's ARIA mapping holds (`aria-controls`, `aria-activedescendant`, options with `role="option"` and `aria-selected`), the active option follows the keys, and choosing by click or tap calls `editor.menu.select`.
-- **FR-VU7 (node views).** A Vue component can be registered as the node view of a node name; it receives the node, its position getter and `run`, updates when its node changes, and is unmounted when the node view is destroyed; `contentDOM` is supported for nodes with content.
-- **FR-VU8 (no side effect, no network).** Importing the package touches no DOM and starts nothing; the network check passes; no remote resource is loaded.
+- **FR-VU5 (commands).** Every change goes through `editor.run` or `editor.menu`; nothing in `packages/vue` calls `view.dispatch` or `view.updateState` (a test spies on both while the adapter is used) or imports `prosemirror-*` (dependency-graph check); a command run during a composition reports `queued`.
+- **FR-VU6 (slash menu).** The slash menu renders `MenuState` and can be replaced by the host's, or used for its logic only (composables and renderless components are allowed, decision of 2026-11-30, 10:17); the default one is unstyled and puts `MenuState.attributes` on its list and each `MenuItem.attributes` on its option, unchanged, so ADR 0003's ARIA mapping holds wherever it is placed (a teleported menu included); the active option follows the keys; choosing by click or tap calls `editor.menu.select`.
+- **FR-VU7 (node views).** A Vue component can be registered as the node view of a node name; it receives the node, its position getter, `run` and whether it is selected, updates when its node changes, and is unmounted when the node view is destroyed; it can `inject` what the host provides above the editor component. For a node with content, `contentDOM` stays the same element for the node view's life; a re-render of the parts outside it neither recreates the node view nor moves the selection, and nothing that contains it re-renders during a composition; events of its own fields are claimed by the node view (ADR 0004's `stopEvent` and `ignoreMutation` rules).
+- **FR-VU8 (no side effect, server rendering, no network).** Importing the package touches no DOM and starts nothing; rendering the editor component with `vue/server-renderer`'s `renderToString` under Node, without a DOM, succeeds and creates no editor, with ids that the browser's mount reuses; the network check passes; no remote resource is loaded.
 - **FR-VU9 (demo).** A demo page mounts the editor through the adapter with the generic blocks and one host-defined block shown by a Vue node view.
 - **NFR-VU1.** At most **10 KB** minified and gzip -9 on top of `core` (ADR 0002, section 5), `vue` excluded.
 - **NFR-VU2.** Coverage thresholds set from the first measurement, then held.
@@ -371,16 +371,16 @@ Suggestion and dictation controls (M5-T7, after M3); a styled kit or a component
 |---|---|---|---|
 | M3-T1 | ADR 0008 and this specification, independently reviewed; the maintainer answers ADR 0008's questions 1 and 2 | Agent, then maintainer | — |
 | M3-T2 | `core`: `onUpdate`, test-first, README and changeset | Agent | M3-T1 (section 4) |
-| M3-T3 | `packages/vue` tooling: manifest, edges, `tsconfig`, build, size entry, coverage, pack consumer, test helper (ADR 0008, sections 3 and 7); for option B of section 2, the SFC toolchain | Agent | M3-T1 (question 1), the maintainer's first file |
+| M3-T3 | `packages/vue` tooling: manifest, edges, `tsconfig`, build, size entry, coverage, pack consumer, test helper, the demo page's HTML, policy and build flags (ADR 0008, sections 3 and 7); for option B of section 2, the SFC toolchain | Agent | M3-T1 (question 1), the maintainer's first file |
 | M3-T4 | The editor component, content and options (FR-VU1 to FR-VU3) | Maintainer | M3-T3 |
 | M3-T5 | Reactive state and commands (FR-VU4, FR-VU5) | Maintainer | M3-T2, M3-T4 |
 | M3-T6 | Slash-menu component (FR-VU6) | Maintainer | M3-T4 |
-| M3-T7 | Vue node views (FR-VU7) and the demo page (FR-VU9) | Maintainer | M3-T4 |
+| M3-T7 | Vue node views (FR-VU7), the demo page's Vue code (FR-VU9) and the README (NFR-VU3) | Maintainer | M3-T4 |
 | M3-T8 | Tests against the adapter under both runners, as the maintainer asks; reviews of each step | Agent | each of M3-T4 to M3-T7 |
 | M3-T9 | End-to-end tests of the adapter (M4-T7); gates; independent judge; M3 report | Agent | M3-T7 |
 | M3-T10 | MC-6 | Maintainer | M3-T9 |
 
-M3 exits when every criterion above has a green test under both runners (FR-VU9 through the end-to-end tests), NFR-VU1 to NFR-VU3 hold, MC-6 is recorded and the maintainer accepts the M3 report.
+M3 exits when FR-VU1 to FR-VU8 have green tests under both runners (FR-VU3's documentation part reviewed), FR-VU9 has green end-to-end tests, NFR-VU1 to NFR-VU3 hold, MC-6 is recorded and the maintainer accepts the M3 report.
 
 ## M4 — specification
 
