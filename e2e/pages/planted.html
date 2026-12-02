@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CECILL-C -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- A planted page (E2E-P3): it loads https://example.org/x.png as an image and from a worker; the origin guard must catch both. -->
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <!-- No icon: Chromium would request /favicon.ico. -->
+    <link rel="icon" href="data:,">
+    <title>planted page</title>
+  </head>
+  <body>
+    <h1>Planted page</h1>
+    <script src="./planted.js"></script>
+  </body>
+</html>
