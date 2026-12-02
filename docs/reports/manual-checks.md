@@ -101,11 +101,12 @@ Run it in Firefox, on a freshly loaded page, with the AZERTY layout. Parts B and
 
 Fill one row per check and part; "notes" holds any finding (it is fixed in `core`, `blocks`, `ai` or the demo first, test-first, then the step is run again). A message to the agent with the same information is enough: the agent records it here.
 
-Workstation: OS and version ______, Chromium version ______, Firefox version ______, Orca version ______, IME (if any) ______.
+Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Firefox version 160, Orca version 50.3, IME (if any) ______.
 
 | Date | Check, part, steps | Browser | Viewport | Input method / screen reader | Result (pass / fail per step) | Notes |
 |---|---|---|---|---|---|---|
-| | MC-1 steps 1–5 | | | | | |
+| 2026-12-02 | MC-1 step 1 (touch: tap, long press, no horizontal scroll, toolbar, link panel and menu by touch) | Chromium 157 | 360 × 800, 768 × 1024, 1280 × 800 (DevTools device mode, touch) | — | pass | Reported by the maintainer at 23:17 ("je valide"); recorded by the agent |
+| | MC-1 steps 2–5 | | | | | |
 | | MC-1 AZERTY heading keys | | | | | |
 | | MC-2 | | | | | |
 | | MC-3 steps 1–6 | | | | | |
