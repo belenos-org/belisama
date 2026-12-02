@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Editor } from '../src/index.ts'
 import { APPLIES, KEYMAP } from './support/command-cases.ts'
 import { testWindow } from './support/dom.ts'
-import { caretAtStart, closeAll, doc, open, p, press, type } from './support/editing.ts'
+import { caretAtStart, closeAll, doc, h, open, p, press, type } from './support/editing.ts'
 import { testBlock } from './support/test-block.ts'
 
 afterEach(closeAll)
@@ -80,5 +80,31 @@ describe('during a composition', () => {
       type(editor, trigger)
       expect(editor.getJSON(), trigger).toEqual(doc(p(trigger)))
     }
+  })
+
+  // prosemirror-inputrules runs its rules once more after `compositionend`, in a `setTimeout`, and
+  // `run` declines while `view.composing`; prosemirror-view sets `composing` synchronously on
+  // `compositionstart`. A second composition starting before that task runs is therefore safe.
+  it('FR-I2: the input rules run after compositionend, unless a second composition has started', async () => {
+    const task = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+    const control = open(doc(p()))
+    compose(control, 'compositionstart')
+    type(control, '# ')
+    compose(control, 'compositionend')
+    expect(control.getJSON()).toEqual(doc(p('# ')))
+    await task()
+    expect(control.getJSON()).toEqual(doc(h(1)))
+
+    const editor = open(doc(p()))
+    compose(editor, 'compositionstart')
+    type(editor, '# ')
+    compose(editor, 'compositionend')
+    compose(editor, 'compositionstart')
+    await task()
+    expect(editor.view.composing).toBe(true)
+    expect(editor.getJSON()).toEqual(doc(p('# ')))
+    compose(editor, 'compositionend')
+    await task()
+    expect(editor.getJSON()).toEqual(doc(h(1)))
   })
 })
