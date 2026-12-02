@@ -91,7 +91,9 @@ function run(seed: number, rounds: number): void {
 }
 
 describe('FR-SU11: never pending on text other than its own', () => {
+  // 300 seeds take about 8 s under coverage on a GitHub runner (2026-12-02), above the default
+  // 5 s bound; the test is deterministic, so the bound only stops a hang.
   it('FR-SU11: seeded random edits, undos and redos never make a suggestion pending on other text', () => {
     for (let seed = 1; seed <= 300; seed++) run(seed, 80)
-  })
+  }, 60_000)
 })
