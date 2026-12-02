@@ -66,7 +66,7 @@ Measured on the workstation (podman, rootless), warm:
 
 - **Reliability**: Chromium's helper processes outlived the browser and wrote in its profile while it was removed (`ENOTEMPTY` in 2 runs of 5); the client kills Chromium's process group, and none was seen in 22 runs since.
 - **The image name**: the local image has no digest; its tag is the first 12 hexadecimal digits of the sha256 of the Containerfile and of `NODE_IMAGE`, computed by one line of `ci-local.sh` that the workflow check requires (`localhost/belisama-e2e:544d7a09b67f` today).
-- **CI**: `ci.yml` runs the `e2e` stage; its `gates` timeout went from 20 to 30 minutes because the image is built on every run from `snapshot.debian.org`, which can be slow. GitHub's times are **not measured** yet.
+- **CI**: `ci.yml` runs the `e2e` stage; its `gates` timeout went from 20 to 30 minutes because the image is built on every run from `snapshot.debian.org`, which can be slow. GitHub's times, measured after the push (run 46885285570 on `742c03b`, 2026-12-02 13:51 CET: `install` with the image build 29 s, `check` 4 s, `test-bun` 7 s, `test-node` 17 s, `e2e` 7 s; the `gates` job 68 s), leave the 30-minute bound wide; it stays for a slow `snapshot.debian.org`.
 
 ## Known limits
 
