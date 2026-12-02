@@ -500,6 +500,55 @@ describe('FR-SU13, FR-SU14: history and compositions', () => {
     expect(heldIds(editor)).toEqual(['three'])
   })
 
+  it('FR-SU14: used as ProseMirror commands with a view, the commands dispatch nothing during a composition', async () => {
+    const settled: Array<{ name: string; outcome: string }> = []
+    const feature = suggestions()
+    const editor = open(doc(p('One two three')), {
+      features: [feature],
+      onSettled: (one) => settled.push(one),
+    })
+    add(
+      editor,
+      onText(editor, 'one', 'One', { text: '1' }),
+      onText(editor, 'two', 'two', { text: '2' }),
+      onText(editor, 'three', 'three', { text: '3' }),
+    )
+    edit(editor, (tr) => tr.insertText('X', find(editor, 'three') + 2)) // three is stale
+    caret(editor, 1)
+    const commands = feature.commands as Record<string, (...args: unknown[]) => Command>
+    const { view } = editor
+    const call = (name: string, ...args: unknown[]) =>
+      commands[name]?.(...args)(view.state, view.dispatch, view)
+    const seen = record(editor)
+    compose(editor, 'compositionstart')
+    const payload = {
+      id: 'new',
+      range: { from: 1, to: 4 },
+      expected: 'One',
+      replacement: { text: 'A' },
+    }
+    expect(call('addSuggestions', [payload])).toBe(false)
+    expect(call('ignoreSuggestion', 'two')).toBe(false)
+    expect(call('ignoreSuggestion')).toBe(false)
+    expect(call('ignoreAll')).toBe(false)
+    expect(call('nextSuggestion')).toBe(false)
+    expect(call('previousSuggestion')).toBe(false)
+    expect(call('applySuggestion', 'three')).toBe(false) // stale: refused, nothing dispatched
+    expect(call('applySuggestion', 'one')).toBe(true) // queued through runCommand
+    expect(call('applyAll')).toBe(true) // queued through runCommand
+    expect(seen).toHaveLength(0)
+    compose(editor, 'compositionend')
+    await settle()
+    expect(settled).toEqual([
+      { name: 'applySuggestion:one', outcome: 'done' },
+      { name: 'applyAll', outcome: 'done' },
+    ])
+    expect(editor.getJSON()).toEqual(doc(p('1 2 thXree')))
+    // Without a composition they run at once; without a view, they are not guarded at all.
+    expect(call('ignoreSuggestion', 'three')).toBe(true)
+    expect(heldIds(editor)).toEqual([])
+  })
+
   it('FR-SU14: next and previous queued during a composition move from the caret where the composition left it', async () => {
     const { editor } = editorWith(doc(p('One two three')))
     add(

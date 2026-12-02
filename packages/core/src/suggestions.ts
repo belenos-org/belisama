@@ -415,6 +415,18 @@ const moving = (step: 1 | -1) => (): Command => (state, dispatch) => {
 }
 
 /**
+ * A state-only command used directly with a view dispatches nothing during a composition: it is
+ * refused (`editor.run` checks it without dispatching, and queues it). Apply goes through the guard.
+ */
+const quiet =
+  <A extends unknown[]>(factory: (...args: A) => Command) =>
+  (...args: A): Command => {
+    const command = factory(...args)
+    return (state, dispatch, view) =>
+      !(dispatch && view?.composing) && command(state, dispatch, view)
+  }
+
+/**
  * The suggestion feature for `createEditor({ features })`: its plugin, and the commands
  * `addSuggestions`, `applySuggestion`, `ignoreSuggestion`, `applyAll`, `ignoreAll`,
  * `nextSuggestion` and `previousSuggestion` for `editor.run`. No key is bound (ADR 0005, section 5).
@@ -446,7 +458,7 @@ export function suggestions(options: SuggestionsOptions = {}): Feature {
       if (!held) return false
       const ok = fresh(state.doc, held)
       if (!dispatch || !ok) {
-        if (dispatch) dispatch(only(state, { refused: held.id }))
+        if (dispatch && !view?.composing) dispatch(only(state, { refused: held.id }))
         return ok
       }
       return run(
@@ -471,13 +483,13 @@ export function suggestions(options: SuggestionsOptions = {}): Feature {
     name: 'suggestions',
     plugins: (context) => [plugin(onEvent, context)],
     commands: {
-      addSuggestions,
+      addSuggestions: quiet(addSuggestions),
       applySuggestion,
-      ignoreSuggestion,
+      ignoreSuggestion: quiet(ignoreSuggestion),
       applyAll,
-      ignoreAll,
-      nextSuggestion: moving(1),
-      previousSuggestion: moving(-1),
+      ignoreAll: quiet(ignoreAll),
+      nextSuggestion: quiet(moving(1)),
+      previousSuggestion: quiet(moving(-1)),
     },
     onQueued(name, args, state) {
       if (name === 'applyAll' || name === 'ignoreAll') queued(pendingOf(state).map((one) => one.id))
