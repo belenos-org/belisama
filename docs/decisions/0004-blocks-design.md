@@ -120,5 +120,5 @@ M2 delivers `@belisama/blocks`: the generic figure, gallery, quote with attribut
 
 ## Follow-ups
 
-- Whether `vue` ships node views for the generic blocks (design question 8): the maintainer's choice in M3.
+- Whether `vue` ships node views for the generic blocks (design question 8): the maintainer's choice in M3 — **answered on 2026-12-02 at 16:29 (ADR 0008, section 6, option A)**: no; `vue` provides the mechanism, and the blocks keep their DOM node views.
 - Decorative images, dimensions read from files, responsive sources and a size cap for `data:` images (a host can set one with `validate`) are out of M2.
