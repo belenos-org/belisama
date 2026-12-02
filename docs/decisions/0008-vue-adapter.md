@@ -32,9 +32,10 @@ Three facts shape the tooling ([§1q](../context/facts.md#1q-vue-3-tooling-under
 |---|---|---|
 | **A. Render functions** (`defineComponent` and `h()` in `.ts`) — **recommended for now** | The Composition API (`ref`, `computed`, `watch`, `onMounted`, `provide`/`inject`, slots, `emit`) is learnt as in single-file components; only the markup is written as `h('ul', { role: 'listbox' }, items)` rather than as a template | None beyond `vue`: the TypeScript 7 build, type-check, API report, size and pack checks, and both test runners work unchanged |
 | **B. Single-file components** (`.vue` with `<template>` and `<script setup lang="ts">`) | What Vue's documentation and Nuxt teach first | `@typescript/typescript6` beside TypeScript 7, only for `vue-tsc` (type-check and declarations); `@vue/compiler-sfc` in `scripts/build.ts`; `@vitejs/plugin-vue` for Vitest and a `Bun.plugin` preload for `bun test`; a template rule in the network check (a literal `<img src="https://…">` in a template is not seen by the script lexer). Two compilers, and a JavaScript-API toolchain upstream is replacing |
+| B′. Single-file components checked by **TypeScript 7.1's content mappers** ([article of 2026-10-24](https://alexop.dev/posts/goodbye-vue-tsc-typescript-7-content-mappers/), read at 16:20) | The same templates as B, checked by `tsc` itself instead of `vue-tsc`; but in the editor the Vue language server still needs classic TypeScript, and go-to-definition and rename in templates regress, which matters most while learning | TypeScript `7.1.0-beta` (no stable 7.1 yet) instead of 7.0.2, `@vue/content-mapper` `4.0.0-alpha.7` (MIT), `tsc --runExternalCode` (the type-check executes the mapper package); still `@vue/compiler-sfc` for the JavaScript and the two test runners as in B; emitting declarations for `.vue` files is not shown. Known mapper bugs (an empty handler stops the check; false unreachable-code errors). The direction upstream is taking: B′ replaces B once 7.1 and Vue Language Tools v4 are stable |
 | C. TSX (`jsxImportSource: "vue"`) | Markup in JSX, closer to React than to Vue's documentation | Not tried; the network check's lexer was not written for JSX text |
 
-Both A and B are allowed by the licence rules; the choice is reversible component by component, since a render function and an SFC have the same public type. **Recommendation: A now**, B re-examined when TypeScript 7.1 is stable and Vue Language Tools v4 (or a `vue-tsc` for it) is released, or earlier if the maintainer prefers learning with templates and accepts option B's tooling, which agents then set up.
+A, B and B′ are allowed by the licence rules; the choice is reversible component by component, since a render function and an SFC have the same public type. **Recommendation: A now**, and single-file components through B′ once TypeScript 7.1 is stable and Vue Language Tools v4 is released (the article above shows the path, and that its editor support is not ready); or earlier if the maintainer prefers learning with templates: B gives today a working editor and checker at the cost of a second TypeScript, B′ a single TypeScript in beta with an alpha mapper and a weaker editor. Agents set up whichever he chooses.
 
 ### 3. Tests
 
@@ -92,7 +93,7 @@ Vue's devtools hook is a local global, off in production builds (`__VUE_PROD_DEV
 
 ## Questions for the maintainer
 
-1. **Section 2:** render functions now (A, recommended), or single-file components with TypeScript 6 beside 7 for `vue-tsc` (B)?
+1. **Section 2:** render functions now (A, recommended), or single-file components with TypeScript 6 beside 7 for `vue-tsc` (B), or with TypeScript 7.1 beta and its content mapper (B′)?
 2. **Section 6:** only the mechanism for Vue node views (A, recommended), or Vue components for the generic blocks (B)?
 3. **Authorship:** M3 stays your code (AGENTS.md). If you want an agent to write some of it, say which part explicitly.
 
