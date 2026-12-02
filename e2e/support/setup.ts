@@ -5,6 +5,9 @@
 import { afterEach, beforeEach } from 'vitest'
 import { openPages, takeProblems } from '../../scripts/lib/page.ts'
 
+// The smoke file asserts this flag, so that a configuration without this setup fails.
+;(globalThis as { belisamaE2eSetup?: boolean }).belisamaE2eSetup = true
+
 beforeEach(({ onTestFailed }) => {
   onTestFailed(async () => {
     for (const page of openPages()) console.error(`\n${await page.report()}`)

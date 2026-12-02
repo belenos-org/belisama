@@ -19,6 +19,10 @@ const log = () => page.evaluate<string[]>('e2e.log.splice(0)')
 const text = () => page.evaluate<string>('e2e.field.textContent')
 
 describe('CDP smoke checks', () => {
+  it('the setup that fails a test on its page problems is wired (vitest.e2e.config.ts)', () => {
+    expect((globalThis as { belisamaE2eSetup?: boolean }).belisamaE2eSetup).toBe(true)
+  })
+
   it('Fetch interception serves the pages under https://belisama.test, a secure context', async () => {
     await page.open('bare.html')
     expect(await page.evaluate('[location.origin, isSecureContext]')).toEqual([
