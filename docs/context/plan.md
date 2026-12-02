@@ -443,8 +443,8 @@ Automated, on happy-dom under Bun and Node, offline; each has at least one test 
 - **NFR-S1. Size** of `./suggestions`: at most **15 KB** minified and gzip -9 with `prosemirror-changeset`, measured with the modules already shipped by `.` and the other `prosemirror-*` modules external, so that the number is its own (ADR 0005 section 8).
 - **NFR-S2. Size** of `./dictation`: at most **3 KB**, measured the same way; `@belisama/ai`: at most **8 KB** of its own code.
 - **NFR-S3. Code lines:** `./suggestions` at most **900**, `./dictation` at most **200**, each counted apart; the **3,000** of NFR-3 keeps applying to the modules of `core`'s existing entries.
-- **NFR-S4. Dependency:** `prosemirror-changeset` declared `^2.4.6` and locked at 2.4.6 (ADR 0006 section 2), MIT, imported only by the modules of `./suggestions`, listed in `dependency-graph.json`.
-- **NFR-S5.** `core` keeps NFR-1 (coverage), its new entries included, and NFR-2 and NFR-3 for its existing entries.
+- **NFR-S4. Dependency:** `prosemirror-changeset` declared `^2.4.6` and locked at 2.4.6 (ADR 0006 section 2), MIT, imported only by the modules of `./suggestions`, listed in `dependency-graph.json`. Tested on the repository itself by the `NFR-S4:` tests of `scripts/test/suggestions-dependency.test.ts` (added on 2026-12-02 at 08:55), besides the dependency-graph, licence and size checks (FR-SU24).
+- **NFR-S5.** `core` keeps NFR-1 (coverage), its new entries included, and NFR-2 and NFR-3 for its existing entries. Proved by gates rather than by a test of its own: the coverage thresholds of `vitest.config.ts` (90 % of lines and 85 % of branches over `packages/core/src/**`, `./suggestions` included), enforced by the `test-node` stage, and NFR-2 and NFR-3 by `scripts/check-size.ts` in the `check` stage, both run by `scripts/ci-local.sh all`.
 
 **Manual criterion MC-4** (maintainer, on the demo): keyboard review of suggestions with a screen reader; the demo's opt-in keys on AZERTY; dictation during a composition with dead keys. NVDA on Windows is not available on the workstation: its key conflicts are avoided by shipping no default keys, and the remaining risk is recorded.
 

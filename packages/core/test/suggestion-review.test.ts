@@ -270,6 +270,24 @@ describe('FR-SU18: apply all and ignore all', () => {
     ])
   })
 
+  it('FR-SU18: applyAll applies an insertion point inside a wider range first and skips the wider one, which becomes stale', () => {
+    const { editor, events } = editorWith(doc(p('Hello world')))
+    add(editor, onText(editor, 'wide', 'Hello world', { text: 'Hi' }), {
+      id: 'point',
+      range: { from: 6, to: 6 },
+      expected: '',
+      replacement: { text: ',' },
+    })
+    events.length = 0
+    expect(editor.run('applyAll')).toBe('done')
+    expect(editor.getJSON()).toEqual(doc(p('Hello, world')))
+    expect(states(editor)).toEqual([['wide', 'stale']])
+    expect(events).toEqual([
+      { id: 'point', state: 'applied' },
+      { id: 'wide', state: 'stale' },
+    ])
+  })
+
   it('FR-SU18: ignoreAll removes every pending one in one state-only transaction; stale ones stay', () => {
     const { editor, events } = editorWith(doc(p('One two three')))
     add(
