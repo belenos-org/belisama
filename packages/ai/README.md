@@ -1,6 +1,6 @@
 # @belisama/ai
 
-> **Status: pre-alpha, private.** Not published yet: `@belisama/ai` is not part of the `0.1.0` release of `@belisama/core` and `@belisama/blocks`, and its first release is a later decision of the maintainer. Milestone M5 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m5--specification), [ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), section 7, [M5 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m5-report.md)): written and tested, and used by the repository's demo with a fake model; the agent's part is done, and M5's exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance. It needs a version of `@belisama/core` with `./suggestions` and `./dictation`, which `0.1.0` does not have.
+> **Status: pre-alpha, private.** Not published yet: `@belisama/ai` is not part of the `0.1.0` release of `@belisama/core` and `@belisama/blocks`, and its first release is a later decision of the maintainer. Milestone M5 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m5--specification), [ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), section 7, [M5 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m5-report.md)): written and tested, and used by the repository's demo with a fake model; the agent's part is done, and M5's exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance. It needs a version of `@belisama/core` with `./suggestions` and `./dictation`, which `0.1.0` does not have. Its `./lugos` entry, for hosts that use [lugos](https://github.com/belenos-org/lugos), came with plan task M5-T9 (ADR 0005, amendment 11).
 
 ## Purpose
 
@@ -12,7 +12,11 @@ Optional adapters between a model or a speech recogniser — which the host supp
 npm install @belisama/core @belisama/ai
 ```
 
-Not on npm yet (see the status above). `@belisama/core` is a peer dependency, its only one: no AI SDK, no `@lugos/*`.
+Not on npm yet (see the status above). `@belisama/core` is a peer dependency. `@lugos/core` is an **optional** peer dependency, needed only by the `@belisama/ai/lugos` entry: a host without lugos installs and imports `@belisama/ai` as it is, and no other AI SDK is ever needed.
+
+```sh
+npm install @lugos/core   # only to use @belisama/ai/lugos
+```
 
 ## Minimal example
 
@@ -57,66 +61,45 @@ console.log(`${refused.length} item(s) of the answer refused`)
 | `EditorState`, `Span` | types | `editor.view.state`; positions `{ from, to }`. |
 | `packageName` | constant | `'@belisama/ai'`. |
 
+From `@belisama/ai/lugos` (needs `@lugos/core` `^0.9.0`, whose types only it imports):
+
+| Export | Kind | Description |
+|---|---|---|
+| `askFromLugos(model, options?)` | function | A lugos `ModelPort` as an `AskPort`. It sends the host's `instructions` as the system message and the document's `text` as the user's (untrusted content never goes in the system message), with `responseFormat: { type: 'json', schema }`, no tools and `toolChoice: 'none'`. It resolves to the streamed JSON text, which `suggestFrom` parses. It rejects with a stream's `error` part, when the model finishes for another reason than `stop` (for example `length`: a cut answer is never anchored), or when the stream ends without a `finish` part. Tool calls and other parts are ignored. |
+| `LugosAskOptions` | type | `maxOutputTokens?`, `temperature?`, `seed?`: passed to the model with each request when given. |
+| `transcribeFromLugos(recogniser, options?)` | function | A lugos `TranscriptionPort` as a `TranscribePort<Blob \| Uint8Array>`: the clip goes to `recogniser.transcribe` with its media type, the `language?` and the signal. A `Blob` gives its own `type`; raw bytes need `options.mediaType`. It rejects with a `TypeError`, before calling the recogniser, when no media type is known. |
+| `LugosTranscribeOptions` | type | `language?` (the recording's, a BCP 47 tag) and `mediaType?` (required for a `Uint8Array`; replaces a `Blob`'s `type`). |
+
 ### With lugos
 
-[lugos](https://github.com/belenos-org/lugos), the sibling SDK for AI agents, is not on npm yet, so this package does not depend on it: its ports are shaped so that lugos's adapt in a few lines. Its `ModelPort` always streams and gives structured output through `responseFormat`; its `TranscriptionPort` takes a whole clip. The two adapters below are type-checked against declarations of lugos's types copied from its sources (`packages/core/src/ports/` and `src/domain/`, commit `8125b02`); with `@lugos/core` installed, they are imported from it instead.
+[lugos](https://github.com/belenos-org/lugos), the sibling SDK for AI agents, is published as `@lugos/core`. The `@belisama/ai/lugos` entry adapts its ports, whatever provider the host builds them with (for example `@lugos/provider-http`, toward its own back end). It opens no connection of its own and only imports lugos's types.
 
 <!-- example-prelude
-import type { AskPort, TranscribePort } from '@belisama/ai'
-// lugos's types, as declared in its sources at commit 8125b02 (the parts these adapters use).
-// © 2026 Jonathan Mercier and the lugos contributors, CeCILL-C
-type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue }
-type Message =
-  | { readonly role: 'system'; readonly content: string }
-  | { readonly role: 'user'; readonly content: readonly { readonly type: 'text'; readonly text: string }[] }
-type ModelRequest = {
-  readonly messages: readonly Message[]
-  readonly tools: readonly never[]
-  readonly toolChoice: 'auto' | 'none' | 'required'
-  readonly responseFormat: { readonly type: 'text' } | { readonly type: 'json'; readonly schema: { readonly [key: string]: JsonValue } }
-  readonly signal: AbortSignal
-}
-type ModelStreamPart =
-  | { readonly type: 'text-delta'; readonly delta: string }
-  | { readonly type: 'tool-call'; readonly callId: string; readonly name: string; readonly input: string }
-  | { readonly type: 'finish'; readonly finishReason: { readonly unified: string } }
-  | { readonly type: 'error'; readonly error: unknown }
-interface ModelPort {
-  readonly id: string
-  stream(request: ModelRequest): AsyncIterable<ModelStreamPart>
-}
-type TranscriptionRequest = { readonly audio: Blob | Uint8Array; readonly mediaType: string; readonly language?: string; readonly signal: AbortSignal }
-interface TranscriptionPort {
-  readonly id: string
-  transcribe(request: TranscriptionRequest): Promise<{ readonly text: string; readonly segments: readonly { readonly start: number; readonly end: number; readonly text: string }[] }>
-}
-declare const model: ModelPort
+import type { ModelPort, TranscriptionPort } from '@lugos/core'
+import { createEditor } from '@belisama/core'
+import { dictation, dictationFeature } from '@belisama/core/dictation'
+import { suggestions } from '@belisama/core/suggestions'
+declare const mount: HTMLElement
+declare const model: ModelPort // built by the host, for example with @lugos/provider-http
 declare const recogniser: TranscriptionPort
+declare const clip: Blob // recorded by the host, for example with a MediaRecorder
 -->
 ```ts
-// A lugos ModelPort as an AskPort: the instructions as the system message, the document's text
-// as the user's (untrusted content never goes in the system message), the schema as the format.
-const ask: AskPort = async ({ instructions, text, schema, signal }) => {
-  let answer = ''
-  for await (const part of model.stream({
-    messages: [
-      { role: 'system', content: instructions },
-      { role: 'user', content: [{ type: 'text', text }] },
-    ],
-    tools: [],
-    toolChoice: 'none',
-    responseFormat: { type: 'json', schema },
-    signal,
-  })) {
-    if (part.type === 'text-delta') answer += part.delta
-    else if (part.type === 'error') throw part.error
-  }
-  return answer // JSON text: suggestFrom parses it
-}
+import { dictateFrom, requestSuggestions } from '@belisama/ai'
+import { askFromLugos, transcribeFromLugos } from '@belisama/ai/lugos'
 
-// A lugos TranscriptionPort as a TranscribePort of recorded clips.
-const transcribe: TranscribePort<Blob> = (audio, { signal }) =>
-  recogniser.transcribe({ audio, mediaType: audio.type, signal })
+const editor = createEditor({ mount, features: [suggestions(), dictationFeature()] })
+
+const { suggestions: list } = await requestSuggestions({
+  ask: askFromLugos(model, { temperature: 0 }),
+  instructions: 'Suggest shorter wordings. Quote the text you change exactly.',
+  state: editor.view.state,
+  idPrefix: 'shorter-1',
+})
+editor.run('addSuggestions', list)
+
+const transcribe = transcribeFromLugos(recogniser, { language: 'fr' })
+await dictateFrom(transcribe, clip, dictation(editor))
 ```
 
 ## Non-goals
@@ -124,7 +107,7 @@ const transcribe: TranscribePort<Blob> = (audio, { signal }) =>
 - No network of its own: no `fetch`, no socket, no SDK. Every call goes through a port the host constructs; the network check covers this package as it covers `core`, `blocks` and `vue`.
 - No prompt, provider, model, key or acceptance policy: the host writes the instructions, chooses the model, and decides who may apply a suggestion (AGENTS.md principle 12).
 - No audio capture and no speech recognition: the host records and transcribes; belisama inserts text.
-- No dependency on `@lugos/*` while lugos is unpublished (ADR 0005, section 7); an entry `@belisama/ai/lugos` may come once it is, through an amendment of that ADR.
+- No required dependency on lugos: `@lugos/core` is an optional peer, and only `@belisama/ai/lugos` imports it (ADR 0005, amendment 11). The main entry never does, and `core`, `blocks` and `vue` never depend on any `@lugos/*` package.
 - No suggestion kinds other than text: a model quotes text and proposes text. Inline and block replacements stay available to the host through `@belisama/core/suggestions`.
 
 ## Licence

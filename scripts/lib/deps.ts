@@ -17,6 +17,7 @@ export type Manifest = {
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>
   optionalDependencies?: Record<string, string>
 }
 export type WorkspacePackage = {
@@ -42,6 +43,14 @@ const PROSEMIRROR_ONLY: ReadonlyMap<string, string> = new Map([
   ['@belisama/blocks', 'blocks'],
 ])
 const CORE = '@belisama/core'
+/**
+ * The one lugos edge (ADR 0005, amendment 11): @belisama/ai may list @lugos/core as an optional
+ * peer, and only its ./lugos entry, src/lugos.ts, may import it.
+ */
+const AI = '@belisama/ai'
+const LUGOS_PEER = '@lugos/core'
+const LUGOS_SOURCE = 'src/lugos.ts'
+const LUGOS_RULE = `only ${AI} may, and only ${LUGOS_PEER} as a peer (ADR 0005, amendment 11)`
 const PROSEMIRROR_MODULE = /^prosemirror-[a-z]+(?:-[a-z]+)*$/
 /**
  * A caret range on one full version (ADR 0006, section 2): the lockfile pins the repository, the
@@ -120,8 +129,11 @@ export function validateGraph(graph: Graph): GraphViolation[] {
     for (const edge of [...rules.belisama, ...thirdParty]) {
       if (AI_FREE_PACKAGES.has(name) && isAiDependency(edge)) {
         report(`the graph allows ${edge}, but ${name} must stay free of lugos and AI SDKs`)
-      } else if (edge.startsWith('@lugos/')) {
-        report(`the graph allows ${edge}: only the AI package may, after its ADR`)
+      } else if (
+        edge.startsWith('@lugos/') &&
+        !(name === AI && edge === LUGOS_PEER && (rules.peer ?? []).includes(edge))
+      ) {
+        report(`the graph allows ${edge}: ${LUGOS_RULE}`)
       }
     }
     for (const edge of rules.belisama) {
@@ -173,6 +185,30 @@ export function lockedVersions(lock: string): Map<string, string> {
     }
   }
   return versions
+}
+
+/**
+ * lugos never depends on belisama (ADR 0005, amendment 11): each locked `@lugos/*` package that
+ * lists an `@belisama/*` package in its dependency fields, or holds a nested copy of one.
+ */
+export function lugosCycles(lock: string): GraphViolation[] {
+  const violations: GraphViolation[] = []
+  for (const line of lock.split('\n')) {
+    const entry = /^\s*"(@lugos\/[^/"]+)((?:\/[^"]*)?)": \[/.exec(line)
+    if (!entry) continue
+    const [, name = '', nested = ''] = entry
+    const listed = [...line.slice(entry[0].length).matchAll(/"(@belisama\/[^/"]+)":/g)].map(
+      (match) => match[1],
+    )
+    const copy = /^\/(@belisama\/[^/"]+)$/.exec(nested)?.[1]
+    for (const dependency of new Set([...(copy ? [copy] : []), ...listed])) {
+      violations.push({
+        package: name,
+        reason: `lists ${dependency}: lugos must never depend on belisama`,
+      })
+    }
+  }
+  return violations
 }
 
 /**
@@ -242,6 +278,17 @@ export function checkGraph(
       }
     }
 
+    for (const dependency of Object.keys(manifest.peerDependencies ?? {})) {
+      if (
+        dependency.startsWith('@lugos/') &&
+        !manifest.peerDependenciesMeta?.[dependency]?.optional
+      ) {
+        report(
+          `${dependency} must be an optional peer (peerDependenciesMeta), so that a host without lugos can install ${name}`,
+        )
+      }
+    }
+
     if (name !== CORE && PROSEMIRROR_ONLY.has(name)) {
       // One copy of each ProseMirror module for the host: the ranges core declares.
       const declaredByCore = manifests.get(CORE)?.dependencies ?? {}
@@ -274,6 +321,12 @@ export function checkGraph(
         const target = packageOf(specifier)
         if (aiFree && isAiDependency(target)) {
           report(`${path} imports ${specifier}: ${name} must stay free of lugos and AI SDKs`)
+        } else if (
+          target.startsWith('@lugos/') &&
+          path.startsWith('src/') &&
+          path !== LUGOS_SOURCE
+        ) {
+          report(`${path} imports ${specifier}: only ${LUGOS_SOURCE}, the ./lugos entry, may`)
         } else if (target.startsWith(SCOPE)) {
           if (target === name) continue
           const subpath = subpathOf(specifier)

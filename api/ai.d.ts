@@ -59,6 +59,34 @@ export declare function suggestFrom(answer: unknown, state: EditorState, options
 export declare const packageName = "@belisama/ai";
 export { type Anchored, type AnchorOptions, type AnswerRefusal, answerSchema, type EditorState, type JsonSchema, type JsonValue, type Span, suggestFrom, } from './answer.ts';
 export { type AskPort, dictateFrom, type RequestOptions, requestSuggestions, type SuggestionRequest, type TranscribePort, type Transcript, } from './ports.ts';
+// lugos.d.ts
+import type { ModelPort, TranscriptionPort } from '@lugos/core';
+import type { AskPort, TranscribePort } from './ports.ts';
+/** Sampling settings passed to the model with each request, when given. */
+export type LugosAskOptions = {
+    readonly maxOutputTokens?: number;
+    readonly temperature?: number;
+    readonly seed?: number;
+};
+/**
+ * A lugos `ModelPort` as an `AskPort`: the host's instructions as the system message, the
+ * document's text as the user's (untrusted content never goes in the system message), the
+ * answer's schema as the response format, no tools. Resolves to the streamed JSON text, which
+ * `suggestFrom` parses; rejects with a stream's error, when the model stops for another reason
+ * than `stop` (a cut answer), or when the stream ends without finishing.
+ */
+export declare function askFromLugos(model: ModelPort, options?: LugosAskOptions): AskPort;
+/** The recording's language and, for raw bytes, its media type. */
+export type LugosTranscribeOptions = {
+    readonly language?: string;
+    /** Required for a `Uint8Array`; a `Blob` gives its own `type`, which this replaces. */
+    readonly mediaType?: string;
+};
+/**
+ * A lugos `TranscriptionPort` as a `TranscribePort` of recorded clips, a `Blob` or raw bytes.
+ * Rejects with a `TypeError`, before calling the recogniser, when no media type is known.
+ */
+export declare function transcribeFromLugos(recogniser: TranscriptionPort, options?: LugosTranscribeOptions): TranscribePort<Blob | Uint8Array>;
 // ports.d.ts
 import type { Outcome } from '@belisama/core';
 import type { DictationController } from '@belisama/core/dictation';

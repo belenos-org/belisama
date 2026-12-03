@@ -147,6 +147,36 @@ describe('the AI package (ADR 0005, section 8)', () => {
   })
 })
 
+describe('the lugos entry of the AI package (ADR 0005, amendment 11)', () => {
+  it('refuses @belisama/ai ./lugos above 2 KB of its own code', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: '@belisama/ai ./lugos', gzip: 2_000 }),
+        bundle({ name: '@belisama/ai ./lugos', gzip: 2_001 }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '@belisama/ai ./lugos: 2001 bytes minified and gzip -9, above the target of 2000',
+    ])
+  })
+
+  it('refuses @lugos/* in any other bundle, imported or bundled, and allows it in ./lugos', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: '@belisama/ai ./lugos', gzip: 500, code: 'import{x}from"@lugos/core";' }),
+        bundle({ name: '@belisama/ai .', gzip: 500, code: 'import{x}from"@lugos/core";' }),
+        bundle({ name: '.', inputs: ['node_modules/@lugos/core/dist/index.js'] }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '@belisama/ai .: loads @lugos/*, which only @belisama/ai ./lugos may load',
+      '.: loads @lugos/*, which only @belisama/ai ./lugos may load',
+    ])
+  })
+})
+
 describe('the dictation entry (ADR 0005, section 8)', () => {
   it('NFR-S2: refuses ./dictation above 3 KB', () => {
     const report: SizeReport = {

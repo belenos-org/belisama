@@ -19,6 +19,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '@belisama/blocks .': 15_000,
   /** ai's own code, core excluded (ADR 0005, section 8; NFR-S2). */
   '@belisama/ai .': 8_000,
+  /** ai's lugos adapters, `@lugos/core` excluded (ADR 0005, amendment 11): 564 B measured on 2026-12-03. */
+  '@belisama/ai ./lugos': 2_000,
   /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */
   './suggestions': 15_000,
   /** Measured the same way (NFR-S2). */
@@ -42,6 +44,9 @@ const ENTRY_MODULES: Readonly<Record<string, string>> = {
   'markdown-it': './markdown',
   'prosemirror-changeset': './suggestions',
 }
+/** The one bundle that may load `@lugos/*` (ADR 0005, amendment 11). */
+const LUGOS_ENTRY = '@belisama/ai ./lugos'
+const LUGOS = /["'`]@lugos\/|(^|\/)@lugos\//
 const NETWORK_APIS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon']
 /** Audio capture and speech recognition: the host's, never belisama's (ADR 0005, section 6). */
 const CAPTURE_APIS = [
@@ -71,6 +76,9 @@ export function checkSize(report: SizeReport): string[] {
       if (!name.includes(entry) && inputs.some((input) => input.split('/').includes(module))) {
         violations.push(`${name}: contains ${module}, which only ${entry} may load`)
       }
+    }
+    if (name !== LUGOS_ENTRY && (LUGOS.test(code) || inputs.some((input) => LUGOS.test(input)))) {
+      violations.push(`${name}: loads @lugos/*, which only ${LUGOS_ENTRY} may load`)
     }
     const apis = networkApis(code)
     if (apis.length > 0) violations.push(`${name}: names network APIs: ${apis.join(', ')}`)

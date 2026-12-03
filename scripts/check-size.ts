@@ -110,12 +110,14 @@ const AI = 'packages/ai'
 const aiManifest = JSON.parse(readFileSync(join(AI, 'package.json'), 'utf8')) as {
   peerDependencies?: Record<string, string>
 }
+// Its peers, core and @lugos/core, are left out: `.` must not load lugos, `./lugos` alone may.
+const aiPeers = Object.keys(aiManifest.peerDependencies ?? {}).flatMap((name) => [
+  name,
+  `${name}/*`,
+])
 bundles.push(
-  measure(
-    '@belisama/ai .',
-    join(AI, 'dist/index.js'),
-    Object.keys(aiManifest.peerDependencies ?? {}).flatMap((name) => [name, `${name}/*`]),
-  ),
+  measure('@belisama/ai .', join(AI, 'dist/index.js'), aiPeers),
+  measure('@belisama/ai ./lugos', join(AI, 'dist/lugos.js'), aiPeers),
 )
 
 const sources = (directory: string): string[] =>
