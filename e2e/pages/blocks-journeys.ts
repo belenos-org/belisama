@@ -266,7 +266,8 @@ function release(): number {
 
 /** Recreates the editor with a journey's options; the message of the error it throws, if any. */
 function mount(setup: Setup = {}): string {
-  controller?.close()
+  // Optional: the controller has no menu before M6-T13.
+  ;(controller as Partial<Controller> | undefined)?.close?.()
   editor?.destroy()
   editor = undefined
   controller = undefined
@@ -325,6 +326,7 @@ const press = (target: Editor, key: string, modifiers: KeyboardEventInit = {}): 
 /** Whether `check` holds on a probe editor made with `features`; false when anything throws. */
 function probe(features: readonly Feature[], check: (probed: Editor) => boolean): boolean {
   const aside = document.createElement('div')
+  aside.id = 'probe' // createEditor needs an id prefix
   aside.style.position = 'fixed'
   aside.style.left = '-10000px'
   aside.style.top = '0'
