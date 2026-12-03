@@ -519,7 +519,7 @@ M5 exits when every criterion above has a green test under both runners, NFR-S1 
 
 ## M6 — block editing (approved)
 
-**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 is ready since [ADR 0009](../decisions/0009-block-manipulation.md) was accepted by the maintainer (2026-12-03, 16:08); lot 3's tables wait for ADR 0010. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
+**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 is ready since [ADR 0009](../decisions/0009-block-manipulation.md) was accepted by the maintainer (2026-12-03, 16:08); lot 3 waits for [ADR 0010](../decisions/0010-new-blocks.md), proposed on 2026-12-03 at 23:30. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
 
 ### Goal
 
@@ -570,7 +570,7 @@ Close the gaps between belisama and the block editors its users compare it with,
 ### ADRs to write
 
 - **ADR 0009, block manipulation:** shortcuts (`Mod-Shift-↑` selects to the start on macOS), the headless handle state in `core`, `prosemirror-dropcursor`, the file port. **[Proposed](../decisions/0009-block-manipulation.md)** on 2026-12-03 at 08:55, revised at 09:20 after an independent review: entries `./block-actions` and `./files`, block mode instead of a node selection, Escape, Mod-Shift-arrows in block mode, Mod-Shift-d, Shift-F10; an APG menu button; a drop indicator of belisama's own instead of `prosemirror-dropcursor`; files inserted at top-level boundaries through a port. **Accepted** by the maintainer on 2026-12-03 at 16:08, its default keys approved at 16:07.
-- **ADR 0010, new blocks:** code block, task list, tables, their GFM mappings and `prosemirror-tables`.
+- **ADR 0010, new blocks:** code block, task list, tables, their GFM mappings and `prosemirror-tables`. **[Proposed](../decisions/0010-new-blocks.md)** on 2026-12-03 at 23:30 after an independent review (accept with findings, all answered): `codeBlock` in `blocks`, `checked` on `list_item` with `./tasks`, GFM-only tables in `./tables` on `prosemirror-tables` 1.8.5; waits for the maintainer's acceptance and his approval of the default keys. Lot 3 tasks M6-T20 to M6-T30 are listed in its *Follow-ups*; tracked in beads under `belisama-n0q`.
 
 ### Tasks (lot 1, `core` only, test-first; ready since 2026-12-03, 00:45)
 
@@ -623,7 +623,7 @@ Lot 2 closes when M6-T8 to M6-T16 are green under both runners and in `ci-local`
 
 **Lot 2 progress** (`7eba14e..`, 2026-12-03, 16:11 to 17:40; `scripts/ci-local.sh all` green at 17:36). M6-T8 (`6eb8c02`, the outer journeys on `e2e/pages/blocks-journeys.ts`) to M6-T15 integrated on `main` at `96d7c42`, then M6-T16: the demo shows the handle, the actions menu, a selection toolbar and a fake file port, with six new pre-checks in `e2e/demo.e2e.ts` (keyboard, pointer, drag, touch, selection toolbar, pasted picture with no request); the [block actions guide](../guides/block-actions.md); the budgets lowered. Counts: 1,015 tests under Bun and under Node, coverage 98.73 % of lines and 92.84 % of branches (`core/src` 98.78 % and 93.55 %), 144 end-to-end tests and 1 skipped, every lot 2 journey passing (`PENDING` empty). Sizes, minified and gzip -9: `.` 82,423 B (budget 90,000) and 2,785 code lines (target 3,000); `./block-actions` 5,033 B (budget 6,100, was 10,000) and 797 lines (900); `./files` 2,258 B (budget 2,800, was 4,000) and 240 lines (290, was 300). Decisions taken on the way: [decisions](decisions.md), 17:40. Next: the independent judge (M6-T16's last criterion), then MC-7 (M6-T17) with the maintainer.
 
-**Later lots (coarse).** Lot 3: code block and task list, then tables after ADR 0010. Lot 4: trigger menu and attribute inspector.
+**Later lots (coarse).** Lot 3: code block and task list, then tables, as [ADR 0010](../decisions/0010-new-blocks.md) proposes. Lot 4: trigger menu and attribute inspector.
 
 ### Not done in the research
 
