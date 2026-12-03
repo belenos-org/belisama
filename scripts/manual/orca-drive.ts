@@ -186,6 +186,24 @@ async function state(label: string): Promise<void> {
   const shot = (await send('Page.captureScreenshot', { format: 'png' })) as { data?: string }
   if (shot.data) writeFileSync(join(out, `shot-${++shots}.png`), Buffer.from(shot.data, 'base64'))
 }
+/**
+ * Throws unless the focus is on a button named `name` (Chromium only: Firefox has no page reader
+ * here). Guards a Tab count, so that a new Tab stop on the page fails the drive instead of pressing
+ * the wrong control.
+ */
+async function expectFocusOn(name: string): Promise<void> {
+  if (!send) return
+  const result = (await send('Runtime.evaluate', {
+    returnByValue: true,
+    expression: `(() => {
+      const a = document.activeElement
+      return a ? a.tagName.toLowerCase() + ' ' + (a.getAttribute('aria-label') || (a.textContent || '').trim()) : 'none'
+    })()`,
+  })) as { result?: { value?: string } }
+  const focused = result.result?.value
+  if (focused !== `button ${name}`)
+    throw new Error(`expected the focus on button ${name}, not ${focused}`)
+}
 async function step(name: string, action: () => Promise<void>, settle = 1500): Promise<void> {
   console.log(`STEP ${stamp()} ${name}`)
   await action()
@@ -252,10 +270,10 @@ await step('MC-2: slash menu with the real keyboard', async () => {
   for (let i = 0; i < 3; i++) await press('Backspace')
 })
 await step(
-  'MC-4 A1: Tab to Ask the fake model, Enter',
+  'MC-4 A1: Tab past the block handle to Ask the fake model, Enter',
   async () => {
-    await press('Tab', [], 900)
-    await press('Tab', [], 900)
+    for (let i = 0; i < 3; i++) await press('Tab', [], 900)
+    await expectFocusOn('Ask the fake model')
     await press('Enter', [], 2000)
   },
   2500,
