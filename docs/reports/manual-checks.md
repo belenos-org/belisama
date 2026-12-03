@@ -121,3 +121,4 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 | | MC-5 B | | | | | |
 | | MC-5 C | | | | | |
 | 2026-12-03 | MC-7 (partial): the block handle by mouse in the demo | not stated | desktop window | mouse | pass | Reported by the maintainer at 19:06 ("pour la poignée c'est fonctionnel"); browser not stated; recorded by the agent |
+| 2026-12-03 | MC-7 (partial): Escape enters block mode in the demo | not stated | desktop window | keyboard; screen reader not stated | pass | Reported by the maintainer at 21:18 ("échap fonctionne"); browser and screen reader not stated, so whether Orca or NVDA lets Escape reach the editor in focus mode stays open; recorded by the agent |
