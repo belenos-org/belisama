@@ -11,7 +11,9 @@ This folder gives a new working session (human or AI agent) everything it needs 
 7. [environment.md](environment.md) — machine, toolchain, identities, and what needs explicit approval.
 8. `local.md`, if present. It is git-ignored and holds private research notes and local paths. It is never committed.
 
-## Current state (2026-12-03, 04:46 CET)
+## Current state (2026-12-03, 04:58 CET)
+
+- **2026-12-03 (04:58): standing approval to push `main` and `m3-vue`**, fast-forward only, after the local gates, with the CI checked and the commits reported after each push. Tags, versions, publication and every other action of AGENTS.md's list are still asked each time ([decisions](decisions.md), 04:58).
 
 - **2026-12-03 (04:46): M6 lot 1 and M5-T9 closed by the maintainer**, and `main` and `m3-vue` pushed with his approval ([decisions](decisions.md)). Next: M6's lot 2 waits for ADR 0009; the manual checks of lot 1 and MC-4 stay with the maintainer.
 
