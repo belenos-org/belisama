@@ -456,6 +456,7 @@ describe('slash menu', () => {
       suggestionsStale: (count) => `[suggestionsstale ${count}]`,
       blockMoved: (at, count) => `[blockmoved ${at} ${count}]`,
       blockNotMoved: (direction) => `[blocknotmoved ${direction}]`,
+      blockProtected: () => '[blockprotected]',
       blockDuplicated: (at, count) => `[blockduplicated ${at} ${count}]`,
       blockDeleted: (count) => `[blockdeleted ${count}]`,
       blockSelected: (at, count) => `[blockselected ${at} ${count}]`,

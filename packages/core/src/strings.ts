@@ -49,6 +49,8 @@ export type Strings = {
   blockMoved: (position: number, count: number) => string
   /** Announced when a move is refused at the first (`up`) or the last (`down`) block. */
   blockNotMoved: (direction: 'up' | 'down') => string
+  /** Announced when a block key acts on a block that the host's `movable` protects. */
+  blockProtected: () => string
   blockDuplicated: (position: number, count: number) => string
   /** `count`: the blocks left. */
   blockDeleted: (count: number) => string
@@ -108,6 +110,7 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   blockMoved: (position: number, count: number) => `Moved to position ${position} of ${count}`,
   blockNotMoved: (direction: 'up' | 'down') =>
     `Already the ${direction === 'up' ? 'first' : 'last'} block`,
+  blockProtected: () => 'This block cannot be changed',
   blockDuplicated: (position: number, count: number) => `Copy at position ${position} of ${count}`,
   blockDeleted: (count: number) => `Block deleted, ${count} block${count === 1 ? '' : 's'} left`,
   blockSelected: (position: number, count: number) => `Block ${position} of ${count} selected`,

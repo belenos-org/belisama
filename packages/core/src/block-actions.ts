@@ -148,7 +148,7 @@ function remove(state: EditorState, block: Block, strings: Strings): Plan {
 
 /**
  * A command on the block of the state it runs on: refused in read-only and for a block that
- * `movable` rejects; dispatched as one undo step through the composition guard, then announced.
+ * `movable` rejects (announcing `blockProtected`); dispatched as one undo step through the composition guard, then announced.
  * A refusal with a text is announced when the command is run with `dispatch`, as a key runs it.
  */
 const blockCommand =
@@ -158,7 +158,8 @@ const blockCommand =
     if (!spec || view?.editable === false) return false
     const planOf = (current: EditorState) => {
       const block = blockOf(current)
-      return spec.movable(block.node) ? plan(current, block, spec.context.strings) : undefined
+      const { strings } = spec.context
+      return spec.movable(block.node) ? plan(current, block, strings) : strings.blockProtected()
     }
     const first = planOf(state)
     if (typeof first === 'string' && dispatch) spec.context.announce(first)

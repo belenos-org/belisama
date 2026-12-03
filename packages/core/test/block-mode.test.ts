@@ -7,7 +7,13 @@ import './support/dom.ts' // first: the DOM globals exist before ProseMirror is 
 import { NodeSelection, TextSelection } from 'prosemirror-state'
 import { afterEach, describe, expect, it } from 'vitest'
 import { blockActionsFeature } from '../src/block-actions.ts'
-import type { Editor, EditorOptions, KeyBinding, NodeJSON } from '../src/index.ts'
+import {
+  defaultStrings,
+  type Editor,
+  type EditorOptions,
+  type KeyBinding,
+  type NodeJSON,
+} from '../src/index.ts'
 import { testWindow } from './support/dom.ts'
 import { closeAll, doc, hr, type Keys, open, p, press, select, type } from './support/editing.ts'
 import { compose } from './support/suggestions.ts'
@@ -270,7 +276,7 @@ describe('M6-T12-5: Delete and Backspace', () => {
     }
   })
 
-  it('M6-T12-5: in block mode, a protected block is not deleted, and the key deletes no text either', () => {
+  it('M6-T12-5: in block mode, a protected block is not deleted, the refusal is announced, and the key deletes no text either', () => {
     const said: string[] = []
     const guarded = open(four(), {
       features: [blockActionsFeature({ movable: (node) => node.textContent !== 'Bravo' })],
@@ -281,7 +287,17 @@ describe('M6-T12-5: Delete and Backspace', () => {
     expect(press(guarded, DELETE)).toBe(true)
     expect(texts(guarded)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
     expect(marked(guarded)).toEqual([1])
-    expect(said).toEqual(['Block 2 of 4 selected'])
+    expect(press(guarded, BACKSPACE)).toBe(true)
+    expect(texts(guarded)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
+    expect(said).toEqual([
+      'Block 2 of 4 selected',
+      'This block cannot be changed',
+      'This block cannot be changed',
+    ])
+    expect(defaultStrings.blockProtected()).toBe('This block cannot be changed')
+    said.length = 0
+    expect(guarded.run('deleteBlock')).toBe('refused') // editor.run announces no refusal
+    expect(said).toEqual([])
   })
 })
 
