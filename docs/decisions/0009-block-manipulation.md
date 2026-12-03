@@ -187,3 +187,8 @@ An independent judge reviewed lot 2's implementation (block mode, actions menu, 
 | 7 (nit) | `aria-keyshortcuts` advertises a key the host freed or rebound | `FeatureContext.hostKey(key)` tells whether the host's `keymap` binds or frees a key, in any modifier order; the item then has no shortcut (`a800969`) |
 | 8 (nit) | Delete or Backspace on a protected block is silent | A block key on a block `movable` rejects announces `Strings.blockProtected()` (`d9aa185`) |
 | 9 (nit) | README Drag bullet and guide's list of what ends block mode | Focus after a drop stays on the handle, the host moves it; the guide lists blur, a selection change made elsewhere and read-only (`eb6ab1f`) |
+
+**Second round** (2026-12-03): the judge reviewed these answers, **accepted with 2 nits**, each answered by a test written first and seen failing:
+
+- a stale handle index that is still in range dragged the wrong block (the handle on Charlie, the first block deleted, `startDrag` before the next frame dragged Delta): the handle's index is cleared whenever the document changes, so `startDrag` falls back to the block of block mode or the selection (`46f8d8d`);
+- `onMenu` received the closed state twice after `setEditable(false)` with the menu open, because block mode's view dispatches inside its own update: the menu's view pushes a state only when it changed (open, index, count, active item, or an item's `disabled` or `shortcut`) (`7f9613a`).
