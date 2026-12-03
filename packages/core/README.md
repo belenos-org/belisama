@@ -394,7 +394,7 @@ Where a commit goes:
 
 ## Block actions: `@belisama/core/block-actions`
 
-A separate entry ([ADR 0009](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0009-block-manipulation.md), sections 1 and 2; milestone M6, not in `0.1.0`): commands that select, move, duplicate and delete a **block**, a top-level node of the document. The block is the one of **block mode** when it is on, otherwise the top-level node that holds the selection's head: a list, a quote or a table moves whole, with the item or cell the caret is in. No key is bound yet; a host binds the commands through the `keymap` option.
+A separate entry ([ADR 0009](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0009-block-manipulation.md), sections 1 to 3; milestone M6, not in `0.1.0`): commands that select, move, duplicate and delete a **block**, a top-level node of the document, and their default keys. The block is the one of **block mode** when it is on, otherwise the top-level node that holds the selection's head (or the selected node): a list, a quote or a table moves whole, with the item or cell the caret is in.
 
 <!-- example-prelude
 declare const mount: HTMLElement
@@ -406,7 +406,8 @@ import { blockActions, blockActionsFeature } from '@belisama/core/block-actions'
 const editor = createEditor({
   mount,
   features: [blockActionsFeature({ movable: (node) => node.type.name !== 'heading' })],
-  keymap: { 'Mod-Shift-d': 'duplicateBlock' },
+  // Frees a default key, and binds another one to a block command.
+  keymap: { 'Mod-Shift-d': false, 'Mod-Alt-d': 'duplicateBlock' },
 })
 blockActions(editor) // throws a ConfigurationError without the feature
 editor.run('moveBlockDown') // 'done', one undo step, announced "Moved to position 2 of 3"
@@ -416,7 +417,7 @@ editor.can('moveBlockUp') // false: it is the first block now
 
 | Export | Kind | Description |
 |---|---|---|
-| `blockActionsFeature(options?)` | function | The `Feature` to give `createEditor({ features })`: block mode's state and the commands below. `options.movable(node)` (every block by default) refuses moving, duplicating and deleting a block it rejects; another block may still move across it. Which blocks are fixed is the host's policy. |
+| `blockActionsFeature(options?)` | function | The `Feature` to give `createEditor({ features })`: block mode, the commands and the [keys](#block-mode-and-keys) below. `options.movable(node)` (every block by default) refuses moving, duplicating and deleting a block it rejects; another block may still move across it. Which blocks are fixed is the host's policy. `options.keys: false` binds none of the default keys; the commands stay. |
 | `blockActions(editor)` | function | The `BlockActionsController` of an editor created with the feature; throws a `ConfigurationError` without it. The actions menu and the handle of ADR 0009 come with later versions; the controller is empty for now. |
 | `BlockActionsOptions`, `BlockActionsController` | type | The options above, and the controller. |
 
@@ -429,6 +430,19 @@ editor.can('moveBlockUp') // false: it is the first block now
 | `deleteBlock` | Deletes the block, ends block mode and puts the caret at the start of the next block, or of the previous one at the end; the only block is replaced by an empty paragraph. Announces `blockDeleted(count)`, the blocks left. |
 
 Each command that changes the document is **one undo step**, closed on both sides, so that undo never merges it with the typing before or after it. The selection follows the block: a caret or a selection inside the moved block keeps its offset in it, and block mode follows it to its new place. Every command is refused in read-only (`can` is false). Through `editor.run`, a command asked for during a composition is queued and acts, after `compositionend`, on the block as defined above **at that moment**: composed text never changes top-level indices. The announcements go through the polite live region, or `onAnnounce`, with texts from `Strings` that name no node type.
+
+### Block mode and keys
+
+**Block mode** marks a block without selecting it: its top-level element gets the class `belisama-block-selected` (an outline in [`style.css`](#styles-belisamacorestylecss), token `--belisama-color-block-selected`), `blockSelected(position, count)` is announced, and **the selection does not change**, so typing, pasting or composing goes at the caret and never replaces the block. A selected atom (an image, a rule) keeps its node selection. Block mode ends, announcing `blockReleased()`, on typed text, a composition (no document change), a paste, a click, a blur, a selection change made by anything else than the block commands, Escape, or Enter, the arrows, Home, End, Page Up and Page Down; the key that ends it then does what it does without block mode (Enter splits the paragraph at the caret). A block command keeps it on its block; `deleteBlock` ends it with its own announcement.
+
+| Key | Command | When |
+|---|---|---|
+| Escape | `selectBlock`, or ends block mode | When no slash menu is open (the menu closes first) |
+| Mod-Shift-ArrowUp, Mod-Shift-ArrowDown | `moveBlockUp`, `moveBlockDown` | In block mode only; with a caret, the keys keep their text-selection meaning. In block mode the key stays the block's even when the move is refused |
+| Mod-Shift-d | `duplicateBlock` | Always |
+| Delete, Backspace | `deleteBlock` | In block mode only (a protected block is kept, and no text is deleted); otherwise they delete text, and a gallery's selected last figure as before |
+
+The keys are the feature's [`keymap`](#host-keymap): the host's `keymap` rebinds or frees each of them, and none runs during a composition. Shift-F10 and ContextMenu are reserved for the actions menu of a later version and not bound yet. Moving a block from the keyboard: Escape, then Mod-Shift-arrows, then any key back to the text.
 
 ## Slash menu
 
@@ -484,7 +498,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 
 1. **Brand tokens**: the host's own palette and fonts. belisama never reads them.
 2. **Semantic tokens** (`--belisama-color-*`, `--belisama-radius`, `--belisama-space`, `--belisama-shadow`, `--belisama-target-size`): declared on `:root` with plain, accessible defaults. A host sets them from its brand tokens.
-3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
+3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
 
 | Semantic token | Default (light, dark) | Used for |
 |---|---|---|
@@ -496,6 +510,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-color-accent`, `--belisama-color-on-accent` | `#1d4ed8` on `#ffffff`; `#8fb0ff` on `#0b1530` | The active menu option |
 | `--belisama-color-focus` | as the accent | Focus indicators of a host's kit; the current suggestion |
 | `--belisama-color-selection` | as the accent | The outline of a selected node (instead of ProseMirror's `#8cf`, 1.6:1 on white) |
+| `--belisama-color-block-selected` | as the accent | The outline of [block mode](#block-mode-and-keys)'s block (6.7:1 and 7.7:1 on the surface, WCAG 2.2 SC 1.4.11) |
 | `--belisama-color-deleted` | `#b42318`, `#ff9b8f` | Deleted text of a suggestion (6.6:1 and 8.1:1 on the surface) |
 | `--belisama-color-inserted`, `--belisama-color-inserted-surface` | `#1a7f37` on `#e6f4ea`; `#6fdd8b` on `#1e3a2a` | The bottom border and background of inserted text (the text stays `--belisama-color-text`) |
 | `--belisama-radius`, `--belisama-space`, `--belisama-shadow` | `0.375rem`, `0.25rem`, a soft two-layer shadow | Corners, the spacing unit, popups |
@@ -511,6 +526,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-suggestion-stale-color`, `--belisama-suggestion-current-outline` | muted, focus |
 | `--belisama-dictation-interim-color` | muted |
 | `--belisama-placeholder-color` | muted |
+| `--belisama-block-selected-outline` | block-selected |
 
 **Light and dark.** The defaults use `light-dark()`, so they follow the page's `color-scheme`. A page that declares `color-scheme: light dark` follows the system; `light` or `dark` forces one.
 

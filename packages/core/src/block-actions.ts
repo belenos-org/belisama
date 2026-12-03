@@ -13,6 +13,7 @@ import {
   TextSelection,
   type Transaction,
 } from 'prosemirror-state'
+import { blockKeys, blockModePlugin } from './block-mode.ts'
 import { nodeRefusal } from './definitions.ts'
 import type { Editor, Feature, FeatureContext } from './editor.ts'
 import { ConfigurationError } from './errors.ts'
@@ -22,6 +23,8 @@ import type { Strings } from './strings.ts'
 export type BlockActionsOptions = {
   /** Whether a block may be moved, duplicated or deleted; every block by default. */
   readonly movable?: (node: Node) => boolean
+  /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
+  readonly keys?: false
 }
 
 /** What `blockActions(editor)` returns; the actions menu and the handle add to it (ADR 0009). */
@@ -46,7 +49,9 @@ const posAt = (state: EditorState, index: number) => state.doc.resolve(0).posAtI
 function blockOf(state: EditorState): Block {
   const mode = KEY.getState(state)
   const { doc } = state
-  const at = mode ?? state.selection.head
+  const { selection } = state
+  // A node selection's head is after its node.
+  const at = mode ?? (selection instanceof NodeSelection ? selection.from : selection.head)
   const index = Math.min(doc.resolve(at).index(0), doc.childCount - 1)
   return { index, pos: posAt(state, index), node: doc.child(index) }
 }
@@ -150,6 +155,14 @@ const moveBy = (direction: 'up' | 'down') =>
     return moveTo(state, block, block.index + (direction === 'up' ? -1 : 2), strings)
   })
 
+/** Inserts a copy of the block after it, or at `boundary`. */
+const duplicateBlock = (boundary?: unknown) =>
+  blockCommand('duplicateBlock', (state, block, strings) =>
+    duplicate(state, block, boundary ?? block.index + 1, strings),
+  )
+
+const deleteBlock = () => blockCommand('deleteBlock', remove)
+
 /** Enters block mode on the block at `index`, or on the block of the selection; announced. */
 const selectBlock =
   (index?: unknown): Command =>
@@ -185,14 +198,14 @@ function plugin(context: FeatureContext, movable: (node: Node) => boolean): Plug
 }
 
 /**
- * The block-actions feature for `createEditor({ features })`: block mode's state and the block
- * commands. No key is bound yet.
+ * The block-actions feature for `createEditor({ features })`: block mode, the block commands and
+ * their default keys.
  */
 export function blockActionsFeature(options: BlockActionsOptions = {}): Feature {
   const movable = options.movable ?? (() => true)
   return {
     name: 'block-actions',
-    plugins: (context) => [plugin(context, movable)],
+    plugins: (context) => [plugin(context, movable), blockModePlugin(KEY, context)],
     commands: {
       selectBlock,
       moveBlockUp: () => moveBy('up'),
@@ -201,12 +214,12 @@ export function blockActionsFeature(options: BlockActionsOptions = {}): Feature 
         blockCommand('moveBlockTo', (state, block, strings) =>
           moveTo(state, block, boundary, strings),
         ),
-      duplicateBlock: (boundary?: unknown) =>
-        blockCommand('duplicateBlock', (state, block, strings) =>
-          duplicate(state, block, boundary ?? block.index + 1, strings),
-        ),
-      deleteBlock: () => blockCommand('deleteBlock', remove),
+      duplicateBlock,
+      deleteBlock,
     },
+    ...(options.keys !== false && {
+      keymap: blockKeys(KEY, { selectBlock, moveBy, duplicateBlock, deleteBlock }),
+    }),
   }
 }
 

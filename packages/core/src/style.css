@@ -32,7 +32,7 @@
   /*
    * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
    * host can redefine them for a brand or a scheme on any element around the editor. Component
-   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`) are not declared: rules read them with the
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`) are not declared: rules read them with the
    * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
    */
   :root {
@@ -45,6 +45,8 @@
     --belisama-color-on-accent: light-dark(#ffffff, #0b1530);
     --belisama-color-focus: light-dark(#1d4ed8, #8fb0ff);
     --belisama-color-selection: light-dark(#1d4ed8, #8fb0ff);
+    /* Block mode's block (ADR 0009, section 3): an outline of 6.7:1 and 7.7:1 on the surface. */
+    --belisama-color-block-selected: light-dark(#1d4ed8, #8fb0ff);
     /* Suggestions: deleted text, and the border and background of inserted text. */
     --belisama-color-deleted: light-dark(#b42318, #ff9b8f);
     --belisama-color-inserted: light-dark(#1a7f37, #6fdd8b);
@@ -69,6 +71,7 @@
       --belisama-color-on-accent: #ffffff;
       --belisama-color-focus: #1d4ed8;
       --belisama-color-selection: #1d4ed8;
+      --belisama-color-block-selected: #1d4ed8;
       --belisama-color-deleted: #b42318;
       --belisama-color-inserted: #1a7f37;
       --belisama-color-inserted-surface: #e6f4ea;
@@ -173,6 +176,13 @@
 
   .belisama-editor li.ProseMirror-selectednode:after {
     border-color: var(--belisama-color-selection);
+  }
+
+  /* Block mode's block (ADR 0009, section 3): an outline, not a colour of the text alone. */
+  .belisama-editor .belisama-block-selected {
+    outline: 2px solid var(--belisama-block-selected-outline, var(--belisama-color-block-selected));
+    outline-offset: 2px;
+    border-radius: var(--belisama-radius);
   }
 
   .belisama-editor .ProseMirror-gapcursor:after {

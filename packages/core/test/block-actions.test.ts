@@ -299,8 +299,9 @@ describe('M6-T11-5: compositions', () => {
   it('M6-T11-5: in block mode, a queued command acts on block mode’s block mapped through the composition', async () => {
     const { editor } = editorWith(four())
     select(editor, 'Alpha', 5)
-    editor.run('selectBlock', 3)
     compose(editor, 'compositionstart')
+    // A composition ends block mode (M6-T12): block mode is entered by a queued command.
+    expect(editor.run('selectBlock', 3)).toBe('queued')
     expect(editor.run('deleteBlock')).toBe('queued')
     editor.view.dispatch(editor.view.state.tr.insertText('ü', find(editor, 'Alpha') + 5))
     compose(editor, 'compositionend')

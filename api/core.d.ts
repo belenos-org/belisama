@@ -5,12 +5,14 @@ import type { Editor, Feature } from './editor.ts';
 export type BlockActionsOptions = {
     /** Whether a block may be moved, duplicated or deleted; every block by default. */
     readonly movable?: (node: Node) => boolean;
+    /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
+    readonly keys?: false;
 };
 /** What `blockActions(editor)` returns; the actions menu and the handle add to it (ADR 0009). */
 export type BlockActionsController = Readonly<Record<never, never>>;
 /**
- * The block-actions feature for `createEditor({ features })`: block mode's state and the block
- * commands. No key is bound yet.
+ * The block-actions feature for `createEditor({ features })`: block mode, the block commands and
+ * their default keys.
  */
 export declare function blockActionsFeature(options?: BlockActionsOptions): Feature;
 /**
@@ -18,6 +20,27 @@ export declare function blockActionsFeature(options?: BlockActionsOptions): Feat
  * `ConfigurationError` without the feature.
  */
 export declare function blockActions(editor: Editor): BlockActionsController;
+// block-mode.d.ts
+import { type Command, Plugin, PluginKey } from 'prosemirror-state';
+import type { FeatureContext } from './editor.ts';
+/** The key of block mode's state: its block's position, or `null` when off. */
+type ModeKey = PluginKey<number | null>;
+type BlockCommands = {
+    readonly selectBlock: () => Command;
+    readonly moveBy: (direction: 'up' | 'down') => Command;
+    readonly duplicateBlock: () => Command;
+    readonly deleteBlock: () => Command;
+};
+/** Block mode's decoration, its ends and their announcement. */
+export declare function blockModePlugin(key: ModeKey, context: FeatureContext): Plugin<boolean>;
+/**
+ * The default block keys: Escape enters or ends block mode; Mod-Shift-ArrowUp and -ArrowDown move
+ * and Delete and Backspace delete the block in block mode only, where they stay the block's even
+ * when refused; Mod-Shift-d duplicates the block always. Shift-F10 and ContextMenu are left to the
+ * actions menu.
+ */
+export declare function blockKeys(key: ModeKey, commands: BlockCommands): Record<string, Command>;
+export {};
 // builtins.d.ts
 import { type Definition } from './definitions.ts';
 /** The schema options of `createEditor` that shape the built-in definitions. */
