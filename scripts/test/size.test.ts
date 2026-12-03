@@ -212,16 +212,16 @@ describe('the dictation entry (ADR 0005, section 8)', () => {
 })
 
 describe('the block-actions entry (ADR 0009, section 1)', () => {
-  it('M6-T11-7: refuses ./block-actions above 10,000 B, and network APIs in it', () => {
+  it('M6-T16-3: refuses ./block-actions above 6,100 B (measured plus 20 %), and network APIs in it', () => {
     const report: SizeReport = {
       bundles: [
-        bundle({ name: './block-actions', gzip: 10_000 }),
-        bundle({ name: './block-actions', gzip: 10_001, code: 'fetch(u)' }),
+        bundle({ name: './block-actions', gzip: 6_100 }),
+        bundle({ name: './block-actions', gzip: 6_101, code: 'fetch(u)' }),
       ],
       codeLines: 10,
     }
     expect(checkSize(report)).toEqual([
-      './block-actions: 10001 bytes minified and gzip -9, above the target of 10000',
+      './block-actions: 6101 bytes minified and gzip -9, above the target of 6100',
       './block-actions: names network APIs: fetch',
     ])
   })
@@ -238,25 +238,25 @@ describe('the block-actions entry (ADR 0009, section 1)', () => {
 })
 
 describe('the files entry (ADR 0009, section 7)', () => {
-  it('M6-T15-6: refuses ./files above 4,000 B, and network APIs in it', () => {
+  it('M6-T16-3: refuses ./files above 2,800 B (measured plus 20 %), and network APIs in it', () => {
     const report: SizeReport = {
       bundles: [
-        bundle({ name: './files', gzip: 4_000 }),
-        bundle({ name: './files', gzip: 4_001, code: 'new XMLHttpRequest' }),
+        bundle({ name: './files', gzip: 2_800 }),
+        bundle({ name: './files', gzip: 2_801, code: 'new XMLHttpRequest' }),
       ],
       codeLines: 10,
     }
     expect(checkSize(report)).toEqual([
-      './files: 4001 bytes minified and gzip -9, above the target of 4000',
+      './files: 2801 bytes minified and gzip -9, above the target of 2800',
       './files: names network APIs: XMLHttpRequest',
     ])
   })
 
-  it('M6-T15-6: counts the lines of ./files apart, against its own budget of 300', () => {
+  it('M6-T16-3: counts the lines of ./files apart, against its own budget of 290', () => {
     expect(OWN_ENTRIES).toContain('./files')
-    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 300 } })).toEqual([])
-    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 301 } })).toEqual([
-      './files sources: 301 code lines, above the target of 300',
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 290 } })).toEqual([])
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 291 } })).toEqual([
+      './files sources: 291 code lines, above the target of 290',
     ])
   })
 })
