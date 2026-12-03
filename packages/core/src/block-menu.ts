@@ -182,6 +182,8 @@ function stateOf(view: EditorView): BlockMenuState {
   }
 }
 
+const changed = ({ disabled, shortcut }: BlockMenuItemState) => [disabled, shortcut]
+
 /** The menu's state, pushed to `onMenu`; the browser's context menu is prevented while it is open. */
 export function menuPlugin(
   context: FeatureContext,
@@ -220,11 +222,21 @@ export function menuPlugin(
         open
           ? doc.addEventListener('contextmenu', prevent, true)
           : doc.removeEventListener('contextmenu', prevent, true)
+      // The last state pushed: an update dispatched inside another one (block mode ending on
+      // read-only) sees the same change twice and pushes it once.
+      let last: string | undefined
+      const push = (state: BlockMenuState) => {
+        const { open, index, count, active, items } = state
+        const key = JSON.stringify([open, index, count, active, items.map(changed)])
+        if (key === last) return
+        last = key
+        options.onMenu?.(state)
+      }
       return {
         update(view, previous) {
           if (view.state === previous || !(menuOpen(view.state) || menuOpen(previous))) return
           listen(menuOpen(view.state))
-          options.onMenu?.(stateOf(view))
+          push(stateOf(view))
           // Closed by the end of block mode: the focus, in the menu, goes back as with close().
           if (!menuOpen(view.state) && !view.hasFocus()) view.focus()
         },

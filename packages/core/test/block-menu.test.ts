@@ -502,6 +502,13 @@ describe('M6 lot 2 judge: read-only ends block mode', () => {
     expect(marked(editor)).toEqual([])
     expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
   })
+
+  it('M6-T13-1: setEditable(false) with the menu open pushes the closed state once', () => {
+    const { editor, actions, pushed } = editorWith()
+    actions.open(2)
+    editor.setEditable(false)
+    expect(pushed.map(({ open }) => open)).toEqual([true, false])
+  })
 })
 
 describe('M6 lot 2 judge: the browser context menu', () => {
