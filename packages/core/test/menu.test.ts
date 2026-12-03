@@ -454,6 +454,12 @@ describe('slash menu', () => {
       suggestionsApplied: (count) => `[suggestionsapplied ${count}]`,
       suggestionsIgnored: (count) => `[suggestionsignored ${count}]`,
       suggestionsStale: (count) => `[suggestionsstale ${count}]`,
+      blockMoved: (at, count) => `[blockmoved ${at} ${count}]`,
+      blockNotMoved: (direction) => `[blocknotmoved ${direction}]`,
+      blockDuplicated: (at, count) => `[blockduplicated ${at} ${count}]`,
+      blockDeleted: (count) => `[blockdeleted ${count}]`,
+      blockSelected: (at, count) => `[blockselected ${at} ${count}]`,
+      blockReleased: () => '[blockreleased]',
     }
     const { editor, renderer, announced } = menuEditor(undefined, { strings, extensions: [] })
     type(editor, '/')

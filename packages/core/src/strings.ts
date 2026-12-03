@@ -45,6 +45,16 @@ export type Strings = {
   suggestionsApplied: (count: number) => string
   suggestionsIgnored: (count: number) => string
   suggestionsStale: (count: number) => string
+  /** Announced by the block commands (`@belisama/core/block-actions`); positions count from 1. */
+  blockMoved: (position: number, count: number) => string
+  /** Announced when a move is refused at the first (`up`) or the last (`down`) block. */
+  blockNotMoved: (direction: 'up' | 'down') => string
+  blockDuplicated: (position: number, count: number) => string
+  /** `count`: the blocks left. */
+  blockDeleted: (count: number) => string
+  blockSelected: (position: number, count: number) => string
+  /** Announced when block mode ends. */
+  blockReleased: () => string
 }
 
 const results = (count: number) =>
@@ -79,4 +89,11 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   suggestionsApplied: (count: number) => counted(count, 'applied'),
   suggestionsIgnored: (count: number) => counted(count, 'ignored'),
   suggestionsStale: (count: number) => counted(count, 'out of date'),
+  blockMoved: (position: number, count: number) => `Moved to position ${position} of ${count}`,
+  blockNotMoved: (direction: 'up' | 'down') =>
+    `Already the ${direction === 'up' ? 'first' : 'last'} block`,
+  blockDuplicated: (position: number, count: number) => `Copy at position ${position} of ${count}`,
+  blockDeleted: (count: number) => `Block deleted, ${count} block${count === 1 ? '' : 's'} left`,
+  blockSelected: (position: number, count: number) => `Block ${position} of ${count} selected`,
+  blockReleased: () => 'Block released',
 })
