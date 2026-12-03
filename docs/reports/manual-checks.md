@@ -122,3 +122,7 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 | | MC-5 C | | | | | |
 | 2026-12-03 | MC-7 (partial): the block handle by mouse in the demo | not stated | desktop window | mouse | pass | Reported by the maintainer at 19:06 ("pour la poignée c'est fonctionnel"); browser not stated; recorded by the agent |
 | 2026-12-03 | MC-7 (partial): Escape enters block mode in the demo | not stated | desktop window | keyboard; screen reader not stated | pass | Reported by the maintainer at 21:18 ("échap fonctionne"); browser and screen reader not stated, so whether Orca or NVDA lets Escape reach the editor in focus mode stays open; recorded by the agent |
+| 2026-12-03 | MC-7: Escape enters block mode with Orca running (focus mode) | not stated | desktop window | Orca | pass | Reported by the maintainer at 21:28 ("Échap avec Orca: ok"); recorded by the agent |
+| 2026-12-03 | MC-7: Shift-F10 and the ContextMenu key open the actions menu, no browser menu over it | not stated | desktop window | — | pass | Reported by the maintainer at 21:28 ("Maj-F10 et la touche Menu: ok"); recorded by the agent |
+| 2026-12-03 | MC-7: the handle and the actions menu by touch | not stated | Chrome DevTools device mode | touch (device mode) | pass | Reported by the maintainer at 21:28 ("Poignée et menu au toucher: ok"); recorded by the agent |
+| 2026-12-03 | MC-7: dragging a block from the handle | not stated | desktop window | mouse | pass | Reported by the maintainer at 21:28 ("Glisser depuis la poignée: ok"); recorded by the agent |
