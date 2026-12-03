@@ -60,6 +60,12 @@ export type DragController = {
     startDrag(event: DragEvent): void;
     /** From the handle's `dragend`. */
     endDrag(): void;
+    /**
+     * From the handle's `pointerenter` and `focus` (`true`), `pointerleave` and `blur` (`false`):
+     * marks the handle's block with the class `belisama-block-targeted` while it is on. View state
+     * only; it follows the handle and ends with the handle state, in read-only and on destroy.
+     */
+    preview(on: boolean): void;
 };
 /** What the block commands give the handle. */
 export type HandleDeps = {
@@ -71,8 +77,13 @@ export type HandleDeps = {
     /** Whether the actions menu is open: the handle's `aria-expanded`. */
     readonly expanded: (state: EditorState) => boolean;
 };
-/** The handle's plugin: its state, the indicator's decoration and the drop. */
-export declare function handlePlugin(context: FeatureContext, options: HandleOptions, deps: HandleDeps): Plugin<Target>;
+/** The drop indicator's target and the previewed block's index. */
+type Shown = {
+    readonly target: Target;
+    readonly preview: number | null;
+};
+/** The handle's plugin: its state, the indicator's and the preview's decorations and the drop. */
+export declare function handlePlugin(context: FeatureContext, options: HandleOptions, deps: HandleDeps): Plugin<Shown>;
 /** `startDrag` and `endDrag` for the view of an editor with the handle's plugin. */
 export declare function dragController(view: EditorView): DragController;
 // block-menu.d.ts

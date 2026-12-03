@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: CECILL-C
 // The block handle of @belisama/core/block-actions (ADR 0009, section 5): the headless state of a
 // host's handle, the drag it starts, the drop boundary, the drop indicator and the drop, which
-// moves or copies the block through the block commands. Nothing is written in the host's DOM.
+// moves or copies the block through the block commands, and the preview of the handle's block.
+// Nothing is written in the host's DOM.
 import { Fragment, type Node, Slice } from 'prosemirror-model'
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state'
-import { DecorationSet, type EditorView } from 'prosemirror-view'
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { blockDOM, coordsOf, dropBoundary, dropTarget, indicator, type Target } from './drop.ts'
 import type { FeatureContext } from './editor.ts'
 import type { SelectionRect } from './selection-info.ts'
@@ -41,6 +42,12 @@ export type DragController = {
   startDrag(event: DragEvent): void
   /** From the handle's `dragend`. */
   endDrag(): void
+  /**
+   * From the handle's `pointerenter` and `focus` (`true`), `pointerleave` and `blur` (`false`):
+   * marks the handle's block with the class `belisama-block-targeted` while it is on. View state
+   * only; it follows the handle and ends with the handle state, in read-only and on destroy.
+   */
+  preview(on: boolean): void
 }
 
 /** What the block commands give the handle. */
@@ -58,11 +65,13 @@ type Drag = { readonly slice: Slice; readonly move: boolean }
 type Spec = {
   readonly deps: HandleDeps
   readonly delay: (run: () => void, ms: number) => void
-  /** The handle's block when there is a state; the drag that `startDrag` started. */
-  readonly runtime: { index: number | null; drag: Drag | null }
+  /** The handle's block when there is a state; the drag that `startDrag` started; the preview. */
+  readonly runtime: { index: number | null; drag: Drag | null; preview: boolean }
 }
+/** The drop indicator's target and the previewed block's index. */
+type Shown = { readonly target: Target; readonly preview: number | null }
 
-const KEY = new PluginKey<Target>('belisama-block-handle')
+const KEY = new PluginKey<Shown>('belisama-block-handle')
 const specOf = (state: EditorState) => KEY.get(state)?.spec as Spec | undefined
 function rectOf(element: Element): SelectionRect {
   const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
@@ -71,9 +80,16 @@ function rectOf(element: Element): SelectionRect {
 
 /** Shows the indicator at `target`, or removes it; view state, not an undo step. */
 function indicate(view: EditorView, target: Target): void {
-  const now = KEY.getState(view.state)
+  const now = KEY.getState(view.state)?.target
   if (view.isDestroyed || (now?.index === target?.index && now?.after === target?.after)) return
-  view.dispatch(view.state.tr.setMeta(KEY, target).setMeta('addToHistory', false))
+  view.dispatch(view.state.tr.setMeta(KEY, { target }).setMeta('addToHistory', false))
+}
+/** Marks the handle's block while the preview is on; never during a composition. */
+function mark(view: EditorView): void {
+  const runtime = specOf(view.state)?.runtime
+  const preview = runtime?.preview ? runtime.index : null
+  if (view.isDestroyed || view.composing || KEY.getState(view.state)?.preview === preview) return
+  view.dispatch(view.state.tr.setMeta(KEY, { preview }).setMeta('addToHistory', false))
 }
 /** Whether the view's drag is the one the handle started. */
 const ours = (view: EditorView) => {
@@ -149,7 +165,11 @@ function handleView(view: EditorView, context: FeatureContext, options: HandleOp
     pending = false
     if (destroyed) return
     const index = pointed(view, point, gutter) ?? deps.blockIndex(view.state)
-    report(stateOf(view, context, deps, index))
+    const state = stateOf(view, context, deps, index)
+    // Without a handle, the host's request ends: it asks again when its handle is entered again.
+    if (!state) runtime.preview = false
+    report(state)
+    mark(view)
   }
   const later = () => {
     if (pending) return
@@ -164,6 +184,7 @@ function handleView(view: EditorView, context: FeatureContext, options: HandleOp
   doc.addEventListener('pointermove', move, passive)
   doc.addEventListener('scroll', later, passive)
   win?.addEventListener('resize', later, passive)
+  view.dom.addEventListener('compositionend', later)
   later()
   return {
     update(_view: EditorView, previous: EditorState) {
@@ -173,6 +194,8 @@ function handleView(view: EditorView, context: FeatureContext, options: HandleOp
     },
     destroy() {
       destroyed = true
+      runtime.preview = false
+      view.dom.removeEventListener('compositionend', later)
       doc.removeEventListener('pointermove', move, passive)
       doc.removeEventListener('scroll', later, passive)
       win?.removeEventListener('resize', later, passive)
@@ -181,30 +204,38 @@ function handleView(view: EditorView, context: FeatureContext, options: HandleOp
   }
 }
 
-/** The handle's plugin: its state, the indicator's decoration and the drop. */
+/** The handle's plugin: its state, the indicator's and the preview's decorations and the drop. */
 export function handlePlugin(
   context: FeatureContext,
   options: HandleOptions,
   deps: HandleDeps,
-): Plugin<Target> {
+): Plugin<Shown> {
   const delay = options.delay ?? ((run: () => void, ms: number) => void setTimeout(run, ms))
-  return new Plugin<Target>({
+  return new Plugin<Shown>({
     key: KEY,
     deps,
     delay,
-    runtime: { index: null, drag: null },
+    runtime: { index: null, drag: null, preview: false },
     state: {
-      init: () => null,
-      apply: (tr, target) => {
-        const meta: Target | undefined = tr.getMeta(KEY)
-        return meta !== undefined ? meta : tr.docChanged ? null : target
-      },
+      init: () => ({ target: null, preview: null }),
+      // The preview's index is kept through a change until the next handle update moves it.
+      apply: (tr, shown) => ({
+        target: tr.docChanged ? null : shown.target,
+        preview: shown.preview,
+        ...tr.getMeta(KEY),
+      }),
     },
     view: (view) => handleView(view, context, options),
     props: {
       decorations(state) {
-        const target = KEY.getState(state)
-        return target ? DecorationSet.create(state.doc, indicator(state, target)) : null
+        const { target, preview } = KEY.getState(state) as Shown
+        const marks = indicator(state, target)
+        if (preview !== null && preview < state.doc.childCount) {
+          const from = state.doc.resolve(0).posAtIndex(preview)
+          const to = from + state.doc.child(preview).nodeSize
+          marks.push(Decoration.node(from, to, { class: 'belisama-block-targeted' }))
+        }
+        return marks.length ? DecorationSet.create(state.doc, marks) : null
       },
       handleDOMEvents: {
         dragover(view, event) {
@@ -268,6 +299,10 @@ export function dragController(view: EditorView): DragController {
         if (drag && view.dragging === drag) view.dragging = null
         if (runtime.drag === drag) runtime.drag = null
       }, 50)
+    },
+    preview(on) {
+      runtime.preview = on
+      mark(view)
     },
   }
 }
