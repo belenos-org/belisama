@@ -36,7 +36,7 @@ import {
 } from './support/editor.ts'
 
 /** The tasks of M6's first lot whose journeys are expected to fail until they are done. */
-const PENDING = new Set(['M6-T6', 'M6-T7'])
+const PENDING = new Set(['M6-T7'])
 
 let page: Page
 
@@ -165,6 +165,9 @@ const HOSTILE = [
   '<img src="https://example.org/x.png" onerror="window.pwn = 3"></p>',
   '<iframe src="https://example.org/frame" srcdoc="<script>window.pwn = 4</script>"></iframe>',
   '<style>p { background: url(https://example.org/b.png) }</style><script>window.pwn = 5</script>',
+  '<template><p>template</p></template><noscript><p>noscript</p></noscript>',
+  '<object data="https://example.org/o"><p>fallback</p></object><svg onload="window.pwn = 6"></svg>',
+  '<link rel="stylesheet" href="https://example.org/s.css"><video poster="https://example.org/p.png"></video>',
 ].join('')
 
 type Journey = {

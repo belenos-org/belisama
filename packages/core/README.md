@@ -76,6 +76,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress, or that changes queued during one are being replayed (a change the host asks for from a callback meanwhile): the change runs, in request order, after `compositionend` and after the changes queued before it. |
 | `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). A queued change that throws is settled `refused` and the queue goes on; the first error (of a change or of `onSettled`) is then thrown on its own, in a microtask, never into an unrelated call. |
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
+| `parseHTML(editor, html)` | function | The document that `html` gives in the editor's schema, as canonical JSON for `setJSON`, through the [paste](#paste) cleaning; never throws for markup; throws a `DocumentError` for a value that is not a string. See [HTML import](#html-import). |
 | `outline(state)`, `OutlineEntry` | function, type | The headings of a ProseMirror state, such as `editor.view.state`, in document order, nested ones included: `{ level, text, pos }`; see [Outline](#outline). |
 | `countText(doc)`, `TextCount` | function, type | The words and characters of a ProseMirror document, such as `editor.view.state.doc`: `{ words, characters }`, the same in every runtime; see [Counts](#counts). |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`, `slash?` (slash-menu entries, see `SlashEntry`) and `resources?` (node attributes that hold a URL: `'image'` or `'link'`, see [Images](#images)). |
@@ -165,6 +166,26 @@ A node that holds a link target of its own — an embed's address, a quote's sou
 Pasted HTML is parsed through the schema only: elements and attributes that no rule reads (scripts, styles, frames, images while `core` has no image node, event handlers) disappear, and their text stays. Then each node or mark that fails its validator, or whose render the `toDOM` restriction refuses, is dropped and its text kept: a text block becomes a paragraph, an inline node becomes text. Links with a disallowed address keep their text without the link. Word headings, strong and emphasis are kept; the `<b style="font-weight: normal">` wrapper of Google Docs does not make everything strong.
 
 Isolating nodes stay whole. A paste over a selection that crosses into or out of an isolating node replaces only the part outside it. Blocks pasted into an isolating textblock, such as a caption, become its inline content, one block after another with a space between, keeping the marks it allows. A paste that would split an isolating block, such as a quote whose body cannot hold the pasted blocks, gives their text in place instead.
+
+### HTML import
+
+`parseHTML(editor, html)` reads markup from a host — a draft, a former content system, another editor — as a document of the editor's schema:
+
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+declare const draftHTML: string
+-->
+```ts
+import { parseHTML } from '@belisama/core'
+
+editor.setJSON(parseHTML(editor, draftHTML))
+```
+
+- The markup goes through the same steps as pasted HTML: the schema's parse rules, then the cleaning above (validators, the `toDOM` restriction, the link and image checks), so scripts, styles, frames, event handlers and unsafe addresses never reach the document; what is refused keeps its text. A heading level outside `headingLevels` is mapped as on paste.
+- It is parsed in an inert document of `DOMParser`, which has no browsing context: no script runs, nothing is fetched (measured in Chromium: the same markup parsed in the page's own document requests its images), and the page is not touched. Chromium still reports a Content-Security-Policy violation for each inline handler or style it parses, even inertly, as it does on paste; nothing runs.
+- Under a Trusted Types policy, the page's default policy applies to the string.
+- It returns canonical JSON and changes nothing: the host decides whether to load it (`setJSON`) or to keep it.
 
 ## Markdown: `@belisama/core/markdown`
 

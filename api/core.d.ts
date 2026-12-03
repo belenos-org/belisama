@@ -363,6 +363,14 @@ export declare class DocumentError extends Error {
 export declare class ConfigurationError extends Error {
     name: string;
 }
+// html-import.d.ts
+import type { Editor } from './editor.ts';
+import { type NodeJSON } from './json.ts';
+/**
+ * The document that `html` gives in `editor`'s schema, as canonical JSON for `setJSON`. Never
+ * throws for markup: what the schema or a validator refuses keeps its text, or is dropped.
+ */
+export declare function parseHTML(editor: Editor, html: string): NodeJSON;
 // html.d.ts
 import type { SchemaOptions } from './builtins.ts';
 import type { Definition } from './definitions.ts';
@@ -384,6 +392,7 @@ export { countText, type TextCount } from './count.ts';
 export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions, type Feature, type FeatureContext, } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
+export { parseHTML } from './html-import.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
 export { type OutlineEntry, outline } from './outline.ts';

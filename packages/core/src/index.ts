@@ -30,6 +30,7 @@ export {
   type FeatureContext,
 } from './editor.ts'
 export { ConfigurationError, DocumentError } from './errors.ts'
+export { parseHTML } from './html-import.ts'
 export type { NodeJSON } from './json.ts'
 export type { MenuItem, MenuState } from './menu.ts'
 export { type OutlineEntry, outline } from './outline.ts'

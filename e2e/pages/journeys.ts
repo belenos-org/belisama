@@ -9,13 +9,7 @@ import type { Editor, EditorOptions, NodeJSON } from '@belisama/core'
 import * as core from '@belisama/core'
 import { helpers, recordAnnouncements } from './lib/host.ts'
 
-/** M6's first lot, as the plan specifies it; typed here until each task exports its part. */
-type Lot1 = {
-  parseHTML(editor: Editor, html: string): NodeJSON
-}
 type Lot1Editor = Editor
-/** A copy of the namespace: reading a missing export from it is `undefined`, not a build error. */
-const lot1: Partial<Lot1> = { ...core } as Partial<Lot1>
 
 /** What a journey sets up: JSON-serialisable, so that the tests can send it. */
 type Setup = {
@@ -101,7 +95,6 @@ function missing(): string[] {
   if (typeof made.setEditable !== 'function') absent.push('setEditable')
   made.destroy()
   if (!('placeholder' in core.defaultStrings)) absent.push('placeholder')
-  if (typeof lot1.parseHTML !== 'function') absent.push('parseHTML')
   // The keymap option exists once an unknown command name in it is refused.
   try {
     const options: EditorOptions & Record<string, unknown> = {
@@ -118,8 +111,8 @@ function missing(): string[] {
 
 /** Imports HTML as a host would: parsed through core, then loaded; the document as JSON. */
 function importHTML(html: string): NodeJSON {
-  if (!editor || !lot1.parseHTML) throw new Error('M6 lot 1 is missing: parseHTML')
-  const json = lot1.parseHTML(editor, html)
+  if (!editor) throw new Error('no editor')
+  const json = core.parseHTML(editor, html)
   editor.setJSON(json)
   return json
 }
