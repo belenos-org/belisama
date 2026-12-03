@@ -33,7 +33,7 @@ import {
 import { type Keys, keysOf } from './support/journeys.ts'
 
 /** The tasks of M6's second lot whose journeys are expected to fail until they are done. */
-const PENDING = new Set<string>(['M6-T13', 'M6-T14', 'M6-T15'])
+const PENDING = new Set<string>(['M6-T14', 'M6-T15'])
 
 /** The reason a journey fails before its task. */
 const LACKS = /^M6 lot 2: core lacks /
