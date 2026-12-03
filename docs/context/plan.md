@@ -519,7 +519,7 @@ M5 exits when every criterion above has a green test under both runners, NFR-S1 
 
 ## M6 — block editing (approved)
 
-**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 waits for the acceptance of [ADR 0009](../decisions/0009-block-manipulation.md) (proposed on 2026-12-03 at 08:55, revised at 09:20 after an independent review), lot 3's tables for ADR 0010. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
+**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 is ready since [ADR 0009](../decisions/0009-block-manipulation.md) was accepted by the maintainer (2026-12-03, 16:08); lot 3's tables wait for ADR 0010. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
 
 ### Goal
 
@@ -569,7 +569,7 @@ Close the gaps between belisama and the block editors its users compare it with,
 
 ### ADRs to write
 
-- **ADR 0009, block manipulation:** shortcuts (`Mod-Shift-↑` selects to the start on macOS), the headless handle state in `core`, `prosemirror-dropcursor`, the file port. **[Proposed](../decisions/0009-block-manipulation.md)** on 2026-12-03 at 08:55, revised at 09:20 after an independent review: entries `./block-actions` and `./files`, block mode instead of a node selection, Escape, Mod-Shift-arrows in block mode, Mod-Shift-d, Shift-F10; an APG menu button; a drop indicator of belisama's own instead of `prosemirror-dropcursor`; files inserted at top-level boundaries through a port. Waits for the maintainer.
+- **ADR 0009, block manipulation:** shortcuts (`Mod-Shift-↑` selects to the start on macOS), the headless handle state in `core`, `prosemirror-dropcursor`, the file port. **[Proposed](../decisions/0009-block-manipulation.md)** on 2026-12-03 at 08:55, revised at 09:20 after an independent review: entries `./block-actions` and `./files`, block mode instead of a node selection, Escape, Mod-Shift-arrows in block mode, Mod-Shift-d, Shift-F10; an APG menu button; a drop indicator of belisama's own instead of `prosemirror-dropcursor`; files inserted at top-level boundaries through a port. **Accepted** by the maintainer on 2026-12-03 at 16:08, its default keys approved at 16:07.
 - **ADR 0010, new blocks:** code block, task list, tables, their GFM mappings and `prosemirror-tables`.
 
 ### Tasks (lot 1, `core` only, test-first; ready since 2026-12-03, 00:45)
@@ -601,7 +601,27 @@ Each task updates `core`'s README and `api/` snapshot and passes `scripts/ci-loc
 | Second round | The same judge, on `0a8fd6e` (02:03): **accepted**, every finding fixed or noted, no regression (854 tests under Bun and under Node, coverage 98.60 % and 92.72 %, 124 end-to-end tests and 1 skipped, `core` 81,678 B and 2,650 code lines). Nits left for lot 2: `parseHTML` uses the global `DOMParser`, not the editor window's. Closing lot 1 is the maintainer's decision |
 | Closed | **Lot 1 closed by the maintainer** on 2026-12-03 at 04:46 ("clore le lot 1 de M6 et M5-T9"), and pushed with his approval of the same message ([decisions](decisions.md), 04:46). His manual checks of the lot stay open: a screen reader on `aria-readonly`, `aria-placeholder` and the `focusHeading` announcement; a desktop input method and dead keys with the placeholder and the host keymap; Firefox and Safari |
 
-**Later lots (coarse).** Lot 2, after ADR 0009: block commands (one undo step each, announced), headless block-actions menu (ARIA `menu`), handle state and drop cursor, selection-toolbar state, file port; the Vue components and a keyboard and screen-reader check are the maintainer's. Lot 3: code block and task list, then tables after ADR 0010. Lot 4: trigger menu and attribute inspector.
+### Tasks (lot 2, test-first; ready since 2026-12-03, 16:08)
+
+From [ADR 0009](../decisions/0009-block-manipulation.md). Agent tasks change `core` only (`.`, `./block-actions`, `./files`), the demo and the end-to-end pages; each updates `core`'s README and `api/` snapshots and passes `scripts/ci-local.sh all`. Tracked in beads under the epic `belisama-2r4`.
+
+| Task | Criterion | Owner | Depends on |
+|---|---|---|---|
+| M6-T8 | Outer acceptance check: lot 2's journeys in `e2e/` on the CDP driver (block mode and moves by keys, Shift-F10 menu with focus and roles, a composition in block mode replacing nothing, a handle drag, a file dropped and pasted with no request); each fails until its task is done | Agent | — |
+| M6-T9 | `Feature.keymap`, merged after the host's bindings and freed keys (ADR 0009 §3): a host rebinds and frees a feature key; the composition filter applies | Agent | M6-T8 |
+| M6-T10 | `selectionInfo(editor)` (§6): empty, range, multi-line and node selections; marks on all the text; link | Agent | M6-T8 |
+| M6-T11 | `./block-actions` entry and block commands (§1, §2): exports, size budgets (10,000 B, 900 lines), `selectBlock`, moves, `moveBlockTo`, `duplicateBlock`, `deleteBlock`; one undo step each; selection after each; read-only; `movable`; replay after a composition; announcements and strings | Agent | M6-T8 |
+| M6-T12 | Block mode and its default keys (§3): plugin state and decoration; ends on input, composition, paste, click, blur, Escape; Escape, Mod-Shift-arrows, Mod-Shift-d, Delete and Backspace, Shift-F10 and ContextMenu; `keys: false`; gallery's `deleteLastFigure` unchanged | Agent | M6-T9, M6-T11 |
+| M6-T13 | Actions menu controller (§4): `open(index?)`, state and attributes, platform shortcuts, `keydown`, host items, focus back to the editor, announcements | Agent | M6-T12 |
+| M6-T14 | Handle state, drag and drop, drop indicator (§5): `onHandle` with gutter, scheduler, scroll and resize; `startDrag` and `endDrag`; `dropBoundary`; move and copy drops; indicator decorations and tokens | Agent | M6-T11 |
+| M6-T15 | `./files` entry (§7): `filesFeature`, every file drop and paste taken, accept and size, port with abort, placeholders at top-level boundaries, schema parsing, announcements; budgets 4,000 B and 300 lines | Agent | M6-T14 |
+| M6-T16 | Demo (a handle, the menu and a selection toolbar in plain DOM, a fake file port), READMEs and a guide, budgets lowered to the measurement plus 20 %, gates, independent judge in a fresh context | Agent | M6-T10, M6-T13, M6-T14, M6-T15 |
+| M6-T17 | MC-7: Escape and the default keys with Orca (and NVDA if available) in Chromium and Firefox; Shift-F10 and ContextMenu; the handle and the menu by touch in device mode; a handle drag in Firefox; the menu by ear | Maintainer | M6-T16 |
+| M6-T18 | `@belisama/vue` components for the handle, the actions menu and the selection toolbar | Maintainer | M6-T16, M3-T7 |
+
+Lot 2 closes when M6-T8 to M6-T16 are green under both runners and in `ci-local`, accepted by an independent judge, and MC-7 is recorded; M6-T18 follows M3.
+
+**Later lots (coarse).** Lot 3: code block and task list, then tables after ADR 0010. Lot 4: trigger menu and attribute inspector.
 
 ### Not done in the research
 
