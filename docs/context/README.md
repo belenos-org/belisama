@@ -11,8 +11,9 @@ This folder gives a new working session (human or AI agent) everything it needs 
 7. [environment.md](environment.md) — machine, toolchain, identities, and what needs explicit approval.
 8. `local.md`, if present. It is git-ignored and holds private research notes and local paths. It is never committed.
 
-## Current state (2026-12-03, 16:08 CET)
+## Current state (2026-12-03, 17:40 CET)
 
+- **2026-12-03 (17:40): M6 lot 2 written on `main`** (M6-T8 to M6-T16): `./block-actions` (block mode, commands and keys, actions menu, handle with drag and drop), `./files` (dropped or pasted files to a host port), `selectionInfo` and feature keys, shown in the demo and in the [block actions guide](../guides/block-actions.md); `ci-local all` green, budgets lowered ([plan](plan.md#tasks-lot-2-test-first-ready-since-2026-12-03-1608), [decisions](decisions.md), 17:40). Next: the independent judge, then the maintainer's MC-7 (M6-T17) and the Vue components (M6-T18).
 - **2026-12-03 (16:08): [ADR 0009](../decisions/0009-block-manipulation.md) accepted by the maintainer**, its default keys approved at 16:07 ([decisions](decisions.md), 16:08). M6's lot 2 is ready: M6-T8 to M6-T18 in the [plan](plan.md#tasks-lot-2-test-first-ready-since-2026-12-03-1608) and in beads (epic `belisama-2r4`); the first is M6-T8, the outer journeys.
 - **2026-12-03 (09:20): ADR 0009 proposed and reviewed** (M6 lot 2, block manipulation; [decisions](decisions.md), 09:20).
 

@@ -621,6 +621,8 @@ From [ADR 0009](../decisions/0009-block-manipulation.md). Agent tasks change `co
 
 Lot 2 closes when M6-T8 to M6-T16 are green under both runners and in `ci-local`, accepted by an independent judge, and MC-7 is recorded; M6-T18 follows M3.
 
+**Lot 2 progress** (`7eba14e..`, 2026-12-03, 16:11 to 17:40; `scripts/ci-local.sh all` green at 17:36). M6-T8 (`6eb8c02`, the outer journeys on `e2e/pages/blocks-journeys.ts`) to M6-T15 integrated on `main` at `96d7c42`, then M6-T16: the demo shows the handle, the actions menu, a selection toolbar and a fake file port, with six new pre-checks in `e2e/demo.e2e.ts` (keyboard, pointer, drag, touch, selection toolbar, pasted picture with no request); the [block actions guide](../guides/block-actions.md); the budgets lowered. Counts: 1,015 tests under Bun and under Node, coverage 98.73 % of lines and 92.84 % of branches (`core/src` 98.78 % and 93.55 %), 144 end-to-end tests and 1 skipped, every lot 2 journey passing (`PENDING` empty). Sizes, minified and gzip -9: `.` 82,423 B (budget 90,000) and 2,785 code lines (target 3,000); `./block-actions` 5,033 B (budget 6,100, was 10,000) and 797 lines (900); `./files` 2,258 B (budget 2,800, was 4,000) and 240 lines (290, was 300). Decisions taken on the way: [decisions](decisions.md), 17:40. Next: the independent judge (M6-T16's last criterion), then MC-7 (M6-T17) with the maintainer.
+
 **Later lots (coarse).** Lot 3: code block and task list, then tables after ADR 0010. Lot 4: trigger menu and attribute inspector.
 
 ### Not done in the research
