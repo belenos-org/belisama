@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "belisama",
+  "project_id": "13bdc920-f2ed-4360-9938-6cab4be2d857"
+}
