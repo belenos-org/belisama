@@ -263,7 +263,11 @@ describe('M6-T13-2: the state and its attributes', () => {
   })
 
   it('M6-T13-2: a default key the host frees or rebinds is not advertised', () => {
-    const keymap = { 'Mod-Shift-d': false, 'Shift-Mod-ArrowUp': 'setParagraph', Delete: 'stamp' } as const
+    const keymap = {
+      'Mod-Shift-d': false,
+      'Shift-Mod-ArrowUp': 'setParagraph',
+      Delete: 'stamp',
+    } as const
     const { actions } = editorWith({}, { keymap })
     onPlatform('Linux x86_64', () => {
       actions.open(1)
