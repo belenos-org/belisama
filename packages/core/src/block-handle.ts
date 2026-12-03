@@ -4,9 +4,12 @@
 // moves or copies the block through the block commands. Nothing is written in the host's DOM.
 import { Fragment, type Node, Slice } from 'prosemirror-model'
 import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state'
-import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import { DecorationSet, type EditorView } from 'prosemirror-view'
+import { blockDOM, coordsOf, dropBoundary, dropTarget, indicator, type Target } from './drop.ts'
 import type { FeatureContext } from './editor.ts'
 import type { SelectionRect } from './selection-info.ts'
+
+export { dropBoundary } from './drop.ts'
 
 /** What `onHandle` receives: the block a host's handle stands for, while editable. */
 export type HandleState = {
@@ -49,9 +52,6 @@ export type HandleDeps = {
   readonly copy: (boundary: number) => Command
 }
 
-type Coords = { readonly left: number; readonly top: number }
-/** The block next to the boundary of a drop, and its side; `null` when no drag is over it. */
-type Target = { readonly index: number; readonly after: boolean } | null
 type Drag = { readonly slice: Slice; readonly move: boolean }
 type Spec = {
   readonly deps: HandleDeps
@@ -62,37 +62,9 @@ type Spec = {
 
 const KEY = new PluginKey<Target>('belisama-block-handle')
 const specOf = (state: EditorState) => KEY.get(state)?.spec as Spec | undefined
-const posAt = (state: EditorState, index: number) => state.doc.resolve(0).posAtIndex(index)
-
-function blockDOM(view: EditorView, index: number): HTMLElement | null {
-  const dom = view.nodeDOM(posAt(view.state, index))
-  return dom?.nodeType === 1 ? (dom as HTMLElement) : null
-}
 function rectOf(element: Element): SelectionRect {
   const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
   return { left, top, right, bottom, width, height }
-}
-
-/** The top-level block under `coords` (by `posAtCoords`) and the half of it they are in. */
-function dropTarget(view: EditorView, coords: Coords): Target {
-  const found = view.posAtCoords(coords)
-  const { doc } = view.state
-  if (!found) return null
-  const at = doc.resolve(found.inside >= 0 ? found.inside : found.pos)
-  const index = Math.min(at.index(0), doc.childCount - 1)
-  const dom = blockDOM(view, index)
-  if (!dom) return null
-  const { top, height } = dom.getBoundingClientRect()
-  return { index, after: coords.top >= top + height / 2 }
-}
-
-/**
- * The boundary where a block dropped at `coords` goes: before the top-level block there when
- * `coords` are in its upper half, after it otherwise; `null` outside the document.
- */
-export function dropBoundary(view: EditorView, coords: Coords): number | null {
-  const target = dropTarget(view, coords)
-  return target && target.index + (target.after ? 1 : 0)
 }
 
 /** Shows the indicator at `target`, or removes it; view state, not an undo step. */
@@ -106,7 +78,6 @@ const ours = (view: EditorView) => {
   const drag = specOf(view.state)?.runtime.drag
   return drag != null && view.dragging === drag
 }
-const coordsOf = (event: MouseEvent): Coords => ({ left: event.clientX, top: event.clientY })
 
 /** The top-level block whose band (from its top to the next one's) holds the pointer. */
 function pointed(view: EditorView, [x, y]: readonly number[], gutter: number): number | null {
@@ -227,11 +198,7 @@ export function handlePlugin(
     props: {
       decorations(state) {
         const target = KEY.getState(state)
-        if (!target) return null
-        const from = posAt(state, target.index)
-        const to = from + state.doc.child(target.index).nodeSize
-        const name = target.after ? 'belisama-drop-after' : 'belisama-drop-before'
-        return DecorationSet.create(state.doc, [Decoration.node(from, to, { class: name })])
+        return target ? DecorationSet.create(state.doc, indicator(state, target)) : null
       },
       handleDOMEvents: {
         dragover(view, event) {

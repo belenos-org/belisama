@@ -467,6 +467,9 @@ describe('slash menu', () => {
       blockDuplicate: '[blockduplicate]',
       blockDelete: '[blockdelete]',
       blockSelect: '[blockselect]',
+      filesPending: (count) => `[filespending ${count}]`,
+      filesInserted: (count) => `[filesinserted ${count}]`,
+      filesRefused: (count) => `[filesrefused ${count}]`,
     }
     const { editor, renderer, announced } = menuEditor(undefined, { strings, extensions: [] })
     type(editor, '/')
