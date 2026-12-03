@@ -229,7 +229,7 @@ export declare function dictationFeature(): Feature;
 export declare function dictation(editor: Editor): DictationController;
 // editor.d.ts
 import type { Schema } from 'prosemirror-model';
-import { EditorState, Plugin } from 'prosemirror-state';
+import { type Command, EditorState, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { type Outcome } from './composition.ts';
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts';
@@ -261,6 +261,12 @@ export type Feature = {
      * arguments and the state it was checked on, so that the feature can report that it waits.
      */
     readonly onQueued?: (name: string, args: readonly unknown[], state: EditorState) => void;
+    /**
+     * Keys bound to ProseMirror commands, in prosemirror-keymap's notation. They come after the
+     * host's `keymap`, which rebinds or frees them, and before core's own keys; none runs during a
+     * composition. When several features bind a key, their commands are tried in `features` order.
+     */
+    readonly keymap?: Readonly<Record<string, Command>>;
 };
 export type EditorOptions = {
     /** The element that receives the editable area. */
@@ -531,14 +537,23 @@ export type HostKeys = {
     readonly bindings: Readonly<Record<string, Command>>;
     readonly freed: readonly string[];
 };
+/**
+ * Checks the features' keymaps (ADR 0009, section 3): key names as prosemirror-keymap reads them,
+ * and commands; the errors name the feature.
+ */
+export declare function featureKeymaps(features: readonly {
+    readonly name: string;
+    readonly keymap?: Readonly<Record<string, Command>>;
+}[]): readonly Readonly<Record<string, Command>>[];
 /** Checks the `keymap` option against the editor's commands and prosemirror-keymap's key names. */
 export declare function hostKeys(keymap: Readonly<Record<string, KeyBinding>> | undefined, commands: ReadonlyMap<string, CommandFactory>): HostKeys;
 /**
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
- * the host's keys, the frame's keys, the definitions' keys and ProseMirror's base keys; a key the
- * host frees skips the last three, and goes on to the browser.
+ * the host's keys, the features' keys (in their order), the frame's keys, the definitions' keys and
+ * ProseMirror's base keys; a key the host binds or frees skips the last four, and a freed key goes
+ * on to the browser.
  */
-export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys): Plugin[];
+export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys, features?: readonly Readonly<Record<string, Command>>[]): Plugin[];
 // ports.d.ts
 /** An image the host chose: an address that passes the image check, and its alternative text. */
 export type ImageChoice = {
