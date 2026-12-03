@@ -23,6 +23,9 @@ export type FeatureContext = {
   readonly idPrefix: string
   /** Announces a text through the editor's polite live region, or the host's `onAnnounce`. */
   readonly announce: (text: string) => void
+  /** The editor's `run` and `can`, for a feature that runs commands by name. */
+  readonly run: (name: string, ...args: unknown[]) => Outcome
+  readonly can: (name: string, ...args: unknown[]) => boolean
 }
 
 /**
@@ -187,7 +190,14 @@ export function createEditor(options: EditorOptions): Editor {
   }
   const menu = slashMenu({ definitions, strings, idPrefix, onMenu: options.onMenu, announce })
   const runner: Runner = {}
-  const context: FeatureContext = { schema, strings, idPrefix, announce }
+  const context: FeatureContext = {
+    schema,
+    strings,
+    idPrefix,
+    announce,
+    run: (name, ...args) => editor.run(name, ...args),
+    can: (name, ...args) => editor.can(name, ...args),
+  }
   const extra = features.flatMap((feature) => feature.plugins?.(context) ?? [])
   // While read-only, a transaction that changes the document is dropped, whatever dispatched it.
   const readOnly = new Plugin({ filterTransaction: (tr) => editable || !tr.docChanged })

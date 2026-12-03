@@ -38,8 +38,15 @@ const releaseIn = (key: ModeKey) => (view: EditorView) => {
 /** Keys that act on the caret: in block mode they end it, then act as usual. */
 const CARET_KEY = /^(Arrow\w+|Home|End|PageUp|PageDown|Enter)$/
 
-/** Block mode's decoration, its ends and their announcement. */
-export function blockModePlugin(key: ModeKey, context: FeatureContext): Plugin<boolean> {
+/**
+ * Block mode's decoration, its ends and their announcement. A blur does not end it while `kept`
+ * holds, as while the actions menu, outside the editor, has the focus.
+ */
+export function blockModePlugin(
+  key: ModeKey,
+  context: FeatureContext,
+  kept: (state: EditorState) => boolean = () => false,
+): Plugin<boolean> {
   const ends = releaseIn(key)
   return new Plugin<boolean>({
     key: RELEASED,
@@ -72,7 +79,12 @@ export function blockModePlugin(key: ModeKey, context: FeatureContext): Plugin<b
         return false
       },
       handleTextInput: (view) => ends(view),
-      handleDOMEvents: { compositionstart: ends, paste: ends, mousedown: ends, blur: ends },
+      handleDOMEvents: {
+        compositionstart: ends,
+        paste: ends,
+        mousedown: ends,
+        blur: (view) => !kept(view.state) && ends(view),
+      },
     },
   })
 }
@@ -80,8 +92,8 @@ export function blockModePlugin(key: ModeKey, context: FeatureContext): Plugin<b
 /**
  * The default block keys: Escape enters or ends block mode; Mod-Shift-ArrowUp and -ArrowDown move
  * and Delete and Backspace delete the block in block mode only, where they stay the block's even
- * when refused; Mod-Shift-d duplicates the block always. Shift-F10 and ContextMenu are left to the
- * actions menu.
+ * when refused; Mod-Shift-d duplicates the block always. Shift-F10 and ContextMenu, which open the
+ * actions menu, are bound by `block-menu.ts`.
  */
 export function blockKeys(key: ModeKey, commands: BlockCommands): Record<string, Command> {
   const inMode =

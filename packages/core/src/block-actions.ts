@@ -19,6 +19,15 @@ import {
   type HandleOptions,
   handlePlugin,
 } from './block-handle.ts'
+import {
+  type BlockMenuController,
+  type BlockMenuOptions,
+  checkItems,
+  menuController,
+  menuKeys,
+  menuOpen,
+  menuPlugin,
+} from './block-menu.ts'
 import { blockKeys, blockModePlugin } from './block-mode.ts'
 import { nodeRefusal } from './definitions.ts'
 import type { Editor, Feature, FeatureContext } from './editor.ts'
@@ -32,16 +41,24 @@ export {
   type HandleOptions,
   type HandleState,
 } from './block-handle.ts'
+export type {
+  BlockMenuController,
+  BlockMenuItem,
+  BlockMenuItemState,
+  BlockMenuOptions,
+  BlockMenuState,
+} from './block-menu.ts'
 
-export type BlockActionsOptions = HandleOptions & {
-  /** Whether a block may be moved, duplicated or deleted; every block by default. */
-  readonly movable?: (node: Node) => boolean
-  /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
-  readonly keys?: false
-}
+export type BlockActionsOptions = HandleOptions &
+  BlockMenuOptions & {
+    /** Whether a block may be moved, duplicated or deleted; every block by default. */
+    readonly movable?: (node: Node) => boolean
+    /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
+    readonly keys?: false
+  }
 
-/** What `blockActions(editor)` returns; the actions menu adds to it (ADR 0009). */
-export type BlockActionsController = DragController
+/** What `blockActions(editor)` returns: the handle's drag and the actions menu (ADR 0009). */
+export type BlockActionsController = DragController & BlockMenuController
 
 /** Block mode: the position of its block, mapped through every transaction; `null` when off. */
 type Mode = number | null
@@ -215,16 +232,23 @@ function plugin(context: FeatureContext, movable: (node: Node) => boolean): Plug
 }
 
 /**
- * The block-actions feature for `createEditor({ features })`: block mode, the block commands and
- * their default keys.
+ * The block-actions feature for `createEditor({ features })`: block mode, the block commands, the
+ * actions menu and their default keys. Throws a `ConfigurationError` for an item id given twice.
  */
 export function blockActionsFeature(options: BlockActionsOptions = {}): Feature {
   const movable = options.movable ?? (() => true)
+  checkItems(options.items)
+  const menu = {
+    blockIndex: (state: EditorState) => blockOf(state).index,
+    select: selectBlock,
+    keys: options.keys !== false,
+    handle: options.onHandle !== undefined,
+  }
   return {
     name: 'block-actions',
     plugins: (context) => [
       plugin(context, movable),
-      blockModePlugin(KEY, context),
+      blockModePlugin(KEY, context, menuOpen),
       handlePlugin(context, options, {
         blockIndex: (state) => blockOf(state).index,
         movable,
@@ -232,6 +256,7 @@ export function blockActionsFeature(options: BlockActionsOptions = {}): Feature 
         move: moveBlockTo,
         copy: duplicateBlock,
       }),
+      menuPlugin(context, options, menu),
     ],
     commands: {
       selectBlock,
@@ -242,7 +267,10 @@ export function blockActionsFeature(options: BlockActionsOptions = {}): Feature 
       deleteBlock,
     },
     ...(options.keys !== false && {
-      keymap: blockKeys(KEY, { selectBlock, moveBy, duplicateBlock, deleteBlock }),
+      keymap: {
+        ...blockKeys(KEY, { selectBlock, moveBy, duplicateBlock, deleteBlock }),
+        ...menuKeys(selectBlock),
+      },
     }),
   }
 }
@@ -257,5 +285,5 @@ export function blockActions(editor: Editor): BlockActionsController {
       'blockActions: give createEditor({ features: [blockActionsFeature()] })',
     )
   }
-  return dragController(editor.view)
+  return { ...dragController(editor.view), ...menuController(editor.view) }
 }

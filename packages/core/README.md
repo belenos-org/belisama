@@ -92,13 +92,13 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `insertNode(name, attrs?)` | function | A command that inserts a node at the selection; refused when a required attribute is missing or when the node, or the content it is filled with, fails a validator. From inside an isolating textblock (a caption), the node goes after it, or after the nearest ancestor that can be followed by it. |
 | `insertBlock(build, caret?)` | function | A command that inserts the node `build(schema)` makes at the selection, as `insertNode` does; refused when `build` returns `null` or `nodeRefusal` refuses the node. `caret` is `'after'` (the default) or `'inside'`, for the first text position of the new node. A selected node is never replaced: the new one goes after it; a text range or the whole document selected is replaced, as typing would replace it. Inside an isolating node that cannot hold the new one (a caption, a quote's body), the node goes after the outermost isolating node it would split, which stays whole. For blocks whose nodes need more than attributes, such as a caption. |
 | `nodeRefusal(node)` | function | Why `setJSON` would refuse a ProseMirror node: its content breaks the schema, or it or a node inside it fails a resource check or a validator (`'name: reason'`); `null` when valid. For blocks and hosts that build nodes themselves. |
-| `Feature`, `FeatureContext` | type | What an entry point adds to an editor: `name`, `plugins?(context)` (ProseMirror plugins, made once at creation and kept by `setJSON`; the context holds `schema`, `strings`, `idPrefix` and `announce(text)`), `commands?` (run by `editor.run` and `editor.can`; a name already taken is a `ConfigurationError` naming the feature), `keymap?` (keys bound to ProseMirror `Command`s, which the host's `keymap` rebinds or frees, see [Host keymap](#host-keymap)) and `onQueued?(name, args, state)` (called when `editor.run` queues one of these commands during a composition, so that the feature can report that it waits). |
+| `Feature`, `FeatureContext` | type | What an entry point adds to an editor: `name`, `plugins?(context)` (ProseMirror plugins, made once at creation and kept by `setJSON`; the context holds `schema`, `strings`, `idPrefix`, `announce(text)`, and the editor's `run(name, ...args)` and `can(name, ...args)`, for a feature that runs commands by name), `commands?` (run by `editor.run` and `editor.can`; a name already taken is a `ConfigurationError` naming the feature), `keymap?` (keys bound to ProseMirror `Command`s, which the host's `keymap` rebinds or frees, see [Host keymap](#host-keymap)) and `onQueued?(name, args, state)` (called when `editor.run` queues one of these commands during a composition, so that the feature can report that it waits). |
 | `NodeViewFactory`, `NodeViewContext` | type | A node view in plain DOM. The context holds `node`, `getPos()`, `view`, `strings`, `idPrefix` and `run(name, command)`, which changes the document as `runCommand` does. |
 | `runCommand(view, name, command)` | function | Runs a ProseMirror command through the composition guard of the editor that owns `view`, for ports that answer later (an image picker) and node views: `done` as its own undo step, `queued` during a composition (then `onSettled` with `name`), `refused` when it does not apply or when no live belisama editor owns the view. |
 | `ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `EmbedPolicy` | type | The ports that `@belisama/blocks` takes from the host (types only): an image (`src`, `alt`, and optional `caption`, `credit`, `width`, `height`), a picker of one or several images (an empty list when cancelled), a page to embed (`url`, `title?`), its picker (`null` when cancelled), and a policy that gives, for a checked address, an element the host created, with an optional `destroy`. |
 | `DocumentError` | class | A document that the schema or a validator refuses, or a non-document. The message names the node or mark. |
 | `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a `keymap` entry with an unknown command name, key name or kind of binding, a feature's `keymap` entry with a key name prosemirror-keymap refuses or a value that is not a command, an `editable` option that is not a boolean, a malformed or duplicate slash entry, a slash entry on a mark, a label that fails or gives no text, a string of the wrong kind (a text where a function is expected, or the reverse), a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
-| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `placeholder` (see [Placeholder](#placeholder); empty by default), `headingFocused(level, text)` (announced by `focusHeading`), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`, and those of the [block commands](#block-actions-belisamacoreblock-actions): `blockMoved(position, count)`, `blockNotMoved(direction)`, `blockDuplicated(position, count)`, `blockDeleted(count)`, `blockSelected(position, count)`, `blockReleased()`, and the name of a [block handle](#block-handle-drag-and-drop): `blockHandle(position, count)`. |
+| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `placeholder` (see [Placeholder](#placeholder); empty by default), `headingFocused(level, text)` (announced by `focusHeading`), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`, and those of the [block commands](#block-actions-belisamacoreblock-actions): `blockMoved(position, count)`, `blockNotMoved(direction)`, `blockDuplicated(position, count)`, `blockDeleted(count)`, `blockSelected(position, count)`, `blockReleased()`, the name of a [block handle](#block-handle-drag-and-drop): `blockHandle(position, count)`, and the [block actions menu](#actions-menu)'s name `blockActionsLabel(position, count)` and item labels `blockMoveUp`, `blockMoveDown`, `blockDuplicate`, `blockDelete`, `blockSelect`. |
 | `SuggestionText` | type | What `strings.suggestionEntered` receives: `label` (or `''`), `deletes` and `inserts` (texts cut to 80 characters, either possibly `''`) and `stale`. |
 | `packageName` | constant | `'@belisama/core'`. |
 
@@ -394,7 +394,7 @@ Where a commit goes:
 
 ## Block actions: `@belisama/core/block-actions`
 
-A separate entry ([ADR 0009](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0009-block-manipulation.md), sections 1 to 3; milestone M6, not in `0.1.0`): commands that select, move, duplicate and delete a **block**, a top-level node of the document, and their default keys. The block is the one of **block mode** when it is on, otherwise the top-level node that holds the selection's head (or the selected node): a list, a quote or a table moves whole, with the item or cell the caret is in.
+A separate entry ([ADR 0009](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0009-block-manipulation.md), sections 1 to 4; milestone M6, not in `0.1.0`): commands that select, move, duplicate and delete a **block**, a top-level node of the document, and their default keys. The block is the one of **block mode** when it is on, otherwise the top-level node that holds the selection's head (or the selected node): a list, a quote or a table moves whole, with the item or cell the caret is in. An [actions menu](#actions-menu) offers the same commands.
 
 <!-- example-prelude
 declare const mount: HTMLElement
@@ -417,10 +417,11 @@ editor.can('moveBlockUp') // false: it is the first block now
 
 | Export | Kind | Description |
 |---|---|---|
-| `blockActionsFeature(options?)` | function | The `Feature` to give `createEditor({ features })`: block mode, the commands, the [keys](#block-mode-and-keys) below and the [block handle](#block-handle-drag-and-drop). `options.movable(node)` (every block by default) refuses moving, duplicating and deleting a block it rejects; another block may still move across it. Which blocks are fixed is the host's policy. `options.keys: false` binds none of the default keys; the commands stay. `options.onHandle`, `gutter`, `schedule` and `delay`: see the handle. |
-| `blockActions(editor)` | function | The `BlockActionsController` of an editor created with the feature: `startDrag(event)` and `endDrag()` (see the handle); throws a `ConfigurationError` without the feature. The actions menu of ADR 0009 comes with a later version. |
+| `blockActionsFeature(options?)` | function | The `Feature` to give `createEditor({ features })`: block mode, the commands, the [keys](#block-mode-and-keys) below, the [actions menu](#actions-menu) and the [block handle](#block-handle-drag-and-drop). `options.movable(node)` (every block by default) refuses moving, duplicating and deleting a block it rejects; another block may still move across it. Which blocks are fixed is the host's policy. `options.keys: false` binds none of the default keys; the commands stay. `options.onMenu` and `options.items`: see the actions menu. `options.onHandle`, `gutter`, `schedule` and `delay`: see the handle. Throws a `ConfigurationError` for an item id given twice. |
+| `blockActions(editor)` | function | The `BlockActionsController` of an editor created with the feature: the [actions menu](#actions-menu)'s controller, with `startDrag(event)` and `endDrag()` for the handle; throws a `ConfigurationError` without the feature. |
 | `dropBoundary(view, coords)` | function | The boundary where a block dropped at `coords` (`{ left, top }`, viewport pixels) goes: the top-level block under `view.posAtCoords(coords)`, and the boundary before it in its upper half, after it in its lower half; `null` outside the document. The drop indicator and the drop use it. |
 | `BlockActionsOptions`, `BlockActionsController`, `HandleOptions`, `HandleState`, `DragController` | type | The options above, the controller and the handle's types. |
+| `BlockMenuOptions`, `BlockMenuItem`, `BlockMenuState`, `BlockMenuItemState`, `BlockMenuController` | type | The [actions menu](#actions-menu)'s options, host item, state, item state and controller. |
 
 | Command | Description |
 |---|---|
@@ -443,7 +444,56 @@ Each command that changes the document is **one undo step**, closed on both side
 | Mod-Shift-d | `duplicateBlock` | Always |
 | Delete, Backspace | `deleteBlock` | In block mode only (a protected block is kept, and no text is deleted); otherwise they delete text, and a gallery's selected last figure as before |
 
-The keys are the feature's [`keymap`](#host-keymap): the host's `keymap` rebinds or frees each of them, and none runs during a composition. Shift-F10 and ContextMenu are reserved for the actions menu of a later version and not bound yet. Moving a block from the keyboard: Escape, then Mod-Shift-arrows, then any key back to the text.
+| Shift-F10, ContextMenu | Opens the [actions menu](#actions-menu) on the block; the browser's context menu is prevented | Always, while editable |
+
+The keys are the feature's [`keymap`](#host-keymap): the host's `keymap` rebinds or frees each of them, and none runs during a composition. On macOS, F-keys need Fn: a host may bind another key to open the menu, such as `'Mod-Alt-m'` through a feature or its own handler calling `blockActions(editor).open()`. Moving a block from the keyboard: Escape, then Mod-Shift-arrows, then any key back to the text; or Shift-F10, then Move up or Move down.
+
+### Actions menu
+
+A headless [APG menu button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) menu: core gives its state, ids, roles and keys; the host renders it, focuses its active item and forwards its keys. `blockActionsFeature({ onMenu })` calls `onMenu(state)` on every change while the menu is open, and once when it closes.
+
+<!-- example-prelude
+import { createEditor } from '@belisama/core'
+declare const mount: HTMLElement
+declare const menu: HTMLElement
+declare function render(state: import('@belisama/core/block-actions').BlockMenuState): void
+-->
+```ts
+import { blockActions, blockActionsFeature } from '@belisama/core/block-actions'
+
+const editor = createEditor({
+  mount,
+  features: [
+    blockActionsFeature({
+      onMenu: (state) => {
+        render(state) // sets state.attributes on the menu, each item's attributes and label
+        // then, after rendering, focus the item whose tabindex is 0
+        if (state.open) menu.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
+      },
+      // The host's own actions, after the default ones: a label and a command run by name.
+      items: [{ id: 'heading', label: 'Turn into heading', command: 'setHeading', args: [2] }],
+    }),
+  ],
+})
+const actions = blockActions(editor)
+menu.addEventListener('keydown', (event) => {
+  if (actions.keydown(event)) event.preventDefault()
+})
+actions.open(2) // block mode on the third block, then the menu on its first item
+```
+
+| Member | Description |
+|---|---|
+| `open(index?)` | Enters block mode on the block at `index` (a handle's block), or on the current block, announces it and opens the menu on its first item; `false` in read-only, during a composition or for an invalid index. Shift-F10 and ContextMenu call it from the editor. |
+| `state()` | The `BlockMenuState`: `open`, `index` and `count` (the block's index from 0 and the number of blocks), `active` (the active item's index), `items` and `attributes`. The menu's `attributes`: `role="menu"`, `id` (`<idPrefix>-block-menu`, the handle's `aria-controls`), `aria-labelledby` the handle (`<idPrefix>-block-handle`) when the host gives `onHandle`, and `aria-label` from `blockActionsLabel(position, count)`, which names the menu when there is no handle or the handle is not in the page (`aria-labelledby` wins when it points to an element). |
+| `move(to)` | Moves the active item: `'next'`, `'prev'`, `'first'` or `'last'`, wrapping. Disabled items are not skipped. |
+| `select(id?)` | Runs the item `id`, or the active one: closes the menu, runs its command through `editor.run` (one undo step, announced) and focuses the editor; `false` for a disabled or unknown item, which keeps the menu open. |
+| `close()` | Closes the menu and focuses the editor; for a click outside it. |
+| `keydown(event)` | The menu's keys, forwarded by the host: ArrowDown, ArrowUp, Home and End move (wrapping), Enter and Space select, Escape and Tab close; `true` when it handled the key (the host then prevents its default), `false` for any other key, a key with Ctrl, Alt or Meta, or a closed menu. |
+
+Each item, a `BlockMenuItemState`: `id`, `label`, `disabled` (`!editor.can(command, ...args)`), `shortcut` and `attributes`: `role="menuitem"`, `id` (`<idPrefix>-block-menu-<id>`), `tabindex` (`0` for the active item, `-1` for the others), `aria-disabled="true"` when disabled (a disabled item stays focusable, as APG recommends, and does nothing) and `aria-keyshortcuts`, the default key resolved for the platform (`Control+Shift+D`, or `Meta+Shift+D` on macOS; never `Mod`; none with `keys: false`; a key the host rebinds is not followed). The default items: `moveUp`, `moveDown`, `duplicate`, `delete` and `select` (`selectBlock`), labelled by `blockMoveUp`, `blockMoveDown`, `blockDuplicate`, `blockDelete` and `blockSelect`; host items (`BlockMenuItem`: `id`, `label`, `command`, `args?`) follow them.
+
+**Focus is never lost.** While the menu is open, the editor's blur does not end block mode. Choosing an item, Escape, Tab and `close()` close the menu and give the focus back to the editor, not to the handle as APG does: the handle may be a pointer affordance outside the tab order, and the writer's place is the text. Block mode stays on the block, or on its new place, and the command's result is announced.
 
 ### Block handle, drag and drop
 

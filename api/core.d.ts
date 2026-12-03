@@ -2,19 +2,21 @@
 // block-actions.d.ts
 import type { Node } from 'prosemirror-model';
 import { type DragController, type HandleOptions } from './block-handle.ts';
+import { type BlockMenuController, type BlockMenuOptions } from './block-menu.ts';
 import type { Editor, Feature } from './editor.ts';
 export { type DragController, dropBoundary, type HandleOptions, type HandleState, } from './block-handle.ts';
-export type BlockActionsOptions = HandleOptions & {
+export type { BlockMenuController, BlockMenuItem, BlockMenuItemState, BlockMenuOptions, BlockMenuState, } from './block-menu.ts';
+export type BlockActionsOptions = HandleOptions & BlockMenuOptions & {
     /** Whether a block may be moved, duplicated or deleted; every block by default. */
     readonly movable?: (node: Node) => boolean;
     /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
     readonly keys?: false;
 };
-/** What `blockActions(editor)` returns; the actions menu adds to it (ADR 0009). */
-export type BlockActionsController = DragController;
+/** What `blockActions(editor)` returns: the handle's drag and the actions menu (ADR 0009). */
+export type BlockActionsController = DragController & BlockMenuController;
 /**
- * The block-actions feature for `createEditor({ features })`: block mode, the block commands and
- * their default keys.
+ * The block-actions feature for `createEditor({ features })`: block mode, the block commands, the
+ * actions menu and their default keys. Throws a `ConfigurationError` for an item id given twice.
  */
 export declare function blockActionsFeature(options?: BlockActionsOptions): Feature;
 /**
@@ -84,8 +86,85 @@ export declare function handlePlugin(context: FeatureContext, options: HandleOpt
 /** `startDrag` and `endDrag` for the view of an editor with the handle's plugin. */
 export declare function dragController(view: EditorView): DragController;
 export {};
+// block-menu.d.ts
+import { type Command, type EditorState, Plugin } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import type { FeatureContext } from './editor.ts';
+/** A host's item: its label, and a command that the menu runs as `editor.run(command, ...args)`. */
+export type BlockMenuItem = {
+    readonly id: string;
+    readonly label: string;
+    readonly command: string;
+    readonly args?: readonly unknown[];
+};
+export type BlockMenuItemState = {
+    readonly id: string;
+    readonly label: string;
+    /** `!editor.can(command, ...args)`: the item stays focusable and does nothing. */
+    readonly disabled: boolean;
+    /** Its default key for the platform, in `aria-keyshortcuts` notation, or `null`. */
+    readonly shortcut: string | null;
+    /** `role`, `id`, `tabindex`, `aria-disabled` and `aria-keyshortcuts`, for the host to set. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+/** What `onMenu` receives and `state()` returns. */
+export type BlockMenuState = {
+    readonly open: boolean;
+    /** The block's index among the top-level nodes, from 0, and their count. */
+    readonly index: number;
+    readonly count: number;
+    /** The index of the active item, the one the host focuses. */
+    readonly active: number;
+    readonly items: readonly BlockMenuItemState[];
+    /** `role`, `id`, `aria-labelledby` (the handle's id, with a handle) and `aria-label`. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+export type BlockMenuOptions = {
+    /** Called with the menu state on every change while it is open, and when it closes. */
+    readonly onMenu?: (state: BlockMenuState) => void;
+    /** The host's items, after Move up, Move down, Duplicate, Delete and Select block. */
+    readonly items?: readonly BlockMenuItem[];
+};
+/** What `blockActions(editor)` gives the host's menu. */
+export type BlockMenuController = {
+    /** Enters block mode on the block at `index`, or the current block, and opens the menu. */
+    open(index?: number): boolean;
+    state(): BlockMenuState;
+    /** Moves the active item, wrapping. */
+    move(to: 'next' | 'prev' | 'first' | 'last'): void;
+    /** Closes the menu, runs the item `id` or the active one, and focuses the editor. */
+    select(id?: string): boolean;
+    /** Closes the menu and focuses the editor, block mode kept. */
+    close(): void;
+    /** The menu's keys, forwarded by the host; `true` when the key was handled. */
+    keydown(event: KeyboardEvent): boolean;
+};
+/** What the block commands give the menu. */
+export type MenuDeps = {
+    readonly blockIndex: (state: EditorState) => number;
+    readonly select: (index?: unknown) => Command;
+    /** Whether the default keys are bound, so that the items show them. */
+    readonly keys: boolean;
+    /** Whether the host renders a handle, which then names the menu. */
+    readonly handle: boolean;
+};
+type Menu = {
+    readonly open: boolean;
+    readonly active: number;
+};
+/** Whether the actions menu is open: the handle's `aria-expanded`. */
+export declare const menuOpen: (state: EditorState) => boolean;
+/** Throws a `ConfigurationError` when a host item's id is a default item's or given twice. */
+export declare function checkItems(items?: readonly BlockMenuItem[]): void;
+/** Shift-F10 and ContextMenu, the keys of a focused item's context menu, open the menu. */
+export declare const menuKeys: (select: MenuDeps['select']) => Record<string, Command>;
+/** The menu's state, pushed to `onMenu`; the browser's context menu is prevented while it is open. */
+export declare function menuPlugin(context: FeatureContext, options: BlockMenuOptions, deps: MenuDeps): Plugin<Menu>;
+/** The menu controller of a view whose state has `menuPlugin`. */
+export declare function menuController(view: EditorView): BlockMenuController;
+export {};
 // block-mode.d.ts
-import { type Command, Plugin, PluginKey } from 'prosemirror-state';
+import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { FeatureContext } from './editor.ts';
 /** The key of block mode's state: its block's position, or `null` when off. */
 type ModeKey = PluginKey<number | null>;
@@ -95,13 +174,16 @@ type BlockCommands = {
     readonly duplicateBlock: () => Command;
     readonly deleteBlock: () => Command;
 };
-/** Block mode's decoration, its ends and their announcement. */
-export declare function blockModePlugin(key: ModeKey, context: FeatureContext): Plugin<boolean>;
+/**
+ * Block mode's decoration, its ends and their announcement. A blur does not end it while `kept`
+ * holds, as while the actions menu, outside the editor, has the focus.
+ */
+export declare function blockModePlugin(key: ModeKey, context: FeatureContext, kept?: (state: EditorState) => boolean): Plugin<boolean>;
 /**
  * The default block keys: Escape enters or ends block mode; Mod-Shift-ArrowUp and -ArrowDown move
  * and Delete and Backspace delete the block in block mode only, where they stay the block's even
- * when refused; Mod-Shift-d duplicates the block always. Shift-F10 and ContextMenu are left to the
- * actions menu.
+ * when refused; Mod-Shift-d duplicates the block always. Shift-F10 and ContextMenu, which open the
+ * actions menu, are bound by `block-menu.ts`.
  */
 export declare function blockKeys(key: ModeKey, commands: BlockCommands): Record<string, Command>;
 export {};
@@ -351,6 +433,9 @@ export type FeatureContext = {
     readonly idPrefix: string;
     /** Announces a text through the editor's polite live region, or the host's `onAnnounce`. */
     readonly announce: (text: string) => void;
+    /** The editor's `run` and `can`, for a feature that runs commands by name. */
+    readonly run: (name: string, ...args: unknown[]) => Outcome;
+    readonly can: (name: string, ...args: unknown[]) => boolean;
 };
 /**
  * What an entry point such as `@belisama/core/suggestions` adds to an editor: ProseMirror plugins,
@@ -806,6 +891,14 @@ export type Strings = {
     blockReleased: () => string;
     /** The name of a host's block handle (`@belisama/core/block-actions`): "Block 3 of 7: actions". */
     blockHandle: (position: number, count: number) => string;
+    /** The block actions menu's name when no handle names it: "Actions for block 3 of 7". */
+    blockActionsLabel: (position: number, count: number) => string;
+    /** The labels of the block actions menu's items. */
+    blockMoveUp: string;
+    blockMoveDown: string;
+    blockDuplicate: string;
+    blockDelete: string;
+    blockSelect: string;
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;

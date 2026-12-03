@@ -860,6 +860,8 @@ describe('outcomes and suggestionsOf', () => {
         strings: {} as never,
         idPrefix: 'x',
         announce: () => {},
+        run: () => 'refused',
+        can: () => false,
       }) ?? []
     let bare = EditorState.create({ doc: state(editor).doc, plugins: plugin ? [plugin] : [] })
     const command = feature.commands?.addSuggestions as unknown as (list: unknown[]) => Command
