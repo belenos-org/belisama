@@ -43,6 +43,7 @@ export type {
   ImagePicker,
 } from './ports.ts'
 export { runCommand } from './runner.ts'
+export { type SelectionInfo, type SelectionRect, selectionInfo } from './selection-info.ts'
 export { defaultStrings, type Strings, type SuggestionText } from './strings.ts'
 
 /** The npm name of this package. */
