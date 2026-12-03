@@ -240,6 +240,7 @@ export function blockActionsFeature(options: BlockActionsOptions = {}): Feature 
   checkItems(options.items)
   const menu = {
     blockIndex: (state: EditorState) => blockOf(state).index,
+    mode: (state: EditorState) => (KEY.getState(state) ?? null) !== null,
     select: selectBlock,
     keys: options.keys !== false,
     handle: options.onHandle !== undefined,

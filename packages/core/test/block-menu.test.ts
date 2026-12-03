@@ -437,3 +437,21 @@ describe('M6-T13-5: host items', () => {
     expect(() => blockActionsFeature({ items })).toThrow(ConfigurationError)
   })
 })
+
+describe('M6 lot 2 judge: the menu follows block mode', () => {
+  it('M6-T13-4: the menu closes when block mode ends, focus back in the editor, and acts on no other block', () => {
+    const { editor, actions, said, pushed } = editorWith()
+    actions.open(2)
+    focusMenu(editor)
+    said.length = 0
+    select(editor, 'Alpha', 1) // the host moves the selection: block mode ends
+    expect(marked(editor)).toEqual([])
+    expect(actions.state().open).toBe(false)
+    expect(pushed.at(-1)?.open).toBe(false)
+    expect(document.activeElement).toBe(editor.view.dom)
+    expect(said).toEqual([defaultStrings.blockReleased()])
+    expect(actions.select('delete')).toBe(false)
+    expect(actions.keydown(key('Enter'))).toBe(false)
+    expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
+  })
+})

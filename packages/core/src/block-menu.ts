@@ -66,6 +66,8 @@ export type BlockMenuController = {
 /** What the block commands give the menu. */
 export type MenuDeps = {
   readonly blockIndex: (state: EditorState) => number
+  /** Whether block mode is on: the menu stays open only while it is. */
+  readonly mode: (state: EditorState) => boolean
   readonly select: (index?: unknown) => Command
   /** Whether the default keys are bound, so that the items show them. */
   readonly keys: boolean
@@ -199,12 +201,20 @@ export function menuPlugin(
     items,
     context,
     deps,
-    state: { init: () => CLOSED, apply: (tr, menu) => tr.getMeta(KEY) ?? menu },
+    state: {
+      init: () => CLOSED,
+      // The menu closes when block mode ends, so that it never acts on another block.
+      apply: (tr, menu, _before, after) => {
+        const next: Menu = tr.getMeta(KEY) ?? menu
+        return next.open && !deps.mode(after) ? CLOSED : next
+      },
+    },
     view: () => ({
       update(view, previous) {
-        if (view.state !== previous && (menuOpen(view.state) || menuOpen(previous))) {
-          options.onMenu?.(stateOf(view))
-        }
+        if (view.state === previous || !(menuOpen(view.state) || menuOpen(previous))) return
+        options.onMenu?.(stateOf(view))
+        // Closed by the end of block mode: the focus, in the menu, goes back as with close().
+        if (!menuOpen(view.state) && !view.hasFocus()) view.focus()
       },
     }),
     props: {
