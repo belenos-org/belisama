@@ -586,6 +586,13 @@ Close the gaps between belisama and the block editors its users compare it with,
 
 Each task updates `core`'s README and `api/` snapshot and passes `scripts/ci-local.sh all`. Lot 1 closes with an independent judge in a fresh context.
 
+**Lot 1 progress** (baseline `12d68ef`, `scripts/ci-local.sh all` green on 2026-12-03 at 01:15: 791 tests under Bun and under Node, coverage 98.52 % of lines and 92.45 % of branches (`core/src` 98.55 % and 93.45 %), 113 end-to-end tests and 1 skipped, `core` 80,432 B minified and gzip -9 (budget 90,000), 2,435 code lines (target 3,000)). Open points of the criteria settled at 01:25 ([decisions](decisions.md)).
+
+| Task | State |
+|---|---|
+| M6-T1 | Done (01:30): `e2e/journeys.e2e.ts`, eleven journeys on `e2e/pages/journeys.ts`; J0, the control, passes in 41 keys; J1 to J10 fail as expected, each because core lacks its part |
+| M6-T2 to M6-T7 | Ready |
+
 **Later lots (coarse).** Lot 2, after ADR 0009: block commands (one undo step each, announced), headless block-actions menu (ARIA `menu`), handle state and drop cursor, selection-toolbar state, file port; the Vue components and a keyboard and screen-reader check are the maintainer's. Lot 3: code block and task list, then tables after ADR 0010. Lot 4: trigger menu and attribute inspector.
 
 ### Not done in the research
