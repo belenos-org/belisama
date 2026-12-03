@@ -599,6 +599,23 @@ describe('M6-T19-2: the mark follows the handle', () => {
     expect(targeted(editor)).toEqual([2])
   })
 
+  it('M6-T19-2: the mark moves with its block at once, before the next frame', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Bravo', 1)
+    flush()
+    blockActions(editor).preview(true)
+    expect(editor.run('moveBlockDown')).toBe('done')
+    expect(texts(editor)).toEqual(['Alpha', 'Charlie', 'Bravo', 'Delta'])
+    expect(targeted(editor)).toEqual([2]) // on Bravo, not on Charlie at Bravo's old place
+    expect(editor.run('moveBlockUp')).toBe('done')
+    expect(targeted(editor)).toEqual([1])
+    select(editor, 'Bravo', 3)
+    editor.view.dispatch(editor.view.state.tr.insertText('!')) // typing in it keeps the mark
+    expect(targeted(editor)).toEqual([1])
+    flush()
+    expect(targeted(editor)).toEqual([1])
+  })
+
   it('M6-T19-2: deleting the previewed last block marks no other block until the handle moves', () => {
     const { editor, flush } = harness(four())
     select(editor, 'Delta', 1)

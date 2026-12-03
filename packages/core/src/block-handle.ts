@@ -4,7 +4,13 @@
 // moves or copies the block through the block commands, and the preview of the handle's block.
 // Nothing is written in the host's DOM.
 import { Fragment, type Node, Slice } from 'prosemirror-model'
-import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state'
+import {
+  type Command,
+  type EditorState,
+  Plugin,
+  PluginKey,
+  type Transaction,
+} from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { blockDOM, coordsOf, dropBoundary, dropTarget, indicator, type Target } from './drop.ts'
 import type { FeatureContext } from './editor.ts'
@@ -68,8 +74,9 @@ type Spec = {
   /** The handle's block when there is a state; the drag that `startDrag` started; the preview. */
   readonly runtime: { index: number | null; drag: Drag | null; preview: boolean }
 }
-/** The drop indicator's target and the previewed block's index. */
-type Shown = { readonly target: Target; readonly preview: number | null }
+/** The drop indicator's target and the previewed block: its position and its node. */
+type Shown = { readonly target: Target; readonly preview: Previewed | null }
+type Previewed = { readonly pos: number; readonly node: Node }
 
 const KEY = new PluginKey<Shown>('belisama-block-handle')
 const specOf = (state: EditorState) => KEY.get(state)?.spec as Spec | undefined
@@ -87,9 +94,30 @@ function indicate(view: EditorView, target: Target): void {
 /** Marks the handle's block while the preview is on; never during a composition. */
 function mark(view: EditorView): void {
   const runtime = specOf(view.state)?.runtime
-  const preview = runtime?.preview ? runtime.index : null
-  if (view.isDestroyed || view.composing || KEY.getState(view.state)?.preview === preview) return
+  const { doc } = view.state
+  const index = runtime?.preview ? runtime.index : null
+  const preview =
+    index !== null && index < doc.childCount
+      ? { pos: doc.resolve(0).posAtIndex(index), node: doc.child(index) }
+      : null
+  const shown = KEY.getState(view.state)?.preview ?? null
+  if (view.isDestroyed || view.composing || shown?.pos === preview?.pos) return
   view.dispatch(view.state.tr.setMeta(KEY, { preview }).setMeta('addToHistory', false))
+}
+/**
+ * The previewed block through a change: its position mapped, or where the change put the same
+ * node (a move deletes the block and inserts it elsewhere); dropped when the block is gone.
+ */
+function follow(tr: Transaction, previewed: Previewed | null): Previewed | null {
+  if (previewed === null || !tr.docChanged) return previewed
+  const { doc } = tr
+  const { pos, deleted } = tr.mapping.mapResult(previewed.pos)
+  const $pos = doc.resolve(pos)
+  if (!deleted) return $pos.depth === 0 && $pos.nodeAfter ? { pos, node: $pos.nodeAfter } : null
+  for (let index = 0, at = 0; index < doc.childCount; at += doc.child(index++).nodeSize) {
+    if (doc.child(index) === previewed.node) return { pos: at, node: previewed.node }
+  }
+  return null
 }
 /** Whether the view's drag is the one the handle started. */
 const ours = (view: EditorView) => {
@@ -218,10 +246,10 @@ export function handlePlugin(
     runtime: { index: null, drag: null, preview: false },
     state: {
       init: () => ({ target: null, preview: null }),
-      // The preview's index is kept through a change until the next handle update moves it.
+      // The previewed block is followed through a change, so the mark moves with it at once.
       apply: (tr, shown) => ({
         target: tr.docChanged ? null : shown.target,
-        preview: shown.preview,
+        preview: follow(tr, shown.preview),
         ...tr.getMeta(KEY),
       }),
     },
@@ -230,10 +258,11 @@ export function handlePlugin(
       decorations(state) {
         const { target, preview } = KEY.getState(state) as Shown
         const marks = indicator(state, target)
-        if (preview !== null && preview < state.doc.childCount) {
-          const from = state.doc.resolve(0).posAtIndex(preview)
-          const to = from + state.doc.child(preview).nodeSize
-          marks.push(Decoration.node(from, to, { class: 'belisama-block-targeted' }))
+        if (preview !== null) {
+          const { pos, node } = preview
+          marks.push(
+            Decoration.node(pos, pos + node.nodeSize, { class: 'belisama-block-targeted' }),
+          )
         }
         return marks.length ? DecorationSet.create(state.doc, marks) : null
       },
