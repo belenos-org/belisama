@@ -333,6 +333,12 @@ export type Editor = {
      * state of a toolbar button. Throws a `ConfigurationError` for an unknown command.
      */
     can(name: string, ...args: unknown[]): boolean;
+    /**
+     * Moves the caret to the start of the heading at `pos` (an `OutlineEntry`'s), focuses the
+     * editor and announces the heading politely; also in read-only mode. `refused` when no heading
+     * starts at `pos`; queued during a composition, then the same heading by its rank is chosen.
+     */
+    focusHeading(pos: number): Outcome;
     /** The headless slash menu. */
     readonly menu: {
         state(): MenuState;
@@ -380,6 +386,7 @@ export { createEditor, type Editor, type EditorOptions, type Feature, type Featu
 export { ConfigurationError, DocumentError } from './errors.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
+export { type OutlineEntry, outline } from './outline.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
 export { defaultStrings, type Strings, type SuggestionText } from './strings.ts';
@@ -472,6 +479,18 @@ export type Menu = {
     close(view: EditorView): void;
 };
 export declare function slashMenu(options: MenuOptions): Menu;
+// outline.d.ts
+import type { EditorState } from 'prosemirror-state';
+/** One heading of the outline. */
+export type OutlineEntry = {
+    readonly level: number;
+    /** The heading's text, marks left out; `''` for an empty heading. */
+    readonly text: string;
+    /** The position just before the heading node, for `editor.focusHeading`. */
+    readonly pos: number;
+};
+/** Every `heading` node of the document, nested ones included, in document order. */
+export declare function outline(state: EditorState): readonly OutlineEntry[];
 // paste.d.ts
 import { Fragment, type Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
@@ -582,6 +601,8 @@ export type Strings = {
     menuResults: (count: number) => string;
     /** Announced when the menu closes. */
     menuClosed: string;
+    /** Announced when `editor.focusHeading` moves the caret to a heading. */
+    headingFocused: (level: number, text: string) => string;
     /** Labels of the built-in slash entries. */
     slashParagraph: string;
     slashHeading: (level: number) => string;

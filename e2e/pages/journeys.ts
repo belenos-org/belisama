@@ -5,18 +5,15 @@
 // recreates the editor with a journey's options; `e2e.missing()` names the parts of M6's first lot
 // (M6-T2 to M6-T7) that core does not provide yet, so that a journey that needs one fails for that
 // reason and no other.
-import type { Editor, EditorOptions, NodeJSON, Outcome } from '@belisama/core'
+import type { Editor, EditorOptions, NodeJSON } from '@belisama/core'
 import * as core from '@belisama/core'
 import { helpers, recordAnnouncements } from './lib/host.ts'
 
-type State = Editor['view']['state']
 /** M6's first lot, as the plan specifies it; typed here until each task exports its part. */
-type OutlineEntry = { readonly level: number; readonly text: string; readonly pos: number }
 type Lot1 = {
-  outline(state: State): readonly OutlineEntry[]
   parseHTML(editor: Editor, html: string): NodeJSON
 }
-type Lot1Editor = Editor & Partial<{ focusHeading(pos: number): Outcome }>
+type Lot1Editor = Editor
 /** A copy of the namespace: reading a missing export from it is `undefined`, not a build error. */
 const lot1: Partial<Lot1> = { ...core } as Partial<Lot1>
 
@@ -40,13 +37,13 @@ let announced: string[] = []
 function render(): void {
   if (!editor) return
   const state = editor.view.state
-  const entries = lot1.outline?.(state) ?? []
+  const entries = core.outline(state)
   const items = entries.map((entry) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = entry.text
     button.dataset.level = String(entry.level)
-    button.addEventListener('click', () => editor?.focusHeading?.(entry.pos))
+    button.addEventListener('click', () => editor?.focusHeading(entry.pos))
     const item = document.createElement('li')
     item.append(button)
     return item
@@ -102,10 +99,8 @@ function missing(): string[] {
   probe.id = 'probe'
   const made = core.createEditor({ mount: probe }) as Lot1Editor
   if (typeof made.setEditable !== 'function') absent.push('setEditable')
-  if (typeof made.focusHeading !== 'function') absent.push('focusHeading')
   made.destroy()
   if (!('placeholder' in core.defaultStrings)) absent.push('placeholder')
-  if (typeof lot1.outline !== 'function') absent.push('outline')
   if (typeof lot1.parseHTML !== 'function') absent.push('parseHTML')
   // The keymap option exists once an unknown command name in it is refused.
   try {

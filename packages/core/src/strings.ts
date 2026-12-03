@@ -30,6 +30,8 @@ export type Strings = {
   menuResults: (count: number) => string
   /** Announced when the menu closes. */
   menuClosed: string
+  /** Announced when `editor.focusHeading` moves the caret to a heading. */
+  headingFocused: (level: number, text: string) => string
   /** Labels of the built-in slash entries. */
   slashParagraph: string
   slashHeading: (level: number) => string
@@ -59,6 +61,7 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   menuOpened: (count: number) => `Insert menu, ${results(count)}`,
   menuResults: results,
   menuClosed: 'Menu closed',
+  headingFocused: (level: number, text: string) => `Heading ${level}: ${text}`,
   slashParagraph: 'Paragraph',
   slashHeading: (level: number) => `Heading ${level}`,
   slashBlockquote: 'Quote',

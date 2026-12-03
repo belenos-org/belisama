@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: CECILL-C
 // Assembles the editor: state, view, the editable area's accessibility and the public surface.
 import type { Node, Schema } from 'prosemirror-model'
-import { type Command, EditorState, Plugin } from 'prosemirror-state'
+import { type Command, EditorState, Plugin, TextSelection } from 'prosemirror-state'
 import { EditorView, type NodeViewConstructor } from 'prosemirror-view'
 import { guardComposition, type Outcome } from './composition.ts'
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
+import { outline } from './outline.ts'
 import { isEmptyDocument, placeholderPlugin } from './placeholder.ts'
 import { pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
@@ -111,6 +112,12 @@ export type Editor = {
    * state of a toolbar button. Throws a `ConfigurationError` for an unknown command.
    */
   can(name: string, ...args: unknown[]): boolean
+  /**
+   * Moves the caret to the start of the heading at `pos` (an `OutlineEntry`'s), focuses the
+   * editor and announces the heading politely; also in read-only mode. `refused` when no heading
+   * starts at `pos`; queued during a composition, then the same heading by its rank is chosen.
+   */
+  focusHeading(pos: number): Outcome
   /** The headless slash menu. */
   readonly menu: {
     state(): MenuState
@@ -264,6 +271,20 @@ export function createEditor(options: EditorOptions): Editor {
         menu.close(view) // the new state's plugin views never see the old one: close it first
         view.updateState(stateFor(doc))
         options.onUpdate?.(editor)
+        return true
+      })
+    },
+    focusHeading(pos) {
+      const rank = outline(view.state).findIndex((entry) => entry.pos === pos)
+      if (destroyed || rank < 0) return 'refused'
+      // A composition may move the heading: it is found again by its rank among the headings.
+      return guard.run('focusHeading', () => {
+        const entry = outline(view.state)[rank]
+        if (!entry) return false
+        const selection = TextSelection.create(view.state.doc, entry.pos + 1)
+        view.dispatch(view.state.tr.setSelection(selection).scrollIntoView())
+        view.focus()
+        announce(strings.headingFocused(entry.level, entry.text))
         return true
       })
     },

@@ -32,6 +32,7 @@ export {
 export { ConfigurationError, DocumentError } from './errors.ts'
 export type { NodeJSON } from './json.ts'
 export type { MenuItem, MenuState } from './menu.ts'
+export { type OutlineEntry, outline } from './outline.ts'
 export type {
   EmbedChoice,
   EmbedPicker,

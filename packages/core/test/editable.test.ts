@@ -14,7 +14,7 @@ import {
   type Settled,
 } from '../src/index.ts'
 import { testWindow } from './support/dom.ts'
-import { closeAll, doc, open, p, press, select, strong, text } from './support/editing.ts'
+import { closeAll, doc, open, p, press, select, strong, text, type } from './support/editing.ts'
 
 afterEach(closeAll)
 
@@ -115,6 +115,17 @@ describe('setEditable', () => {
     select(editor, 'Published')
     expect(editor.run('toggleStrong')).toBe('done')
     expect(editor.getJSON()).toEqual(doc(p(text('Published', strong), ' text')))
+  })
+
+  it('reports nothing when the state does not change, and closes an open slash menu', () => {
+    const updates: boolean[] = []
+    const editor = open(doc(p()), { onUpdate: (e) => updates.push(e.view.editable) })
+    expect(editor.setEditable(true)).toBe('done')
+    expect(updates).toEqual([])
+    type(editor, '/')
+    expect(editor.menu.state().open).toBe(true)
+    editor.setEditable(false)
+    expect(editor.menu.state().open).toBe(false)
   })
 
   it('keeps the read-only state across setJSON', () => {

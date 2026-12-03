@@ -439,6 +439,7 @@ describe('slash menu', () => {
     const strings: Strings = {
       editorLabel: '[editorlabel]',
       placeholder: '[placeholder]',
+      headingFocused: (level, title) => `[headingfocused ${level} ${title}]`,
       menuLabel: '[menulabel]',
       menuOpened: (count) => `[menuopened ${count}]`,
       menuResults: (count) => `[menuresults ${count}]`,
