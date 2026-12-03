@@ -4,13 +4,15 @@
 // and its own commands) and the browser composes dead keys itself. Prints "STEP <time> <name>"
 // before each step; with Chromium it also reads the page over the Chrome DevTools Protocol, for
 // "STATE <time> <label>: <focus> || <last block>" lines and screenshots, but never acts through it.
-// Orca's debug log has the speech with the same clock. `bun orca-drive.ts <chromium|firefox> <out>`.
+// Orca's debug log has the speech with the same clock.
+// `bun orca-drive.ts <chromium|firefox> <out> [editor|blocks]`: the editor's checks (MC-1 to MC-5),
+// or block mode and its actions menu (M6 lot 2).
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-const [browser = 'chromium', out = '.'] = process.argv.slice(2)
+const [browser = 'chromium', out = '.', scenario = 'editor'] = process.argv.slice(2)
 
 // ─── Keys: evdev codes, and the characters of a French AZERTY layout ──────────────────────────────
 const CODES: Record<string, number> = {
@@ -22,6 +24,7 @@ const CODES: Record<string, number> = {
   Shift: 42,
   Alt: 56,
   Space: 57,
+  F10: 68,
   Home: 102,
   ArrowUp: 103,
   PageUp: 104,
@@ -171,10 +174,12 @@ async function state(label: string): Promise<void> {
     returnByValue: true,
     expression: `(() => {
       const a = document.activeElement
-      const name = a ? (a.getAttribute('aria-label') || (a.textContent || '').trim().slice(0, 30)) : ''
+      const role = a && a.getAttribute('role') ? '[' + a.getAttribute('role') + (a.getAttribute('aria-disabled') ? ' disabled' : '') + '] ' : ''
+      const name = a ? role + (a.getAttribute('aria-label') || (a.textContent || '').trim().slice(0, 30)) : ''
       const blocks = [...document.querySelectorAll('.ProseMirror > *')]
       const last = blocks.at(-1)
-      return (a ? a.tagName.toLowerCase() + ' ' + name : 'none') + ' || ' + (last ? last.tagName.toLowerCase() + ' "' + last.textContent + '"' : '')
+      const live = [...document.querySelectorAll('[aria-live]')].map((r) => '"' + (r.textContent || '').slice(0, 40) + '"').join(' ')
+      return (a ? a.tagName.toLowerCase() + ' ' + name : 'none') + ' || ' + (last ? last.tagName.toLowerCase() + ' "' + last.textContent + '"' : '') + ' || live ' + live
     })()`,
   })) as { result?: { value?: string } }
   console.log(`STATE ${stamp()} ${label}: ${result.result?.value}`)
@@ -188,8 +193,32 @@ async function step(name: string, action: () => Promise<void>, settle = 1500): P
   await state(`after "${name}"`)
 }
 
-// ─── The scenario ─────────────────────────────────────────────────────────────────────────────────
+// ─── Block mode and its actions menu (M6 lot 2) ───────────────────────────────────────────────────
 await sleep(1500)
+if (scenario === 'blocks') {
+  await step('Ctrl+Home, then Tab to the editor, Ctrl+Home to its first block', async () => {
+    await press('Home', ['Control'], 900)
+    for (let i = 0; i < 4; i++) await press('Tab', [], 900)
+    await press('Home', ['Control'], 1500)
+  })
+  await step('Escape: block mode on the first block', async () => press('Escape', [], 2500))
+  await step('Shift+F10: the actions menu opens on Move up (disabled)', async () =>
+    press('F10', ['Shift'], 3000),
+  )
+  for (const item of ['Move down', 'Duplicate', 'Delete', 'Select block', 'Move up (wraps)']) {
+    await step(`Down: ${item}`, async () => press('ArrowDown', [], 2500))
+  }
+  await step('Down: Move down', async () => press('ArrowDown', [], 2500))
+  await step('Enter on Move down: the block moves to position 2', async () =>
+    press('Enter', [], 3000),
+  )
+  await step('Escape: block mode ends', async () => press('Escape', [], 2500))
+  console.log(`STEP ${stamp()} END`)
+  keys.stdin.end()
+  process.exit(0)
+}
+
+// ─── The editor's checks ──────────────────────────────────────────────────────────────────────────
 await step(
   'MC-5 A1: browse mode, Down through the start of the page, then H to the next headings',
   async () => {
