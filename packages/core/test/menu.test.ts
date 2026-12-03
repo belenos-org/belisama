@@ -460,6 +460,7 @@ describe('slash menu', () => {
       blockDeleted: (count) => `[blockdeleted ${count}]`,
       blockSelected: (at, count) => `[blockselected ${at} ${count}]`,
       blockReleased: () => '[blockreleased]',
+      blockHandle: (position, count) => `[blockhandle ${position} ${count}]`,
     }
     const { editor, renderer, announced } = menuEditor(undefined, { strings, extensions: [] })
     type(editor, '/')

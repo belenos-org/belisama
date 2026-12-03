@@ -55,6 +55,8 @@ export type Strings = {
   blockSelected: (position: number, count: number) => string
   /** Announced when block mode ends. */
   blockReleased: () => string
+  /** The name of a host's block handle (`@belisama/core/block-actions`): "Block 3 of 7: actions". */
+  blockHandle: (position: number, count: number) => string
 }
 
 const results = (count: number) =>
@@ -96,4 +98,5 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   blockDeleted: (count: number) => `Block deleted, ${count} block${count === 1 ? '' : 's'} left`,
   blockSelected: (position: number, count: number) => `Block ${position} of ${count} selected`,
   blockReleased: () => 'Block released',
+  blockHandle: (position: number, count: number) => `Block ${position} of ${count}: actions`,
 })
