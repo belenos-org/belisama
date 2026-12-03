@@ -202,4 +202,17 @@ describe('transcribeFromLugos', () => {
     await expect(transcribeFromLugos(recogniser)(audio, { signal })).rejects.toThrow(TypeError)
     expect(requests).toHaveLength(1)
   })
+
+  it("lets the options' media type replace a Blob's, and refuses a Blob without a type", async () => {
+    const { recogniser, requests } = fakeRecogniser('ok')
+    const signal = new AbortController().signal
+    const webm = new Blob([new Uint8Array([1])], { type: 'audio/webm' })
+    await transcribeFromLugos(recogniser, { mediaType: 'audio/ogg' })(webm, { signal })
+    expect(requests.map(({ mediaType }) => mediaType)).toEqual(['audio/ogg'])
+    const untyped = new Blob([new Uint8Array([1])])
+    await expect(transcribeFromLugos(recogniser)(untyped, { signal })).rejects.toThrow(
+      'give the media type of the audio (options.mediaType)',
+    )
+    expect(requests).toHaveLength(1)
+  })
 })

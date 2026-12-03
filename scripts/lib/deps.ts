@@ -257,9 +257,10 @@ export function checkGraph(
               `${dependency} must be the peer range "${WORKSPACE_PEER}", not ${JSON.stringify(range)}`,
             )
           }
-        } else if (field !== 'peerDependencies') {
-          // FR-G4: third-party runtime edges are caret ranges on the locked version; peers stay
-          // ranges of the host's choosing.
+        } else if (field !== 'peerDependencies' || dependency.startsWith('@lugos/')) {
+          // FR-G4: third-party runtime edges are caret ranges on the locked version, and so is
+          // the lugos peer (ADR 0005, amendment 11); other peers stay ranges of the host's
+          // choosing.
           const range = manifest[field]?.[dependency] ?? ''
           const version = CARET_RANGE.exec(range)?.[1]
           const lockedVersion = locked?.get(dependency)

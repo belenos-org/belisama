@@ -19,7 +19,7 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '@belisama/blocks .': 15_000,
   /** ai's own code, core excluded (ADR 0005, section 8; NFR-S2). */
   '@belisama/ai .': 8_000,
-  /** ai's lugos adapters, `@lugos/core` excluded (ADR 0005, amendment 11): 564 B measured on 2026-12-03. */
+  /** ai's lugos adapters, `@lugos/core` excluded (ADR 0005, amendment 11): 559 B measured on 2026-12-03. */
   '@belisama/ai ./lugos': 2_000,
   /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */
   './suggestions': 15_000,

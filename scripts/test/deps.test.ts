@@ -284,6 +284,34 @@ describe('checkGraph', () => {
     ])
   })
 
+  it('requires the @lugos/core peer of ai to be a caret range on the locked version (ADR 0005, amendment 11)', () => {
+    const aiGraph: Graph = {
+      packages: {
+        '@belisama/core': { belisama: [], external: [] },
+        '@belisama/ai': { belisama: ['@belisama/core'], external: [], peer: ['@lugos/core'] },
+      },
+    }
+    const ai = (range: string): WorkspacePackage => ({
+      name: '@belisama/ai',
+      manifest: {
+        peerDependencies: { '@belisama/core': 'workspace:^', '@lugos/core': range },
+        peerDependenciesMeta: { '@lugos/core': { optional: true } },
+      },
+      files: [{ path: 'src/lugos.ts', content: "import type { ModelPort } from '@lugos/core'" }],
+    })
+    const locked = new Map([['@lugos/core', '0.10.0']])
+    const reasons = (range: string, lock: ReadonlyMap<string, string> | undefined = locked) =>
+      checkGraph(aiGraph, [core(), ai(range)], lock).map((v) => v.reason)
+    expect(reasons('^0.10.0')).toEqual([])
+    expect(reasons('>=0.9.0')).toEqual([
+      '@lugos/core must be a caret range on the locked version, not ">=0.9.0"',
+    ])
+    expect(reasons('^0.9.0')).toEqual([
+      '@lugos/core must start at the version locked in bun.lock, "^0.10.0", not "^0.9.0"',
+    ])
+    expect(reasons('^0.9.0', new Map())).toEqual(['@lugos/core is not locked in bun.lock'])
+  })
+
   it('refuses an import of a package that is not an allowed edge', () => {
     const files = [{ path: 'src/index.ts', content: "export * from '@belisama/blocks'" }]
     expect(checkGraph(graph, [core({ files }), blocks()])).toEqual([
