@@ -599,6 +599,19 @@ describe('M6-T19-2: the mark follows the handle', () => {
     expect(targeted(editor)).toEqual([2])
   })
 
+  it('M6-T19-2: deleting the previewed last block marks no other block until the handle moves', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Delta', 1)
+    flush()
+    blockActions(editor).preview(true)
+    expect(targeted(editor)).toEqual([3])
+    expect(editor.run('deleteBlock')).toBe('done')
+    expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie'])
+    expect(targeted(editor)).toEqual([])
+    flush()
+    expect(targeted(editor)).toEqual([2]) // the handle's block now: the selection's
+  })
+
   it('M6-T19-2: removed when the handle state is null, in read-only; not back with editing', () => {
     const { editor, states, flush } = harness(four())
     flush()
