@@ -34,9 +34,6 @@ import { type Keys, keysOf } from './support/journeys.ts'
 
 /** The tasks of M6's second lot whose journeys are expected to fail until they are done. */
 const PENDING = new Set<string>([
-  'M6-T9',
-  'M6-T10',
-  'M6-T11',
   'M6-T12',
   'M6-T13',
   'M6-T14',
