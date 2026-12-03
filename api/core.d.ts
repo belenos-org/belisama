@@ -1,4 +1,23 @@
 // SPDX-License-Identifier: CECILL-C
+// block-actions.d.ts
+import type { Node } from 'prosemirror-model';
+import type { Editor, Feature } from './editor.ts';
+export type BlockActionsOptions = {
+    /** Whether a block may be moved, duplicated or deleted; every block by default. */
+    readonly movable?: (node: Node) => boolean;
+};
+/** What `blockActions(editor)` returns; the actions menu and the handle add to it (ADR 0009). */
+export type BlockActionsController = Readonly<Record<never, never>>;
+/**
+ * The block-actions feature for `createEditor({ features })`: block mode's state and the block
+ * commands. No key is bound yet.
+ */
+export declare function blockActionsFeature(options?: BlockActionsOptions): Feature;
+/**
+ * The block actions of an editor created with `blockActionsFeature()`. Throws a
+ * `ConfigurationError` without the feature.
+ */
+export declare function blockActions(editor: Editor): BlockActionsController;
 // builtins.d.ts
 import { type Definition } from './definitions.ts';
 /** The schema options of `createEditor` that shape the built-in definitions. */
@@ -688,6 +707,16 @@ export type Strings = {
     suggestionsApplied: (count: number) => string;
     suggestionsIgnored: (count: number) => string;
     suggestionsStale: (count: number) => string;
+    /** Announced by the block commands (`@belisama/core/block-actions`); positions count from 1. */
+    blockMoved: (position: number, count: number) => string;
+    /** Announced when a move is refused at the first (`up`) or the last (`down`) block. */
+    blockNotMoved: (direction: 'up' | 'down') => string;
+    blockDuplicated: (position: number, count: number) => string;
+    /** `count`: the blocks left. */
+    blockDeleted: (count: number) => string;
+    blockSelected: (position: number, count: number) => string;
+    /** Announced when block mode ends. */
+    blockReleased: () => string;
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;
