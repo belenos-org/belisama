@@ -9,6 +9,7 @@ import {
   type Graph,
   isAiDependency,
   lockedVersions,
+  lugosCycles,
   scanWorkspace,
   specifiersOf,
   validateGraph,
@@ -78,7 +79,7 @@ describe('the repository graph', () => {
     expect(repository.packages['@belisama/vue']?.peer).toEqual(['vue'])
   })
 
-  it('FR-AI5: ai has one edge, to core, and no third-party package: no @lugos/*, no AI SDK', () => {
+  it('FR-AI5: ai depends on core and on @lugos/core as an optional peer only, no AI SDK (ADR 0005, amendment 11)', () => {
     const root = resolve(import.meta.dirname, '../..')
     const repository = JSON.parse(
       readFileSync(join(root, 'dependency-graph.json'), 'utf8'),
@@ -86,10 +87,15 @@ describe('the repository graph', () => {
     expect(repository.packages['@belisama/ai']).toEqual({
       belisama: ['@belisama/core'],
       external: [],
+      peer: ['@lugos/core'],
     })
     const manifest = JSON.parse(readFileSync(join(root, 'packages/ai/package.json'), 'utf8'))
     expect([manifest.dependencies, manifest.optionalDependencies]).toEqual([undefined, undefined])
-    expect(manifest.peerDependencies).toEqual({ '@belisama/core': 'workspace:^' })
+    expect(manifest.peerDependencies).toEqual({
+      '@belisama/core': 'workspace:^',
+      '@lugos/core': '^0.9.0',
+    })
+    expect(manifest.peerDependenciesMeta).toEqual({ '@lugos/core': { optional: true } })
     expect([manifest.private, manifest.sideEffects, manifest.license]).toEqual([
       true,
       false,
@@ -118,16 +124,22 @@ describe('validateGraph', () => {
     ])
   })
 
-  it('refuses @lugos/* in any other package until the AI package has its ADR', () => {
+  it('allows @lugos/core only as a peer of the AI package (ADR 0005, amendment 11)', () => {
     const planted: Graph = {
-      packages: { '@belisama/other': { belisama: [], external: ['@lugos/core'] } },
-    }
-    expect(validateGraph(planted)).toEqual([
-      {
-        package: '@belisama/other',
-        reason: 'the graph allows @lugos/core: only the AI package may, after its ADR',
+      packages: {
+        '@belisama/ai': { belisama: [], external: ['@lugos/core'], peer: ['@lugos/agents'] },
+        '@belisama/other': { belisama: [], external: [], peer: ['@lugos/core'] },
       },
+    }
+    expect(validateGraph(planted).map((v) => `${v.package}: ${v.reason}`)).toEqual([
+      '@belisama/ai: the graph allows @lugos/core: only @belisama/ai may, and only @lugos/core as a peer (ADR 0005, amendment 11)',
+      '@belisama/ai: the graph allows @lugos/agents: only @belisama/ai may, and only @lugos/core as a peer (ADR 0005, amendment 11)',
+      '@belisama/other: the graph allows @lugos/core: only @belisama/ai may, and only @lugos/core as a peer (ADR 0005, amendment 11)',
     ])
+    const allowed: Graph = {
+      packages: { '@belisama/ai': { belisama: [], external: [], peer: ['@lugos/core'] } },
+    }
+    expect(validateGraph(allowed)).toEqual([])
   })
 
   it('refuses a third-party edge of core that is not a prosemirror-* module', () => {
@@ -238,6 +250,66 @@ describe('checkGraph', () => {
       '@belisama/vue: test/a.test.ts imports @lugos/core: @belisama/vue must stay free of lugos and AI SDKs',
       '@belisama/vue: src/A.vue imports openai: @belisama/vue must stay free of lugos and AI SDKs',
     ])
+  })
+
+  it('requires the @lugos/core peer of ai to be optional, and only src/lugos.ts to import it (ADR 0005, amendment 11)', () => {
+    const aiGraph: Graph = {
+      packages: {
+        '@belisama/core': { belisama: [], external: [] },
+        '@belisama/ai': { belisama: ['@belisama/core'], external: [], peer: ['@lugos/core'] },
+      },
+    }
+    const ai = (manifest: WorkspacePackage['manifest'], files: WorkspacePackage['files']) => ({
+      name: '@belisama/ai',
+      manifest: {
+        peerDependencies: { '@belisama/core': 'workspace:^', '@lugos/core': '^0.9.0' },
+        ...manifest,
+      },
+      files,
+    })
+    const lugos = { path: 'src/lugos.ts', content: "import type { ModelPort } from '@lugos/core'" }
+    const meta = { peerDependenciesMeta: { '@lugos/core': { optional: true } } }
+    expect(checkGraph(aiGraph, [core(), ai(meta, [lugos])])).toEqual([])
+    const violations = checkGraph(aiGraph, [
+      core(),
+      ai({}, [
+        lugos,
+        { path: 'src/index.ts', content: "export type { ModelPort } from '@lugos/core'" },
+        { path: 'test/lugos.test.ts', content: "import type { ModelPort } from '@lugos/core'" },
+      ]),
+    ])
+    expect(violations.map((v) => `${v.package}: ${v.reason}`)).toEqual([
+      '@belisama/ai: @lugos/core must be an optional peer (peerDependenciesMeta), so that a host without lugos can install @belisama/ai',
+      '@belisama/ai: src/index.ts imports @lugos/core: only src/lugos.ts, the ./lugos entry, may',
+    ])
+  })
+
+  it('requires the @lugos/core peer of ai to be a caret range on the locked version (ADR 0005, amendment 11)', () => {
+    const aiGraph: Graph = {
+      packages: {
+        '@belisama/core': { belisama: [], external: [] },
+        '@belisama/ai': { belisama: ['@belisama/core'], external: [], peer: ['@lugos/core'] },
+      },
+    }
+    const ai = (range: string): WorkspacePackage => ({
+      name: '@belisama/ai',
+      manifest: {
+        peerDependencies: { '@belisama/core': 'workspace:^', '@lugos/core': range },
+        peerDependenciesMeta: { '@lugos/core': { optional: true } },
+      },
+      files: [{ path: 'src/lugos.ts', content: "import type { ModelPort } from '@lugos/core'" }],
+    })
+    const locked = new Map([['@lugos/core', '0.10.0']])
+    const reasons = (range: string, lock: ReadonlyMap<string, string> | undefined = locked) =>
+      checkGraph(aiGraph, [core(), ai(range)], lock).map((v) => v.reason)
+    expect(reasons('^0.10.0')).toEqual([])
+    expect(reasons('>=0.9.0')).toEqual([
+      '@lugos/core must be a caret range on the locked version, not ">=0.9.0"',
+    ])
+    expect(reasons('^0.9.0')).toEqual([
+      '@lugos/core must start at the version locked in bun.lock, "^0.10.0", not "^0.9.0"',
+    ])
+    expect(reasons('^0.9.0', new Map())).toEqual(['@lugos/core is not locked in bun.lock'])
   })
 
   it('refuses an import of a package that is not an allowed edge', () => {
@@ -528,5 +600,34 @@ describe('lockedVersions', () => {
       ['@biomejs/biome', '2.6.9'],
       ['prosemirror-model', '1.25.13'],
     ])
+  })
+})
+
+describe('lugosCycles (ADR 0005, amendment 11: lugos never depends on belisama)', () => {
+  it('names each locked @lugos/* package that lists an @belisama/* package, in any dependency field', () => {
+    const lock = [
+      '{',
+      '  "packages": {',
+      '    "@lugos/core": ["@lugos/core@0.9.0", "", { "dependencies": { "@standard-schema/spec": "1.1.0" } }, "sha512-a"],',
+      '    "@lugos/hitl": ["@lugos/hitl@0.9.0", "", { "peerDependencies": { "@belisama/core": "^0.1.0" } }, "sha512-b"],',
+      '    "@lugos/x/@belisama/ai": ["@belisama/ai@0.1.0", "", {}, "sha512-c"],',
+      '    "other": ["other@1.0.0", "", { "dependencies": { "@belisama/core": "^0.1.0" } }, "sha512-d"],',
+      '  }',
+      '}',
+    ].join('\n')
+    expect(lugosCycles(lock)).toEqual([
+      {
+        package: '@lugos/hitl',
+        reason: 'lists @belisama/core: lugos must never depend on belisama',
+      },
+      { package: '@lugos/x', reason: 'lists @belisama/ai: lugos must never depend on belisama' },
+    ])
+  })
+
+  it('finds none in the repository lockfile', () => {
+    const root = resolve(import.meta.dirname, '../..')
+    const lock = readFileSync(join(root, 'bun.lock'), 'utf8')
+    expect(lockedVersions(lock).get('@lugos/core')).toBe('0.9.0')
+    expect(lugosCycles(lock)).toEqual([])
   })
 })

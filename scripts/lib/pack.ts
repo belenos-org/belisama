@@ -17,6 +17,7 @@ export type PackedManifest = {
   scripts?: Record<string, string>
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>
   optionalDependencies?: Record<string, string>
 }
 /** A tarball read in memory: its manifest and its text files, by path under `package/`. */
@@ -256,4 +257,48 @@ export function releasedPackages(config: unknown): ReadonlySet<string> {
   const fixed = (config as { fixed?: unknown } | null)?.fixed
   const groups = Array.isArray(fixed) ? fixed.filter((group) => Array.isArray(group)) : []
   return new Set(groups.flat().filter((name): name is string => typeof name === 'string'))
+}
+
+/**
+ * What a host that installs no optional peer can use (ADR 0005, amendment 11): the optional peers
+ * of the package, and its entries whose export files import none of them. The scratch consumer of
+ * check-pack imports and type-checks these entries with the optional peers absent.
+ */
+export function bareEntries({ manifest, files }: Packed): {
+  optional: string[]
+  entries: string[]
+} {
+  const optional = Object.keys(manifest.peerDependencies ?? {}).filter(
+    (dependency) => manifest.peerDependenciesMeta?.[dependency]?.optional === true,
+  )
+  const exports = manifest.exports
+  const byKey = (exports !== null && typeof exports === 'object' ? exports : {}) as Record<
+    string,
+    unknown
+  >
+  const importsOptional = (key: string) =>
+    exportTargets(byKey[key]).some(({ target }) => {
+      const path = target.replace(/^\.\//, '')
+      return specifiersOf(path, files.get(path) ?? '').some((specifier) =>
+        optional.includes(packageOf(specifier)),
+      )
+    })
+  const entries = consumerEntries(manifest).filter((entry) => {
+    const key = entry === manifest.name ? '.' : `./${entry.slice(`${manifest.name}/`.length)}`
+    return !importsOptional(key)
+  })
+  return { optional, entries }
+}
+
+/** A package's main entry never needs an optional peer (ADR 0005, amendment 11). */
+export function checkBareMain(tarball: Packed): PackViolation[] {
+  const name = tarball.manifest.name ?? '(unnamed)'
+  const { optional, entries } = bareEntries(tarball)
+  if (!consumerEntries(tarball.manifest).includes(name) || entries.includes(name)) return []
+  return [
+    {
+      package: name,
+      reason: `the main entry imports an optional peer (${optional.join(', ')}): a host without it could not import ${name}`,
+    },
+  ]
 }

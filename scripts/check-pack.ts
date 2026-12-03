@@ -3,7 +3,9 @@
 // the tool that rewrites `workspace:` ranges for publication (decision of 2026-12-01), checks
 // each tarball (scripts/lib/pack.ts), then installs the tarballs in a scratch consumer that sees
 // only the declared dependencies, imports every entry with no DOM, and type-checks a consumer
-// under the `nodenext` and `bundler` resolutions with skipLibCheck off. Exits 1 on any failure.
+// under the `nodenext` and `bundler` resolutions with skipLibCheck off; a second consumer, without
+// the optional peers (@lugos/core, ADR 0005, amendment 11), does the same for every entry that does
+// not import one, and each package's main entry must be such an entry. Exits 1 on any failure.
 // It spawns `bun`, so it runs in the Bun image, offline. `--release` adds the rules of a release
 // (ADR 0006, section 1: a version, not private, a changelog; section 7, note of 2026-12-02: every
 // @belisama dependency released beside at the same version, exporting the sub-paths imported) and
@@ -26,6 +28,8 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import {
+  bareEntries,
+  checkBareMain,
   checkLockstep,
   checkPacked,
   checkReleaseDependencies,
@@ -95,79 +99,113 @@ try {
   }
   failures.push(
     ...packed.flatMap((tarball) => checkPacked(tarball, { release })),
+    ...packed.flatMap(checkBareMain),
     ...checkLockstep(packed),
     ...(release ? checkReleaseDependencies(packed) : []),
   )
 
-  // A consumer that sees the tarballs and, beside them, only what their manifests declare.
-  const consumer = join(scratch, 'consumer')
-  const modules = join(consumer, 'node_modules')
-  mkdirSync(modules, { recursive: true })
-  const ours = new Set(packed.map(({ manifest }) => manifest.name))
-  for (const [index, { manifest, files }] of packed.entries()) {
-    for (const [file, content] of files) {
-      const target = join(modules, manifest.name ?? '', file)
-      mkdirSync(dirname(target), { recursive: true })
-      writeFileSync(target, content)
+  // A consumer that sees the tarballs and, beside them, only what their manifests declare,
+  // leaving out the dependencies in `absent`.
+  const consumerOf = (directory: string, absent: ReadonlySet<string>): string => {
+    const consumer = join(scratch, directory)
+    const modules = join(consumer, 'node_modules')
+    mkdirSync(modules, { recursive: true })
+    const ours = new Set(packed.map(({ manifest }) => manifest.name))
+    for (const [index, { manifest, files }] of packed.entries()) {
+      for (const [file, content] of files) {
+        const target = join(modules, manifest.name ?? '', file)
+        mkdirSync(dirname(target), { recursive: true })
+        writeFileSync(target, content)
+      }
+      const external = { ...manifest.dependencies, ...manifest.peerDependencies }
+      for (const dependency of Object.keys(external)) {
+        const link = join(modules, dependency)
+        if (ours.has(dependency) || absent.has(dependency) || existsSync(link)) continue
+        mkdirSync(dirname(link), { recursive: true })
+        // Installs are isolated: each package sees its own dependencies in its node_modules.
+        symlinkSync(
+          realpathSync(join(directories[index] ?? root, 'node_modules', dependency)),
+          link,
+        )
+      }
     }
-    const external = { ...manifest.dependencies, ...manifest.peerDependencies }
-    for (const dependency of Object.keys(external)) {
-      const link = join(modules, dependency)
-      if (ours.has(dependency) || existsSync(link)) continue
-      mkdirSync(dirname(link), { recursive: true })
-      // Installs are isolated: each package sees its own dependencies in its node_modules.
-      symlinkSync(realpathSync(join(directories[index] ?? root, 'node_modules', dependency)), link)
-    }
-  }
-  const entries = packed.flatMap(({ manifest }) => consumerEntries(manifest))
-  writeFileSync(join(consumer, 'package.json'), '{"type":"module","private":true}\n')
-
-  const imported = run(
-    'bun',
-    ['-e', `for (const entry of ${JSON.stringify(entries)}) await import(entry)`],
-    consumer,
-  )
-  if (imported.status !== 0) {
-    failures.push({
-      package: 'consumer',
-      reason: `importing ${entries.join(', ')} failed:\n${imported.stderr}`,
-    })
+    writeFileSync(join(consumer, 'package.json'), '{"type":"module","private":true}\n')
+    return consumer
   }
 
-  writeFileSync(
-    join(consumer, 'index.ts'),
-    entries.map((entry, index) => `export * as entry${index} from '${entry}'\n`).join(''),
-  )
-  const tsc = join(root, 'node_modules/typescript/bin/tsc')
-  for (const [module, moduleResolution] of [
-    ['nodenext', 'nodenext'],
-    ['esnext', 'bundler'],
-  ] as const) {
-    const config = `tsconfig.${moduleResolution}.json`
-    writeFileSync(
-      join(consumer, config),
-      JSON.stringify({
-        compilerOptions: {
-          module,
-          moduleResolution,
-          target: 'es2022',
-          lib: ['es2023', 'dom', 'dom.iterable'],
-          strict: true,
-          exactOptionalPropertyTypes: true,
-          noEmit: true,
-          skipLibCheck: false,
-          types: [],
-        },
-        files: ['index.ts'],
-      }),
+  // Imports every entry with no DOM, then type-checks them under both resolutions.
+  const checkConsumer = (consumer: string, entries: readonly string[], label: string) => {
+    const imported = run(
+      'bun',
+      ['-e', `for (const entry of ${JSON.stringify(entries)}) await import(entry)`],
+      consumer,
     )
-    const checked = run('bun', [tsc, '-p', config], consumer)
-    if (checked.status !== 0) {
+    if (imported.status !== 0) {
       failures.push({
-        package: 'consumer',
-        reason: `type-checking under ${moduleResolution} failed:\n${checked.stdout}${checked.stderr}`,
+        package: label,
+        reason: `importing ${entries.join(', ')} failed:\n${imported.stderr}`,
       })
     }
+    writeFileSync(
+      join(consumer, 'index.ts'),
+      entries.map((entry, index) => `export * as entry${index} from '${entry}'\n`).join(''),
+    )
+    const tsc = join(root, 'node_modules/typescript/bin/tsc')
+    for (const [module, moduleResolution] of [
+      ['nodenext', 'nodenext'],
+      ['esnext', 'bundler'],
+    ] as const) {
+      const config = `tsconfig.${moduleResolution}.json`
+      writeFileSync(
+        join(consumer, config),
+        JSON.stringify({
+          compilerOptions: {
+            module,
+            moduleResolution,
+            target: 'es2022',
+            lib: ['es2023', 'dom', 'dom.iterable'],
+            strict: true,
+            exactOptionalPropertyTypes: true,
+            noEmit: true,
+            skipLibCheck: false,
+            types: [],
+          },
+          files: ['index.ts'],
+        }),
+      )
+      const checked = run('bun', [tsc, '-p', config], consumer)
+      if (checked.status !== 0) {
+        failures.push({
+          package: label,
+          reason: `type-checking under ${moduleResolution} failed:\n${checked.stdout}${checked.stderr}`,
+        })
+      }
+    }
+  }
+
+  const entries = packed.flatMap(({ manifest }) => consumerEntries(manifest))
+  checkConsumer(consumerOf('consumer', new Set()), entries, 'consumer')
+
+  // A host that installs no optional peer, such as @lugos/core (ADR 0005, amendment 11): every
+  // entry that does not import one still installs, imports and type-checks.
+  const bare = packed.map(bareEntries)
+  const optional = new Set(bare.flatMap(({ optional }) => optional))
+  const bareImports = bare.flatMap(({ entries }) => entries)
+  if (optional.size > 0) {
+    const consumer = consumerOf('consumer-without-optional-peers', optional)
+    for (const dependency of optional) {
+      const found = run('bun', ['-e', `await import(${JSON.stringify(dependency)})`], consumer)
+      if (found.status === 0) {
+        failures.push({
+          package: 'consumer-without-optional-peers',
+          reason: `${dependency} resolves, so the check would prove nothing`,
+        })
+      }
+    }
+    checkConsumer(consumer, bareImports, 'consumer-without-optional-peers')
+    console.log(
+      `pack: without ${[...optional].join(', ')}: ${bareImports.join(', ')} imported and type-checked`,
+    )
   }
 
   // Only tarballs that passed every check leave the scratch directory.

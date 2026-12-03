@@ -20,6 +20,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./lugos": {
+      "types": "./dist/lugos.d.ts",
+      "default": "./dist/lugos.js"
     }
   },
   "files": [
@@ -31,6 +35,12 @@
     "LICENSE.fr"
   ],
   "peerDependencies": {
-    "@belisama/core": "workspace:^"
+    "@belisama/core": "workspace:^",
+    "@lugos/core": "^0.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@lugos/core": {
+      "optional": true
+    }
   }
 }

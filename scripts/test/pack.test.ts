@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import {
+  bareEntries,
+  checkBareMain,
   checkLockstep,
   checkPacked,
   checkReleaseDependencies,
@@ -262,6 +264,61 @@ describe('consumerEntries', () => {
         exports: { '.': {}, './markdown': {}, './html': {}, './style.css': './dist/style.css' },
       }),
     ).toEqual(['@belisama/core', '@belisama/core/markdown', '@belisama/core/html'])
+  })
+})
+
+describe('bareEntries (ADR 0005, amendment 11)', () => {
+  const ai = (lugosTypes: string, indexScript = "export * from './ports.js'\n"): Packed => ({
+    manifest: {
+      name: '@belisama/ai',
+      exports: {
+        '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+        './lugos': { types: './dist/lugos.d.ts', default: './dist/lugos.js' },
+      },
+      peerDependencies: { '@belisama/core': '^0.1.0', '@lugos/core': '^0.9.0' },
+      peerDependenciesMeta: { '@lugos/core': { optional: true } },
+    },
+    files: new Map([
+      ['dist/index.js', indexScript],
+      ['dist/index.d.ts', "export type { AskPort } from './ports.js'\n"],
+      ['dist/lugos.js', 'export const askFromLugos = () => {}\n'],
+      ['dist/lugos.d.ts', lugosTypes],
+    ]),
+  })
+
+  it('leaves out the optional peers and the entries whose files import one', () => {
+    expect(bareEntries(ai("import type { ModelPort } from '@lugos/core'\n"))).toEqual({
+      optional: ['@lugos/core'],
+      entries: ['@belisama/ai'],
+    })
+  })
+
+  it('keeps an entry that names no optional peer, and leaves a package without one whole', () => {
+    expect(bareEntries(ai('export declare const askFromLugos: () => void\n'))).toEqual({
+      optional: ['@lugos/core'],
+      entries: ['@belisama/ai', '@belisama/ai/lugos'],
+    })
+    expect(bareEntries(ai('', "import { x } from '@lugos/core'\n"))).toEqual({
+      optional: ['@lugos/core'],
+      entries: ['@belisama/ai/lugos'],
+    })
+    expect(
+      bareEntries({
+        manifest: { name: '@belisama/core', exports: { '.': './dist/index.js' } },
+        files: new Map([['dist/index.js', "import 'prosemirror-model'\n"]]),
+      }),
+    ).toEqual({ optional: [], entries: ['@belisama/core'] })
+  })
+
+  it('refuses a main entry that imports an optional peer: a host without it could not import the package', () => {
+    expect(checkBareMain(ai("import type { ModelPort } from '@lugos/core'\n"))).toEqual([])
+    expect(checkBareMain(ai('', "import { x } from '@lugos/core'\n"))).toEqual([
+      {
+        package: '@belisama/ai',
+        reason:
+          'the main entry imports an optional peer (@lugos/core): a host without it could not import @belisama/ai',
+      },
+    ])
   })
 })
 
