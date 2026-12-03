@@ -77,10 +77,14 @@ export type HandleDeps = {
     /** Whether the actions menu is open: the handle's `aria-expanded`. */
     readonly expanded: (state: EditorState) => boolean;
 };
-/** The drop indicator's target and the previewed block's index. */
+/** The drop indicator's target and the previewed block: its position and its node. */
 type Shown = {
     readonly target: Target;
-    readonly preview: number | null;
+    readonly preview: Previewed | null;
+};
+type Previewed = {
+    readonly pos: number;
+    readonly node: Node;
 };
 /** The handle's plugin: its state, the indicator's and the preview's decorations and the drop. */
 export declare function handlePlugin(context: FeatureContext, options: HandleOptions, deps: HandleDeps): Plugin<Shown>;
