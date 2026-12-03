@@ -34,6 +34,13 @@ describe('the keymap option', () => {
     expect(editor.getJSON()).toEqual(doc(p('one ', text('two', em))))
   })
 
+  it("replaces core's binding: when the host's command does not apply, core's does not run either", () => {
+    const editor = open(words, { keymap: { 'Mod-b': ['setHeading', 9] } })
+    select(editor, 'two')
+    expect(press(editor, { key: 'b', mod: true })).toBe(false)
+    expect(editor.getJSON()).toEqual(words)
+  })
+
   it("with false, removes core's binding and leaves the key to the browser; other keys stay", () => {
     const editor = open(words, { keymap: { 'Mod-b': false, Enter: false } })
     select(editor, 'two')

@@ -89,9 +89,15 @@ function missing(): string[] {
   const absent: string[] = []
   const probe = document.createElement('div')
   probe.id = 'probe'
-  const made = core.createEditor({ mount: probe })
-  if (typeof made.setEditable !== 'function') absent.push('setEditable')
-  made.destroy()
+  const made = core.createEditor({ mount: probe }) as unknown as Record<string, unknown>
+  for (const part of ['setEditable', 'focusHeading']) {
+    if (typeof made[part] !== 'function') absent.push(part)
+  }
+  ;(made as unknown as Editor).destroy()
+  const exports: Record<string, unknown> = { ...core }
+  for (const part of ['countText', 'outline', 'parseHTML']) {
+    if (typeof exports[part] !== 'function') absent.push(part)
+  }
   if (!('placeholder' in core.defaultStrings)) absent.push('placeholder')
   // The keymap option exists once an unknown command name in it is refused.
   try {

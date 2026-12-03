@@ -43,6 +43,8 @@ describe('countText', () => {
     expect(one('日本語を書く')).toEqual({ words: 6, characters: 6 })
     expect(one('ラーメンを食べた。')).toEqual({ words: 8, characters: 9 })
     expect(one('東京Tower')).toEqual({ words: 3, characters: 7 })
+    // Half-width katakana and its prolonged sound and voiced marks (カード).
+    expect(one('ｶｰﾄﾞ')).toEqual({ words: 3, characters: 3 })
     // が written as か and a combining voiced sound mark: one character, one word.
     expect(one('か\u3099')).toEqual({ words: 1, characters: 1 })
   })

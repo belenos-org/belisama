@@ -13,14 +13,16 @@ export type TextCount = {
 }
 
 /** Characters of scripts written without spaces between words, counted one word each. */
-const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc]/gu
+const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc\uff70]/gu
+/** Half-width voiced sound marks: letters that extend the character before them, as U+3099 does. */
+const VOICED = /[\uff9e\uff9f]/gu
 const WORDLIKE = /[\p{L}\p{N}]/u
 const LINE = '\n'
 
 function wordsOf(text: string): number {
   let words = 0
   for (const run of text.split(/\s+/u)) {
-    const rest = run.replace(EAST_ASIAN, () => {
+    const rest = run.replace(VOICED, '').replace(EAST_ASIAN, () => {
       words++
       return ' '
     })

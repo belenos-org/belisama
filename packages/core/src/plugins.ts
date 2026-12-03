@@ -90,7 +90,9 @@ export function pluginsOf(
   const base = { ...baseKeymap, Enter: outsideIsolating(baseKeymap.Enter as Command) }
   const handlers = [FRAME_KEYS, keys, base].map((map) => keydownHandler(map))
   const hosted = keydownHandler(host.bindings)
-  const freed = keydownHandler(Object.fromEntries(host.freed.map((key) => [key, () => true])))
+  // A key the host binds is the host's: when its command does not apply, core's does not run.
+  const owned = [...host.freed, ...Object.keys(host.bindings)]
+  const freed = keydownHandler(Object.fromEntries(owned.map((key) => [key, () => true])))
   // Keys that belong to a composition are left to the input method (FR-I2): prosemirror-view only
   // filters them once it has seen compositionstart.
   const keyboard = new Plugin({

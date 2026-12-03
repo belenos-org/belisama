@@ -168,7 +168,8 @@ const editor = createEditor({
 })
 ```
 
-- A name is any command `editor.run` knows: the built-in commands above, the definitions' and the features' commands. The host's keys run before core's own, so a key core binds can be bound to another command; an open slash menu's keys (arrows, Enter, Tab, Escape) still come first.
+- A name is any command `editor.run` knows: the built-in commands above, the definitions' and the features' commands. The host's keys run before core's own and replace them: when the host's command does not apply, core's binding of that key does not run either, and the key goes on to the browser. An open slash menu's keys (arrows, Enter, Tab, Escape), and the `handleKeyDown` of a feature's plugins, still come first.
+- The arguments are given to the command's factory once, when the editor is created; a command whose arguments are invalid does not apply. A key name is checked as prosemirror-keymap reads it: an unknown modifier is refused, an unknown base key is a key that never comes.
 - `false` removes core's binding of that key, frame keys (undo, redo) and ProseMirror's base keys included; the event is not handled, so the browser and the host's own listeners receive it.
 - Like core's keys, they do nothing during a composition and in read-only mode.
 - An unknown command name, a binding of another kind, or a key name prosemirror-keymap refuses (an unknown modifier) is a `ConfigurationError` that names the key, before the DOM is touched.
@@ -531,7 +532,7 @@ show(`${words} words, ${characters} characters`)
 ```
 
 - **Characters** are what a reader sees as one character: extended grapheme clusters (Unicode UAX #29), so `é` written with a combining accent, a flag or a family emoji is one. Spaces count, as in a press count of characters with spaces; line breaks and the boundaries between blocks do not.
-- **Words** are runs of text between white space (no-break spaces included) that hold a letter or a digit, so `l’été` and `c’est-à-dire` are one word each, and `!` or `—` alone is none. Each Han, Hiragana or Katakana character is one word, as word processors count Chinese and Japanese. Words never join across blocks or line breaks.
+- **Words** are runs of text between white space (no-break spaces included) that hold a letter or a digit, so `l’été` and `c’est-à-dire` are one word each, and `!` or `—` alone is none. Each Han, Hiragana or Katakana character is one word, as word processors count Chinese and Japanese; so is the prolonged sound mark `ー` (and its half-width form), while a voiced sound mark belongs to the character before it. Words never join across blocks or line breaks.
 - The result does not depend on the runtime: no dictionary segmentation (ICU's depends on its version), and the grapheme rules of Unicode 17 give the same clusters in Bun, Node and Chromium (all 766 cases of `GraphemeBreakTest.txt`, measured). A runtime without `Intl.Segmenter` counts code points.
 - Limit: Thai, Lao, Khmer and Myanmar text, written without spaces between words, counts one word per run.
 - Every textblock counts, nested ones included (a list item, a quote, a figure's caption); an inline leaf node counts its `leafText` if its specification has one, and is otherwise a word boundary.
