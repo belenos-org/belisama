@@ -199,6 +199,13 @@ describe('M6-T12-3: compositions', () => {
     compose(editor, 'compositionend')
     expect(texts(editor)).toEqual(['Alpha', 'Bréavo', 'Charlie', 'Delta'])
   })
+  it('M6-T12-3: a key flagged as composing is the input method’s: it does not end block mode', () => {
+    const { editor, said } = inBlockMode()
+    expect(press(editor, { key: 'ArrowLeft', isComposing: true })).toBe(false)
+    expect(press(editor, { key: 'Enter', isComposing: true })).toBe(false)
+    expect(marked(editor)).toEqual([1])
+    expect(said).toEqual([])
+  })
 })
 
 describe('M6-T12-4: Mod-Shift-arrows', () => {

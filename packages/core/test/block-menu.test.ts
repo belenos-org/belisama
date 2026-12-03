@@ -136,6 +136,19 @@ describe('M6-T13-1: opening the menu', () => {
     expect(pushed.every((state) => !state.open)).toBe(true)
   })
 
+  it('M6-T13-1: the menu does not open during a composition', () => {
+    const { editor, actions, said } = editorWith()
+    select(editor, 'Bravo', 2)
+    editor.view.dom.dispatchEvent(
+      new testWindow.CompositionEvent('compositionstart', { bubbles: true }) as unknown as Event,
+    )
+    expect(editor.view.composing).toBe(true)
+    expect(actions.open(1)).toBe(false)
+    expect(actions.state().open).toBe(false)
+    expect(marked(editor)).toEqual([])
+    expect(said).toEqual([])
+  })
+
   it('M6-T13-1: Shift-F10 and ContextMenu open the menu and prevent the browser menu', () => {
     const { editor, actions } = editorWith()
     select(editor, 'Charlie', 1)

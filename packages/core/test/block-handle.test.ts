@@ -276,6 +276,19 @@ describe('M6-T14-1: the handle state', () => {
     flush()
     expect(states).toHaveLength(before)
   })
+
+  it.each([
+    ['pointermove', () => pointer(300, TOP + 10)],
+    ['scroll', () => fire(document, 'scroll')],
+    ['resize', () => fire(document.defaultView as unknown as EventTarget, 'resize')],
+  ])('M6-T14-1: after destroy, a %s schedules nothing', (_name, event) => {
+    const scheduled: (() => void)[] = []
+    const { editor } = harness(four(), { schedule: (run) => scheduled.push(run) })
+    for (const run of scheduled.splice(0)) run()
+    editor.destroy()
+    event()
+    expect(scheduled).toHaveLength(0)
+  })
 })
 
 describe('M6-T14-1: the handle follows the actions menu', () => {
