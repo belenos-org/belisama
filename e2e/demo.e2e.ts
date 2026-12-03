@@ -1607,6 +1607,34 @@ describe('M6-T16: block actions in the demo (1280 × 800)', () => {
     expect(tops(await json())[0]).toBe('heading')
   })
 
+  it('M6-T19-5: hovering or focusing the handle outlines the block it moves, dashed; leaving or blurring it removes the outline', async () => {
+    const targeted = () =>
+      page.evaluate<string>(
+        "[...document.querySelector('.belisama-editor').children].flatMap((child, index) => child.classList.contains('belisama-block-targeted') ? [index] : []).join()",
+      )
+    await page.hover(await blockCentre('belisama demo'))
+    await until(
+      'the handle',
+      () => attribute('.block-handle', 'aria-label'),
+      (v) => /^Block 1 of \d+: actions$/.test(String(v)),
+    )
+    expect(await targeted()).toBe('')
+    await page.hover(await page.centre('.block-handle'))
+    await until('the outline on hover', targeted, (v) => v === '0')
+    expect(
+      await page.evaluate<string>(
+        "(({ outlineStyle, outlineWidth }) => outlineStyle + ' ' + outlineWidth)(getComputedStyle(document.querySelector('.belisama-block-targeted')))",
+      ),
+    ).toBe('dashed 2px')
+    await page.hover(await blockCentre('belisama demo'))
+    await until('no outline after leaving', targeted, (v) => v === '')
+    await page.evaluate("document.querySelector('.block-handle').focus()")
+    await until('the outline on focus', targeted, (v) => v === '0')
+    await page.evaluate("document.querySelector('.block-handle').blur()")
+    await until('no outline after blur', targeted, (v) => v === '')
+    expect(page.errors).toEqual([])
+  })
+
   it('the selection toolbar shows over a selection with its marks pressed, and hides when the focus leaves the editor', async () => {
     await caretAfter('Bold')
     for (let step = 0; step < 4; step++) await key('ArrowLeft', ['Shift'])

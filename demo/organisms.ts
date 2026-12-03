@@ -362,6 +362,11 @@ export function blockControls(
     // ProseMirror's own drops; the handle would keep the focus otherwise.
     if (event.dataTransfer?.dropEffect !== 'none') getEditor()?.view.focus()
   })
+  // Hovering or focusing the handle outlines the block it moves (M6-T19).
+  handle.addEventListener('pointerenter', () => getActions()?.preview(true))
+  handle.addEventListener('focus', () => getActions()?.preview(true))
+  handle.addEventListener('pointerleave', () => getActions()?.preview(false))
+  handle.addEventListener('blur', () => getActions()?.preview(false))
   menu.addEventListener('keydown', (event) => {
     if (getActions()?.keydown(event)) event.preventDefault()
   })
