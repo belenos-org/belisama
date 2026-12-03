@@ -234,7 +234,10 @@ export function dragController(view: EditorView): DragController {
   return {
     startDrag(event) {
       const { state } = view
-      const index = runtime.index ?? deps.blockIndex(state)
+      // The handle's index is refreshed on the next frame: a change may have removed its block.
+      const shown = runtime.index
+      const index =
+        shown !== null && shown < state.doc.childCount ? shown : deps.blockIndex(state)
       const node = state.doc.child(index)
       const dom = blockDOM(view, index)
       const transfer = event.dataTransfer
