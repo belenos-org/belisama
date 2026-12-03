@@ -22,6 +22,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/demo
 
 The page has a Content-Security-Policy that blocks every remote request. Use a French AZERTY layout. Orca starts and stops with Super+Alt+S on GNOME.
 
+**Chromium and Orca.** Chromium exposes its accessibility tree to Orca only if it starts after Orca, or with `--force-renderer-accessibility` (or with `gsettings set org.gnome.desktop.interface toolkit-accessibility true`). Otherwise Orca echoes the keys but says nothing of the page. Observed on 2026-12-03 at 22:18: with Chromium started before Orca, Chromium was absent from the AT-SPI registry while Firefox listed its windows, and the maintainer heard only *maj*, *F10* and *entrée* in the block-actions menu. Quit Chromium completely, start Orca, then start Chromium.
+
 ## Automated pre-check
 
 Since 2026-12-02 (18:30 CET), `e2e/demo.e2e.ts` runs the machine-checkable part of MC-1 to MC-5 on the built demo (`dist/demo/`, built by the `e2e` stage) in headless Chromium, offline, with the end-to-end driver of ADR 0007; each test names the step it pre-checks. It covers the three viewports with touch emulation (no horizontal scroll after a long URL, taps on the editor, the toolbar, the link panel, the menu options and the pickers), the keyboard path (toolbar roving focus, every shortcut of the tooltips, lists, link panel, pickers, figure fields, suggestion and dictation keys and buttons), compositions through CDP's input-method path (dead-key style `´ é` and `^ ê`, **Bold in 3 s** and a streamed phrase during a composition), native paste of Google Docs-like and hostile HTML, the contrast of text, active option and focus ring for each brand and scheme, and the accessibility tree's names, states and roles.
