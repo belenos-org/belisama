@@ -13,6 +13,15 @@ import {
   TextSelection,
   type Transaction,
 } from 'prosemirror-state'
+import {
+  type BlockMenuController,
+  type BlockMenuOptions,
+  checkItems,
+  menuController,
+  menuKeys,
+  menuOpen,
+  menuPlugin,
+} from './block-menu.ts'
 import { blockKeys, blockModePlugin } from './block-mode.ts'
 import { nodeRefusal } from './definitions.ts'
 import type { Editor, Feature, FeatureContext } from './editor.ts'
@@ -20,15 +29,23 @@ import { ConfigurationError } from './errors.ts'
 import { runCommand } from './runner.ts'
 import type { Strings } from './strings.ts'
 
-export type BlockActionsOptions = {
+export type {
+  BlockMenuController,
+  BlockMenuItem,
+  BlockMenuItemState,
+  BlockMenuOptions,
+  BlockMenuState,
+} from './block-menu.ts'
+
+export type BlockActionsOptions = BlockMenuOptions & {
   /** Whether a block may be moved, duplicated or deleted; every block by default. */
   readonly movable?: (node: Node) => boolean
   /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
   readonly keys?: false
 }
 
-/** What `blockActions(editor)` returns; the actions menu and the handle add to it (ADR 0009). */
-export type BlockActionsController = Readonly<Record<never, never>>
+/** What `blockActions(editor)` returns: the actions menu; the handle adds to it (ADR 0009). */
+export type BlockActionsController = BlockMenuController
 
 /** Block mode: the position of its block, mapped through every transaction; `null` when off. */
 type Mode = number | null
@@ -198,14 +215,25 @@ function plugin(context: FeatureContext, movable: (node: Node) => boolean): Plug
 }
 
 /**
- * The block-actions feature for `createEditor({ features })`: block mode, the block commands and
- * their default keys.
+ * The block-actions feature for `createEditor({ features })`: block mode, the block commands, the
+ * actions menu and their default keys. Throws a `ConfigurationError` for an item id given twice.
  */
 export function blockActionsFeature(options: BlockActionsOptions = {}): Feature {
   const movable = options.movable ?? (() => true)
+  checkItems(options.items)
+  const menu = {
+    blockIndex: (state: EditorState) => blockOf(state).index,
+    select: selectBlock,
+    keys: options.keys !== false,
+    handle: (options as { onHandle?: unknown }).onHandle !== undefined,
+  }
   return {
     name: 'block-actions',
-    plugins: (context) => [plugin(context, movable), blockModePlugin(KEY, context)],
+    plugins: (context) => [
+      plugin(context, movable),
+      blockModePlugin(KEY, context, menuOpen),
+      menuPlugin(context, options, menu),
+    ],
     commands: {
       selectBlock,
       moveBlockUp: () => moveBy('up'),
@@ -218,7 +246,10 @@ export function blockActionsFeature(options: BlockActionsOptions = {}): Feature 
       deleteBlock,
     },
     ...(options.keys !== false && {
-      keymap: blockKeys(KEY, { selectBlock, moveBy, duplicateBlock, deleteBlock }),
+      keymap: {
+        ...blockKeys(KEY, { selectBlock, moveBy, duplicateBlock, deleteBlock }),
+        ...menuKeys(selectBlock),
+      },
     }),
   }
 }
@@ -233,5 +264,5 @@ export function blockActions(editor: Editor): BlockActionsController {
       'blockActions: give createEditor({ features: [blockActionsFeature()] })',
     )
   }
-  return {}
+  return menuController(editor.view)
 }

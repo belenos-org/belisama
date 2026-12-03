@@ -55,6 +55,14 @@ export type Strings = {
   blockSelected: (position: number, count: number) => string
   /** Announced when block mode ends. */
   blockReleased: () => string
+  /** The block actions menu's name when no handle names it: "Actions for block 3 of 7". */
+  blockActionsLabel: (position: number, count: number) => string
+  /** The labels of the block actions menu's items. */
+  blockMoveUp: string
+  blockMoveDown: string
+  blockDuplicate: string
+  blockDelete: string
+  blockSelect: string
 }
 
 const results = (count: number) =>
@@ -96,4 +104,11 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   blockDeleted: (count: number) => `Block deleted, ${count} block${count === 1 ? '' : 's'} left`,
   blockSelected: (position: number, count: number) => `Block ${position} of ${count} selected`,
   blockReleased: () => 'Block released',
+  blockActionsLabel: (position: number, count: number) =>
+    `Actions for block ${position} of ${count}`,
+  blockMoveUp: 'Move up',
+  blockMoveDown: 'Move down',
+  blockDuplicate: 'Duplicate',
+  blockDelete: 'Delete',
+  blockSelect: 'Select block',
 })
