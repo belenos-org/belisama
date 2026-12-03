@@ -13,6 +13,12 @@ import {
   TextSelection,
   type Transaction,
 } from 'prosemirror-state'
+import {
+  type DragController,
+  dragController,
+  type HandleOptions,
+  handlePlugin,
+} from './block-handle.ts'
 import { blockKeys, blockModePlugin } from './block-mode.ts'
 import { nodeRefusal } from './definitions.ts'
 import type { Editor, Feature, FeatureContext } from './editor.ts'
@@ -20,15 +26,22 @@ import { ConfigurationError } from './errors.ts'
 import { runCommand } from './runner.ts'
 import type { Strings } from './strings.ts'
 
-export type BlockActionsOptions = {
+export {
+  type DragController,
+  dropBoundary,
+  type HandleOptions,
+  type HandleState,
+} from './block-handle.ts'
+
+export type BlockActionsOptions = HandleOptions & {
   /** Whether a block may be moved, duplicated or deleted; every block by default. */
   readonly movable?: (node: Node) => boolean
   /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
   readonly keys?: false
 }
 
-/** What `blockActions(editor)` returns; the actions menu and the handle add to it (ADR 0009). */
-export type BlockActionsController = Readonly<Record<never, never>>
+/** What `blockActions(editor)` returns; the actions menu adds to it (ADR 0009). */
+export type BlockActionsController = DragController
 
 /** Block mode: the position of its block, mapped through every transaction; `null` when off. */
 type Mode = number | null
@@ -178,6 +191,10 @@ const selectBlock =
     return true
   }
 
+/** Moves the block to `boundary`. */
+const moveBlockTo = (boundary?: unknown) =>
+  blockCommand('moveBlockTo', (state, block, strings) => moveTo(state, block, boundary, strings))
+
 function plugin(context: FeatureContext, movable: (node: Node) => boolean): Plugin<Mode> {
   return new Plugin<Mode>({
     key: KEY,
@@ -205,15 +222,22 @@ export function blockActionsFeature(options: BlockActionsOptions = {}): Feature 
   const movable = options.movable ?? (() => true)
   return {
     name: 'block-actions',
-    plugins: (context) => [plugin(context, movable), blockModePlugin(KEY, context)],
+    plugins: (context) => [
+      plugin(context, movable),
+      blockModePlugin(KEY, context),
+      handlePlugin(context, options, {
+        blockIndex: (state) => blockOf(state).index,
+        movable,
+        select: selectBlock,
+        move: moveBlockTo,
+        copy: duplicateBlock,
+      }),
+    ],
     commands: {
       selectBlock,
       moveBlockUp: () => moveBy('up'),
       moveBlockDown: () => moveBy('down'),
-      moveBlockTo: (boundary?: unknown) =>
-        blockCommand('moveBlockTo', (state, block, strings) =>
-          moveTo(state, block, boundary, strings),
-        ),
+      moveBlockTo,
       duplicateBlock,
       deleteBlock,
     },
@@ -233,5 +257,5 @@ export function blockActions(editor: Editor): BlockActionsController {
       'blockActions: give createEditor({ features: [blockActionsFeature()] })',
     )
   }
-  return {}
+  return dragController(editor.view)
 }

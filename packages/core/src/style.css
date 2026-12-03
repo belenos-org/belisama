@@ -318,6 +318,33 @@
     outline-offset: 1px;
   }
 
+  /*
+   * The drop indicator of a block drag (@belisama/core/block-actions): a bar at the boundary, on
+   * the block next to it. A border, so that forced colours keep it; outside the flow, so that the
+   * blocks do not move under the pointer. The accent is at least 3:1 on the surface (WCAG 1.4.11).
+   */
+  .belisama-drop-before,
+  .belisama-drop-after {
+    position: relative;
+  }
+
+  .belisama-drop-before::after,
+  .belisama-drop-after::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    border-block-start: 3px solid var(--belisama-drop-indicator, var(--belisama-color-accent));
+    pointer-events: none;
+  }
+
+  .belisama-drop-before::after {
+    inset-block-start: -3px;
+  }
+
+  .belisama-drop-after::after {
+    inset-block-end: -3px;
+  }
+
   /* Forced colours drop backgrounds and recolour text: the lines stay, in system colours. */
   @media (forced-colors: active) {
     .belisama-suggestion-deleted {

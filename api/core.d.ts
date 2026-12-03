@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: CECILL-C
 // block-actions.d.ts
 import type { Node } from 'prosemirror-model';
+import { type DragController, type HandleOptions } from './block-handle.ts';
 import type { Editor, Feature } from './editor.ts';
-export type BlockActionsOptions = {
+export { type DragController, dropBoundary, type HandleOptions, type HandleState, } from './block-handle.ts';
+export type BlockActionsOptions = HandleOptions & {
     /** Whether a block may be moved, duplicated or deleted; every block by default. */
     readonly movable?: (node: Node) => boolean;
     /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
     readonly keys?: false;
 };
-/** What `blockActions(editor)` returns; the actions menu and the handle add to it (ADR 0009). */
-export type BlockActionsController = Readonly<Record<never, never>>;
+/** What `blockActions(editor)` returns; the actions menu adds to it (ADR 0009). */
+export type BlockActionsController = DragController;
 /**
  * The block-actions feature for `createEditor({ features })`: block mode, the block commands and
  * their default keys.
@@ -20,6 +22,68 @@ export declare function blockActionsFeature(options?: BlockActionsOptions): Feat
  * `ConfigurationError` without the feature.
  */
 export declare function blockActions(editor: Editor): BlockActionsController;
+// block-handle.d.ts
+import { type Node } from 'prosemirror-model';
+import { type Command, type EditorState, Plugin } from 'prosemirror-state';
+import { type EditorView } from 'prosemirror-view';
+import type { FeatureContext } from './editor.ts';
+import type { SelectionRect } from './selection-info.ts';
+/** What `onHandle` receives: the block a host's handle stands for, while editable. */
+export type HandleState = {
+    /** The block's index among the top-level nodes, from 0, and their count. */
+    readonly index: number;
+    readonly count: number;
+    /** The block's box in the viewport. */
+    readonly rect: SelectionRect;
+    readonly canMoveUp: boolean;
+    readonly canMoveDown: boolean;
+    /** The handle's `id`, name, `draggable` and menu-button attributes, for the host to set. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+export type HandleOptions = {
+    /** Called with the handle state when it changes, and with `null` when there is none. */
+    readonly onHandle?: (state: HandleState | null) => void;
+    /** CSS pixels on the inline-start side of the editor where the pointer still counts; 48. */
+    readonly gutter?: number;
+    /** Runs a state update later; `requestAnimationFrame` by default. */
+    readonly schedule?: (run: () => void) => void;
+    /** Runs `run` after `ms` milliseconds, for `endDrag`; `setTimeout` by default. */
+    readonly delay?: (run: () => void, ms: number) => void;
+};
+/** What `blockActions(editor)` gives the host's handle. */
+export type DragController = {
+    /** From the handle's `dragstart`: drags its block, as ProseMirror drags content. */
+    startDrag(event: DragEvent): void;
+    /** From the handle's `dragend`. */
+    endDrag(): void;
+};
+/** What the block commands give the handle. */
+export type HandleDeps = {
+    readonly blockIndex: (state: EditorState) => number;
+    readonly movable: (node: Node) => boolean;
+    readonly select: (index: number) => Command;
+    readonly move: (boundary: number) => Command;
+    readonly copy: (boundary: number) => Command;
+};
+type Coords = {
+    readonly left: number;
+    readonly top: number;
+};
+/** The block next to the boundary of a drop, and its side; `null` when no drag is over it. */
+type Target = {
+    readonly index: number;
+    readonly after: boolean;
+} | null;
+/**
+ * The boundary where a block dropped at `coords` goes: before the top-level block there when
+ * `coords` are in its upper half, after it otherwise; `null` outside the document.
+ */
+export declare function dropBoundary(view: EditorView, coords: Coords): number | null;
+/** The handle's plugin: its state, the indicator's decoration and the drop. */
+export declare function handlePlugin(context: FeatureContext, options: HandleOptions, deps: HandleDeps): Plugin<Target>;
+/** `startDrag` and `endDrag` for the view of an editor with the handle's plugin. */
+export declare function dragController(view: EditorView): DragController;
+export {};
 // block-mode.d.ts
 import { type Command, Plugin, PluginKey } from 'prosemirror-state';
 import type { FeatureContext } from './editor.ts';
@@ -740,6 +804,8 @@ export type Strings = {
     blockSelected: (position: number, count: number) => string;
     /** Announced when block mode ends. */
     blockReleased: () => string;
+    /** The name of a host's block handle (`@belisama/core/block-actions`): "Block 3 of 7: actions". */
+    blockHandle: (position: number, count: number) => string;
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;

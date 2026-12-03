@@ -98,7 +98,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `EmbedPolicy` | type | The ports that `@belisama/blocks` takes from the host (types only): an image (`src`, `alt`, and optional `caption`, `credit`, `width`, `height`), a picker of one or several images (an empty list when cancelled), a page to embed (`url`, `title?`), its picker (`null` when cancelled), and a policy that gives, for a checked address, an element the host created, with an optional `destroy`. |
 | `DocumentError` | class | A document that the schema or a validator refuses, or a non-document. The message names the node or mark. |
 | `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a `keymap` entry with an unknown command name, key name or kind of binding, a feature's `keymap` entry with a key name prosemirror-keymap refuses or a value that is not a command, an `editable` option that is not a boolean, a malformed or duplicate slash entry, a slash entry on a mark, a label that fails or gives no text, a string of the wrong kind (a text where a function is expected, or the reverse), a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
-| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `placeholder` (see [Placeholder](#placeholder); empty by default), `headingFocused(level, text)` (announced by `focusHeading`), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`, and those of the [block commands](#block-actions-belisamacoreblock-actions): `blockMoved(position, count)`, `blockNotMoved(direction)`, `blockDuplicated(position, count)`, `blockDeleted(count)`, `blockSelected(position, count)`, `blockReleased()`. |
+| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `placeholder` (see [Placeholder](#placeholder); empty by default), `headingFocused(level, text)` (announced by `focusHeading`), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`, and those of the [block commands](#block-actions-belisamacoreblock-actions): `blockMoved(position, count)`, `blockNotMoved(direction)`, `blockDuplicated(position, count)`, `blockDeleted(count)`, `blockSelected(position, count)`, `blockReleased()`, and the name of a [block handle](#block-handle-drag-and-drop): `blockHandle(position, count)`. |
 | `SuggestionText` | type | What `strings.suggestionEntered` receives: `label` (or `''`), `deletes` and `inserts` (texts cut to 80 characters, either possibly `''`) and `stale`. |
 | `packageName` | constant | `'@belisama/core'`. |
 
@@ -417,9 +417,10 @@ editor.can('moveBlockUp') // false: it is the first block now
 
 | Export | Kind | Description |
 |---|---|---|
-| `blockActionsFeature(options?)` | function | The `Feature` to give `createEditor({ features })`: block mode, the commands and the [keys](#block-mode-and-keys) below. `options.movable(node)` (every block by default) refuses moving, duplicating and deleting a block it rejects; another block may still move across it. Which blocks are fixed is the host's policy. `options.keys: false` binds none of the default keys; the commands stay. |
-| `blockActions(editor)` | function | The `BlockActionsController` of an editor created with the feature; throws a `ConfigurationError` without it. The actions menu and the handle of ADR 0009 come with later versions; the controller is empty for now. |
-| `BlockActionsOptions`, `BlockActionsController` | type | The options above, and the controller. |
+| `blockActionsFeature(options?)` | function | The `Feature` to give `createEditor({ features })`: block mode, the commands, the [keys](#block-mode-and-keys) below and the [block handle](#block-handle-drag-and-drop). `options.movable(node)` (every block by default) refuses moving, duplicating and deleting a block it rejects; another block may still move across it. Which blocks are fixed is the host's policy. `options.keys: false` binds none of the default keys; the commands stay. `options.onHandle`, `gutter`, `schedule` and `delay`: see the handle. |
+| `blockActions(editor)` | function | The `BlockActionsController` of an editor created with the feature: `startDrag(event)` and `endDrag()` (see the handle); throws a `ConfigurationError` without the feature. The actions menu of ADR 0009 comes with a later version. |
+| `dropBoundary(view, coords)` | function | The boundary where a block dropped at `coords` (`{ left, top }`, viewport pixels) goes: the top-level block under `view.posAtCoords(coords)`, and the boundary before it in its upper half, after it in its lower half; `null` outside the document. The drop indicator and the drop use it. |
+| `BlockActionsOptions`, `BlockActionsController`, `HandleOptions`, `HandleState`, `DragController` | type | The options above, the controller and the handle's types. |
 
 | Command | Description |
 |---|---|
@@ -443,6 +444,35 @@ Each command that changes the document is **one undo step**, closed on both side
 | Delete, Backspace | `deleteBlock` | In block mode only (a protected block is kept, and no text is deleted); otherwise they delete text, and a gallery's selected last figure as before |
 
 The keys are the feature's [`keymap`](#host-keymap): the host's `keymap` rebinds or frees each of them, and none runs during a composition. Shift-F10 and ContextMenu are reserved for the actions menu of a later version and not bound yet. Moving a block from the keyboard: Escape, then Mod-Shift-arrows, then any key back to the text.
+
+### Block handle, drag and drop
+
+The handle is the host's element (in Vue, a component), beside a block; core gives its **state** and handles the drag, the drop and the **drop indicator** (ADR 0009, section 5). A click or a tap on the handle is the single-pointer path (WCAG 2.5.7) and the only one on touch screens; dragging is an enhancement. Firefox does not start a drag from a `<button>`: give the handle another element there, or rely on the click.
+
+<!-- example-prelude
+declare const mount: HTMLElement
+declare const handle: HTMLElement
+-->
+```ts
+import { createEditor } from '@belisama/core'
+import { blockActions, blockActionsFeature, type HandleState } from '@belisama/core/block-actions'
+
+function render(state: HandleState | null): void {
+  handle.hidden = state === null
+  if (state === null) return
+  for (const [name, value] of Object.entries(state.attributes)) handle.setAttribute(name, value)
+  handle.style.top = `${state.rect.top + scrollY}px` // beside the block, in the gutter
+}
+const editor = createEditor({ mount, features: [blockActionsFeature({ onHandle: render })] })
+const actions = blockActions(editor)
+handle.addEventListener('dragstart', (event) => actions.startDrag(event))
+handle.addEventListener('dragend', () => actions.endDrag())
+```
+
+- **State.** `onHandle(state)` receives a `HandleState`, `{ index, count, rect, canMoveUp, canMoveDown, attributes }`, when it changes, and `null` in read-only, without a block, and when the editor is destroyed. The block is the one under the pointer while the pointer is inside the editor's box widened by `gutter` CSS pixels (48 by default) on the inline-start side, where the host puts the handle; the band of a block runs from its top to the next block's top. Elsewhere it is the block of block mode, or of the selection, so that keyboard and touch users have it too. `rect` is the block's box in the viewport (as `SelectionRect`), recomputed on scroll and resize (passive listeners) and after every view update. `canMoveUp` and `canMoveDown` are false at the edges and for a block `movable` rejects. `attributes` are for the handle: `id` (`<idPrefix>-block-handle`), `aria-label` (`Strings.blockHandle(position, count)`, "Block 3 of 7: actions"), `draggable="true"`, `aria-haspopup="menu"`, `aria-expanded` and `aria-controls` (`<idPrefix>-block-menu`, the actions menu's id). Updates go through `schedule` (`requestAnimationFrame` by default); tests inject their own.
+- **Drag.** `startDrag(event)`, from the handle's `dragstart`, enters block mode on the handle's block (announced), writes the block into `dataTransfer` as `text/html` and `text/plain` (`view.serializeForClipboard`), uses the block as drag image and makes it the view's drag (`view.dragging`). It cancels the drag in read-only and for a block `movable` rejects. `endDrag()`, from `dragend`, removes the indicator and clears the drag 50 ms later through `delay` (`setTimeout` by default), as ProseMirror does for its own drags.
+- **Drop indicator.** While that drag is over the editor, the block next to the boundary carries the class `belisama-drop-before` or `belisama-drop-after`: a node decoration, not a document change nor an undo step, removed when the drag leaves the editor, ends or drops. Nothing is written in the host's DOM. `style.css` draws it as a 3-pixel bar with `--belisama-drop-indicator` (the accent by default; kept in forced colours).
+- **Drop.** Dropped on the editor, that drag runs `moveBlockTo(dropBoundary(view, coords))`, or `duplicateBlock` at that boundary for a copy (Ctrl, or Alt on macOS: ProseMirror's `dragCopies` rule): one undo step, announced. A drop on the block's own boundaries changes nothing. Drops of other content keep ProseMirror's behaviour and the paste cleaning. In read-only, no drop is taken.
 
 ## Slash menu
 
@@ -527,6 +557,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-dictation-interim-color` | muted |
 | `--belisama-placeholder-color` | muted |
 | `--belisama-block-selected-outline` | block-selected |
+| `--belisama-drop-indicator` | accent (the bar of a block drag's drop indicator) |
 
 **Light and dark.** The defaults use `light-dark()`, so they follow the page's `color-scheme`. A page that declares `color-scheme: light dark` follows the system; `light` or `dark` forces one.
 
