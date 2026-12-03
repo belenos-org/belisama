@@ -17,8 +17,7 @@ type Lot1 = {
   countText(doc: State['doc']): { readonly words: number; readonly characters: number }
   parseHTML(editor: Editor, html: string): NodeJSON
 }
-type Lot1Editor = Editor &
-  Partial<{ setEditable(editable: boolean): Outcome; focusHeading(pos: number): Outcome }>
+type Lot1Editor = Editor & Partial<{ focusHeading(pos: number): Outcome }>
 /** A copy of the namespace: reading a missing export from it is `undefined`, not a build error. */
 const lot1: Partial<Lot1> = { ...core } as Partial<Lot1>
 
@@ -60,7 +59,7 @@ function render(): void {
 
 lock.addEventListener('click', () => {
   const locked = lock.getAttribute('aria-pressed') !== 'true'
-  if (editor?.setEditable?.(!locked) === 'done') lock.setAttribute('aria-pressed', String(locked))
+  if (editor?.setEditable(!locked) === 'done') lock.setAttribute('aria-pressed', String(locked))
 })
 
 /** Recreates the editor with a journey's options; the message of the error it throws, if any. */

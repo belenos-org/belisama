@@ -213,7 +213,7 @@ export declare function dictationFeature(): Feature;
 export declare function dictation(editor: Editor): DictationController;
 // editor.d.ts
 import type { Schema } from 'prosemirror-model';
-import { EditorState, type Plugin } from 'prosemirror-state';
+import { EditorState, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { type Outcome } from './composition.ts';
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts';
@@ -250,6 +250,12 @@ export type EditorOptions = {
     mount: HTMLElement;
     /** Canonical JSON to start from; one empty paragraph when absent. */
     content?: unknown;
+    /**
+     * Whether the writer may change the document; `true` by default. While `false`, nothing that
+     * the writer or a command does changes it (`setJSON` still loads a document), and the textbox
+     * has `aria-readonly="true"` and stays reachable by Tab.
+     */
+    editable?: boolean;
     /** User-facing texts; English defaults for the missing ones. */
     strings?: Partial<Strings>;
     /** Prefix of every id the editor creates; defaults to the mount element's `id`. */
@@ -297,6 +303,11 @@ export type Editor = {
     /** Replaces the document; not an undoable step. Throws a `DocumentError` for invalid input. */
     setJSON(json: unknown): Outcome;
     /**
+     * Makes the document editable or read-only (see `EditorOptions.editable`); queued during a
+     * composition. Throws a `ConfigurationError` for a value that is not a boolean.
+     */
+    setEditable(editable: boolean): Outcome;
+    /**
      * Runs a definition's command with `args`. Refused at once when it does not apply now; queued
      * during a composition. Throws a `ConfigurationError` for an unknown command.
      */
@@ -315,8 +326,8 @@ export type Editor = {
         close(): void;
     };
     /**
-     * Removes everything the editor added to the mount element. Afterwards `run`, `setJSON` and
-     * `menu.select` are `refused`, `can` is false and a transaction dispatched to the view is ignored.
+     * Removes everything the editor added to the mount element. Afterwards `run`, `setJSON`,
+     * `setEditable` and `menu.select` are `refused`, `can` is false and a transaction dispatched to the view is ignored.
      */
     destroy(): void;
 };
