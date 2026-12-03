@@ -444,7 +444,7 @@ Each command that changes the document is **one undo step**, closed on both side
 | Mod-Shift-d | `duplicateBlock` | Always |
 | Delete, Backspace | `deleteBlock` | In block mode only (a protected block is kept, and no text is deleted); otherwise they delete text, and a gallery's selected last figure as before |
 
-| Shift-F10, ContextMenu | Opens the [actions menu](#actions-menu) on the block; the browser's context menu is prevented | Always, while editable |
+| Shift-F10, ContextMenu | Opens the [actions menu](#actions-menu) on the block; while it is open, the browser's context menu is prevented on the whole document (a capturing `contextmenu` listener on the editor's document, removed when the menu closes or the editor is destroyed) | Always, while editable |
 
 The keys are the feature's [`keymap`](#host-keymap): the host's `keymap` rebinds or frees each of them, and none runs during a composition. On macOS, F-keys need Fn: a host may bind another key to open the menu, such as `'Mod-Alt-m'` through a feature or its own handler calling `blockActions(editor).open()`. Moving a block from the keyboard: Escape, then Mod-Shift-arrows, then any key back to the text; or Shift-F10, then Move up or Move down.
 

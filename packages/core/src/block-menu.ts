@@ -209,22 +209,25 @@ export function menuPlugin(
         return next.open && !deps.mode(after) ? CLOSED : next
       },
     },
-    view: () => ({
-      update(view, previous) {
-        if (view.state === previous || !(menuOpen(view.state) || menuOpen(previous))) return
-        options.onMenu?.(stateOf(view))
-        // Closed by the end of block mode: the focus, in the menu, goes back as with close().
-        if (!menuOpen(view.state) && !view.hasFocus()) view.focus()
-      },
-    }),
-    props: {
-      handleDOMEvents: {
-        contextmenu(view, event) {
-          if (!menuOpen(view.state)) return false
-          event.preventDefault()
-          return true
+    view(view) {
+      // Shift-F10 and ContextMenu may also open the browser's menu, over the host's menu: it is
+      // prevented on the whole document, not only the editor, while the actions menu is open.
+      const doc = view.dom.ownerDocument
+      const prevent = (event: Event) => event.preventDefault()
+      const listen = (open: boolean) =>
+        open
+          ? doc.addEventListener('contextmenu', prevent, true)
+          : doc.removeEventListener('contextmenu', prevent, true)
+      return {
+        update(view, previous) {
+          if (view.state === previous || !(menuOpen(view.state) || menuOpen(previous))) return
+          listen(menuOpen(view.state))
+          options.onMenu?.(stateOf(view))
+          // Closed by the end of block mode: the focus, in the menu, goes back as with close().
+          if (!menuOpen(view.state) && !view.hasFocus()) view.focus()
         },
-      },
+        destroy: () => listen(false),
+      }
     },
   })
 }

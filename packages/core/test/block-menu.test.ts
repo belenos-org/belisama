@@ -470,3 +470,26 @@ describe('M6 lot 2 judge: read-only ends block mode', () => {
     expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
   })
 })
+
+describe('M6 lot 2 judge: the browser context menu', () => {
+  const contextMenu = (target: EventTarget) => {
+    const event = new testWindow.MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    target.dispatchEvent(event as unknown as Event)
+    return event.defaultPrevented
+  }
+
+  it('M6-T13-1: while the menu is open, the browser menu is prevented on the whole document, only then', () => {
+    const { editor, actions } = editorWith()
+    const item = focusMenu(editor)
+    expect(contextMenu(item)).toBe(false)
+    actions.open(1)
+    expect(contextMenu(item)).toBe(true)
+    expect(contextMenu(editor.view.dom)).toBe(true)
+    actions.close()
+    expect(contextMenu(item)).toBe(false)
+    expect(contextMenu(editor.view.dom)).toBe(false)
+    actions.open(1)
+    editor.destroy()
+    expect(contextMenu(item)).toBe(false)
+  })
+})
