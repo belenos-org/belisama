@@ -852,7 +852,10 @@ describe('FR-SU20, FR-SU21: announcements', () => {
     }
     const html = editor.view.dom.parentElement?.outerHTML ?? ''
     for (const value of Object.values(defaults)) {
-      if (typeof value === 'string') expect(html + announced.join()).not.toContain(value)
+      // The empty default placeholder shows nothing, and any text contains the empty string.
+      if (typeof value === 'string' && value !== '') {
+        expect(html + announced.join()).not.toContain(value)
+      }
     }
   })
 

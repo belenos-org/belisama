@@ -17,6 +17,11 @@ export type SuggestionText = {
 export type Strings = {
   /** Accessible name of the editable area. */
   editorLabel: string
+  /**
+   * Shown in an empty document, and given to assistive technologies as `aria-placeholder`; empty
+   * by default, so that nothing shows unless the host gives a text in its language.
+   */
+  placeholder: string
   /** Accessible name of the slash menu's listbox. */
   menuLabel: string
   /** Announced when the menu opens. */
@@ -49,6 +54,7 @@ const counted = (count: number, what: string) =>
 /** English defaults; the host supplies its own language. */
 export const defaultStrings: Readonly<Strings> = Object.freeze({
   editorLabel: 'Rich-text editor',
+  placeholder: '',
   menuLabel: 'Insert menu',
   menuOpened: (count: number) => `Insert menu, ${results(count)}`,
   menuResults: results,

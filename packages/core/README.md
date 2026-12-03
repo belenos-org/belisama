@@ -93,7 +93,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `EmbedPolicy` | type | The ports that `@belisama/blocks` takes from the host (types only): an image (`src`, `alt`, and optional `caption`, `credit`, `width`, `height`), a picker of one or several images (an empty list when cancelled), a page to embed (`url`, `title?`), its picker (`null` when cancelled), and a policy that gives, for a checked address, an element the host created, with an optional `destroy`. |
 | `DocumentError` | class | A document that the schema or a validator refuses, or a non-document. The message names the node or mark. |
 | `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a malformed or duplicate slash entry, a slash entry on a mark, a label that fails or gives no text, a string of the wrong kind (a text where a function is expected, or the reverse), a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
-| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`. |
+| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `placeholder` (see [Placeholder](#placeholder); empty by default), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`. |
 | `SuggestionText` | type | What `strings.suggestionEntered` receives: `label` (or `''`), `deletes` and `inserts` (texts cut to 80 characters, either possibly `''`) and `stale`. |
 | `packageName` | constant | `'@belisama/core'`. |
 
@@ -384,6 +384,7 @@ Every rule is inside `@layer belisama`, so any unlayered rule of the host wins. 
 - `.belisama-editor` (the editable area): never wider than its container; long words and addresses wrap (`overflow-wrap: anywhere`); images and videos shrink to fit. Mobile-first: no width breakpoint and no width above 320 CSS pixels.
 - `.belisama-menu` and `.belisama-menu-option`: the classes that `MenuState.attributes` and `MenuItem.attributes` carry, for a renderer that applies them. Options are at least `--belisama-target-size` high; the active one has the accent colours, and an outline in forced-colors mode.
 - `.belisama-live`: the visually hidden live region.
+- The [placeholder](#placeholder), `.belisama-placeholder`: its `data-placeholder` text before the caret, muted, ignoring the pointer; hidden while the editable area has `data-belisama-composing`.
 - Interim dictated text, `.belisama-dictation-interim`: muted and underlined with dots.
 - Suggestions, never told apart by colour alone: `.belisama-suggestion-deleted` is struck through; `.belisama-suggestion-inserted` and `.belisama-suggestion-inserted-block` have a background and a bottom border, so that they differ from links; `.belisama-suggestion-stale` has dashed lines and muted text; `.belisama-suggestion-current` outlines the current suggestion while the caret is in it. In forced-colors mode the lines and the outline use system colours.
 
@@ -419,6 +420,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-suggestion-inserted-color`, `--belisama-suggestion-inserted-background`, `--belisama-suggestion-inserted-border` | text, inserted-surface, inserted |
 | `--belisama-suggestion-stale-color`, `--belisama-suggestion-current-outline` | muted, focus |
 | `--belisama-dictation-interim-color` | muted |
+| `--belisama-placeholder-color` | muted |
 
 **Light and dark.** The defaults use `light-dark()`, so they follow the page's `color-scheme`. A page that declares `color-scheme: light dark` follows the system; `light` or `dark` forces one.
 
@@ -435,6 +437,21 @@ belisama's look is a contract of CSS custom properties, in three levels:
 Give tokens plain values, or values from your own brand tokens. Do not define a belisama token from another belisama token on `:root` (`--belisama-color-focus: var(--belisama-color-accent)`): a custom property is resolved where it is declared, so a brand set on an inner element would not reach it. The stylesheet follows this rule itself, and FR-Y1's check enforces it. Typography and colours of the edited content are not set by belisama: they belong to the host. Texts and their language come from the strings port, so a brand can also have its own wording. The demo page (`scripts/ci-local.sh demo`) switches between three brands and the light, dark or system scheme; the agent computed the contrast of text, controls, focus, selection and boundaries of every combination at WCAG 2.2 AA or better; the full AA check of the page waits for the maintainer's manual checks.
 
 The package lists `**/*.css` in `sideEffects`, so that bundlers keep the stylesheet when it is imported.
+
+## Placeholder
+
+`strings.placeholder` is the hint of an empty document, in the host's language; it is empty by default, so that nothing shows unless the host gives one:
+
+<!-- example-prelude
+declare const mount: HTMLElement
+-->
+```ts
+import { createEditor } from '@belisama/core'
+
+const editor = createEditor({ mount, strings: { placeholder: 'Write your article…' } })
+```
+
+While the document is one empty paragraph, that paragraph gets the class `belisama-placeholder` and `data-placeholder`, which the stylesheet draws before the caret, and the editable area gets `aria-placeholder`, which assistive technologies read. It is a decoration: nothing enters the document and nothing is dispatched for it, so `onChange`, `onUpdate` and the history never see it. It never shows next to composed text: from `compositionstart` the editable area carries `data-belisama-composing` until the composition ends, and the stylesheet hides the hint meanwhile.
 
 ## Read-only
 

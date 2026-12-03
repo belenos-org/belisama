@@ -8,6 +8,7 @@ import type { CommandFactory, Definition, NodeViewFactory } from './definitions.
 import { ConfigurationError } from './errors.ts'
 import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
+import { isEmptyDocument, placeholderPlugin } from './placeholder.ts'
 import { pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { type Runner, runAlone, runCommand, runnerPlugin } from './runner.ts'
@@ -171,6 +172,7 @@ export function createEditor(options: EditorOptions): Editor {
   const readOnly = new Plugin({ filterTransaction: (tr) => editable || !tr.docChanged })
   const plugins = [
     readOnly,
+    ...(strings.placeholder === '' ? [] : [placeholderPlugin(strings.placeholder)]),
     ...pluginsOf(schema, definitions, [menu.plugin, ...extra]),
     runnerPlugin(runner),
   ]
@@ -197,13 +199,15 @@ export function createEditor(options: EditorOptions): Editor {
       ]),
     ),
     editable: () => editable,
-    attributes: () => ({
+    attributes: (state) => ({
       class: 'belisama-editor',
       role: 'textbox',
       'aria-multiline': 'true',
       'aria-label': strings.editorLabel,
       // An element that is not contenteditable is no tab stop: a read-only textbox stays one.
       ...(!editable && { 'aria-readonly': 'true', tabindex: '0' }),
+      ...(strings.placeholder !== '' &&
+        isEmptyDocument(state.doc) && { 'aria-placeholder': strings.placeholder }),
     }),
     dispatchTransaction(transaction) {
       if (destroyed) return

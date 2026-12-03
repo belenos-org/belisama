@@ -592,7 +592,8 @@ Each task updates `core`'s README and `api/` snapshot and passes `scripts/ci-loc
 |---|---|
 | M6-T1 | Done (01:30): `e2e/journeys.e2e.ts`, eleven journeys on `e2e/pages/journeys.ts`; J0, the control, passes in 41 keys; J1 to J10 fail as expected, each because core lacks its part |
 | M6-T2 | Done (01:50): `editable` option and `setEditable`; ten unit tests (`editable.test.ts`), four planted mutations caught (filter, `aria-readonly`, `run`'s check, the composition guard); J1 to J3 pass in Chromium (6, 14 and 2 keys); without `tabindex="0"` J1 and J2 fail (measured) |
-| M6-T3 to M6-T7 | Ready |
+| M6-T3 | Done (02:15): `strings.placeholder` (empty by default), a node decoration and `aria-placeholder`; seven unit tests (`placeholder.test.ts`), four planted mutations caught; J4 passes in Chromium in 5 keys (its budget was miscounted as 4 at M6-T1: the composition has two steps). Chromium showed the hint next to the composed text until ProseMirror read it (J4 measured 2 frames with it): the editable area now carries `data-belisama-composing` from `compositionstart`, and the stylesheet hides the hint; without that attribute J4 fails again (measured). Three tests that assert no default string shows skip the empty default placeholder, which any text contains |
+| M6-T4 to M6-T7 | Ready |
 
 **Later lots (coarse).** Lot 2, after ADR 0009: block commands (one undo step each, announced), headless block-actions menu (ARIA `menu`), handle state and drop cursor, selection-toolbar state, file port; the Vue components and a keyboard and screen-reader check are the maintainer's. Lot 3: code block and task list, then tables after ADR 0010. Lot 4: trigger menu and attribute inspector.
 

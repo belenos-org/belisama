@@ -30,7 +30,7 @@ export type CompositionGuard = {
  * Events after which ProseMirror may have left a composition: `compositionend`, and the events
  * on which prosemirror-view ends one without it (a key, an input or a pointer outside of it).
  */
-const COMPOSITION_EXITS = [
+export const COMPOSITION_EXITS = [
   'compositionend',
   'keydown',
   'beforeinput',

@@ -5,7 +5,7 @@
 // recreates the editor with a journey's options; `e2e.missing()` names the parts of M6's first lot
 // (M6-T2 to M6-T7) that core does not provide yet, so that a journey that needs one fails for that
 // reason and no other.
-import type { Editor, EditorOptions, NodeJSON, Outcome, Strings } from '@belisama/core'
+import type { Editor, EditorOptions, NodeJSON, Outcome } from '@belisama/core'
 import * as core from '@belisama/core'
 import { helpers, recordAnnouncements } from './lib/host.ts'
 
@@ -75,7 +75,7 @@ function mount(setup: Setup = {}): string {
     ...(setup.editable !== undefined && { editable: setup.editable }),
     ...(setup.keymap && { keymap: setup.keymap }),
     ...(setup.placeholder !== undefined && {
-      strings: { placeholder: setup.placeholder } as Partial<Strings>,
+      strings: { placeholder: setup.placeholder },
     }),
     onChange: () => {
       changes.count++

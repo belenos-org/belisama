@@ -34,6 +34,11 @@ export type CompositionGuard = {
     /** Drops the queue and stops listening. */
     destroy(): void;
 };
+/**
+ * Events after which ProseMirror may have left a composition: `compositionend`, and the events
+ * on which prosemirror-view ends one without it (a key, an input or a pointer outside of it).
+ */
+export declare const COMPOSITION_EXITS: string[];
 export declare function guardComposition(view: EditorView, onSettled?: (settled: Settled) => void): CompositionGuard;
 // definitions.d.ts
 import type { InputRule } from 'prosemirror-inputrules';
@@ -461,6 +466,12 @@ import { Plugin } from 'prosemirror-state';
 /** Drops what fails a validator or the render check, keeping its text (paste and Markdown import). */
 export declare function clean(fragment: Fragment, schema: Schema): Fragment;
 export declare function cleanPaste(schema: Schema): Plugin;
+// placeholder.d.ts
+import type { Node } from 'prosemirror-model';
+import { Plugin } from 'prosemirror-state';
+/** Whether the document is one empty paragraph: the only state the placeholder shows in. */
+export declare function isEmptyDocument(doc: Node): boolean;
+export declare function placeholderPlugin(text: string): Plugin;
 // plugins.d.ts
 import type { Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
@@ -546,6 +557,11 @@ export type SuggestionText = {
 export type Strings = {
     /** Accessible name of the editable area. */
     editorLabel: string;
+    /**
+     * Shown in an empty document, and given to assistive technologies as `aria-placeholder`; empty
+     * by default, so that nothing shows unless the host gives a text in its language.
+     */
+    placeholder: string;
     /** Accessible name of the slash menu's listbox. */
     menuLabel: string;
     /** Announced when the menu opens. */

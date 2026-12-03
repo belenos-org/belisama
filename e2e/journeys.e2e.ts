@@ -36,7 +36,7 @@ import {
 } from './support/editor.ts'
 
 /** The tasks of M6's first lot whose journeys are expected to fail until they are done. */
-const PENDING = new Set(['M6-T3', 'M6-T4', 'M6-T5', 'M6-T6', 'M6-T7'])
+const PENDING = new Set(['M6-T4', 'M6-T5', 'M6-T6', 'M6-T7'])
 
 let page: Page
 
@@ -137,10 +137,13 @@ const placeholderOf = (node: AXNode): unknown =>
 
 const focused = () => page.evaluate<string>('e2e.focused()')
 const changes = () => page.evaluate<number>('e2e.changes.count')
+/** The hint the writer sees: the decorated paragraph's text, drawn by the stylesheet, or null. */
 const shown = () =>
-  page.evaluate<string | null>(
-    "e2e.view.dom.querySelector('[data-placeholder]')?.getAttribute('data-placeholder') ?? null",
-  )
+  page.evaluate<string | null>(`(() => {
+    const hint = e2e.view.dom.querySelector('[data-placeholder]')
+    const drawn = hint && getComputedStyle(hint, '::before').content
+    return drawn && drawn !== 'none' ? JSON.parse(drawn) : null
+  })()`)
 
 /**
  * Chromium reports a violation of the page's Content-Security-Policy each time markup holding an
@@ -275,7 +278,7 @@ const JOURNEYS: readonly Journey[] = [
     id: 'J4',
     task: 'M6-T3',
     title: 'start an empty article: the hint shows, leaves while typing or composing, and returns',
-    budget: 4,
+    budget: 5,
     async run(keys) {
       await need('placeholder')
       const hint = 'Écrivez votre article…'
@@ -293,7 +296,8 @@ const JOURNEYS: readonly Journey[] = [
       await page.evaluate(`(() => {
         window.flicker = 0
         const check = () => {
-          if (e2e.view.composing && e2e.view.dom.querySelector('[data-placeholder]')) window.flicker++
+          const hint = e2e.view.dom.querySelector('[data-placeholder]')
+          if (e2e.view.composing && hint && getComputedStyle(hint, '::before').content !== 'none') window.flicker++
         }
         new MutationObserver(check).observe(e2e.view.dom, { subtree: true, attributes: true, childList: true, characterData: true })
         for (const type of ['compositionstart', 'compositionupdate']) e2e.view.dom.addEventListener(type, () => queueMicrotask(check))
@@ -459,7 +463,8 @@ describe('M6-T1: writing journeys, keyboard only', () => {
         results.push({ ...result, keys: keys.count, status: 'FAILED' })
         throw error
       }
-      results.push({ ...result, keys: keys.count, status: 'passed' })
+      const within = keys.count <= journey.budget
+      results.push({ ...result, keys: keys.count, status: within ? 'passed' : 'OVER BUDGET' })
       expect(keys.count).toBeLessThanOrEqual(journey.budget)
     })
   }
