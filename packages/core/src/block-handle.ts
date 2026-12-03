@@ -50,6 +50,8 @@ export type HandleDeps = {
   readonly select: (index: number) => Command
   readonly move: (boundary: number) => Command
   readonly copy: (boundary: number) => Command
+  /** Whether the actions menu is open: the handle's `aria-expanded`. */
+  readonly expanded: (state: EditorState) => boolean
 }
 
 type Drag = { readonly slice: Slice; readonly move: boolean }
@@ -117,7 +119,7 @@ function stateOf(
       'aria-label': context.strings.blockHandle(index + 1, count),
       draggable: 'true',
       'aria-haspopup': 'menu',
-      'aria-expanded': 'false',
+      'aria-expanded': String(deps.expanded(view.state)),
       'aria-controls': `${context.idPrefix}-block-menu`,
     },
   }

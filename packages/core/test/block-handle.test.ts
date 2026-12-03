@@ -278,6 +278,25 @@ describe('M6-T14-1: the handle state', () => {
   })
 })
 
+describe('M6-T14-1: the handle follows the actions menu', () => {
+  it('M6-T14-1: aria-expanded is "true" while the menu is open and "false" once it closes', () => {
+    const { editor, states, flush } = harness(four())
+    select(editor, 'Bravo', 1)
+    flush()
+    expect(states.at(-1)?.attributes['aria-expanded']).toBe('false')
+    const actions = blockActions(editor)
+    expect(actions.open(1)).toBe(true)
+    flush()
+    expect(actions.state().open).toBe(true)
+    expect(states.at(-1)?.index).toBe(1)
+    expect(states.at(-1)?.attributes['aria-expanded']).toBe('true')
+    actions.close()
+    flush()
+    expect(actions.state().open).toBe(false)
+    expect(states.at(-1)?.attributes['aria-expanded']).toBe('false')
+  })
+})
+
 describe('M6-T14-2: dropBoundary', () => {
   it('M6-T14-2: the boundary before or after the top-level block, by half its height', () => {
     const { editor } = harness(four())

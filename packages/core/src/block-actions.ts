@@ -255,6 +255,7 @@ export function blockActionsFeature(options: BlockActionsOptions = {}): Feature 
         select: selectBlock,
         move: moveBlockTo,
         copy: duplicateBlock,
+        expanded: menuOpen,
       }),
       menuPlugin(context, options, menu),
     ],

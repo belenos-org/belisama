@@ -68,6 +68,8 @@ export type HandleDeps = {
     readonly select: (index: number) => Command;
     readonly move: (boundary: number) => Command;
     readonly copy: (boundary: number) => Command;
+    /** Whether the actions menu is open: the handle's `aria-expanded`. */
+    readonly expanded: (state: EditorState) => boolean;
 };
 /** The handle's plugin: its state, the indicator's decoration and the drop. */
 export declare function handlePlugin(context: FeatureContext, options: HandleOptions, deps: HandleDeps): Plugin<Target>;
