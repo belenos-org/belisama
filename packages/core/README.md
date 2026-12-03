@@ -76,6 +76,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress, or that changes queued during one are being replayed (a change the host asks for from a callback meanwhile): the change runs, in request order, after `compositionend` and after the changes queued before it. |
 | `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). A queued change that throws is settled `refused` and the queue goes on; the first error (of a change or of `onSettled`) is then thrown on its own, in a microtask, never into an unrelated call. |
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
+| `countText(doc)`, `TextCount` | function, type | The words and characters of a ProseMirror document, such as `editor.view.state.doc`: `{ words, characters }`, the same in every runtime; see [Counts](#counts). |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`, `slash?` (slash-menu entries, see `SlashEntry`) and `resources?` (node attributes that hold a URL: `'image'` or `'link'`, see [Images](#images)). |
 | `SlashEntry` | type | `id` (letters, digits, `-` and `_`, unique in the editor), `label` (a literal, or a function of the `Strings`), `keywords?` (also matched by the query), `icon?` (an id the renderer interprets), `command` (a ProseMirror command, run once `/query` is removed). |
 | `MenuState`, `MenuItem` | type | The slash menu's state: `open`, `query`, `from` (the position of `/`, to place the listbox), `items` (each with `id`, `label`, `icon`, `active` and the option's `attributes`: `id`, `class`, `role`, `aria-selected`) and the listbox's `attributes` (`id`, `class`, `role`, `aria-label`). |
@@ -437,6 +438,28 @@ belisama's look is a contract of CSS custom properties, in three levels:
 Give tokens plain values, or values from your own brand tokens. Do not define a belisama token from another belisama token on `:root` (`--belisama-color-focus: var(--belisama-color-accent)`): a custom property is resolved where it is declared, so a brand set on an inner element would not reach it. The stylesheet follows this rule itself, and FR-Y1's check enforces it. Typography and colours of the edited content are not set by belisama: they belong to the host. Texts and their language come from the strings port, so a brand can also have its own wording. The demo page (`scripts/ci-local.sh demo`) switches between three brands and the light, dark or system scheme; the agent computed the contrast of text, controls, focus, selection and boundaries of every combination at WCAG 2.2 AA or better; the full AA check of the page waits for the maintainer's manual checks.
 
 The package lists `**/*.css` in `sideEffects`, so that bundlers keep the stylesheet when it is imported.
+
+## Counts
+
+`countText(doc)` counts a document's words and characters, for a host's status line or a length limit:
+
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+declare function show(text: string): void
+-->
+```ts
+import { countText } from '@belisama/core'
+
+const { words, characters } = countText(editor.view.state.doc)
+show(`${words} words, ${characters} characters`)
+```
+
+- **Characters** are what a reader sees as one character: extended grapheme clusters (Unicode UAX #29), so `é` written with a combining accent, a flag or a family emoji is one. Spaces count, as in a press count of characters with spaces; line breaks and the boundaries between blocks do not.
+- **Words** are runs of text between white space (no-break spaces included) that hold a letter or a digit, so `l’été` and `c’est-à-dire` are one word each, and `!` or `—` alone is none. Each Han, Hiragana or Katakana character is one word, as word processors count Chinese and Japanese. Words never join across blocks or line breaks.
+- The result does not depend on the runtime: no dictionary segmentation (ICU's depends on its version), and the grapheme rules of Unicode 17 give the same clusters in Bun, Node and Chromium (all 766 cases of `GraphemeBreakTest.txt`, measured). A runtime without `Intl.Segmenter` counts code points.
+- Limit: Thai, Lao, Khmer and Myanmar text, written without spaces between words, counts one word per run.
+- Every textblock counts, nested ones included (a list item, a quote, a figure's caption); an inline leaf node counts its `leafText` if its specification has one, and is otherwise a word boundary.
 
 ## Placeholder
 

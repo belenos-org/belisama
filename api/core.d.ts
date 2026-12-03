@@ -40,6 +40,17 @@ export type CompositionGuard = {
  */
 export declare const COMPOSITION_EXITS: string[];
 export declare function guardComposition(view: EditorView, onSettled?: (settled: Settled) => void): CompositionGuard;
+// count.d.ts
+import type { Node } from 'prosemirror-model';
+/** What `countText` returns. */
+export type TextCount = {
+    /** Runs between white space that hold a letter or a digit; each Han, Hiragana or Katakana character is one. */
+    readonly words: number;
+    /** Extended grapheme clusters (Unicode UAX #29), spaces included; block boundaries and line breaks are not counted. */
+    readonly characters: number;
+};
+/** Counts the words and characters of a document's text (see `TextCount`). */
+export declare function countText(doc: Node): TextCount;
 // definitions.d.ts
 import type { InputRule } from 'prosemirror-inputrules';
 import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model';
@@ -363,6 +374,7 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 // index.d.ts
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
+export { countText, type TextCount } from './count.ts';
 export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions, type Feature, type FeatureContext, } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';

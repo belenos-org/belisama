@@ -3,6 +3,7 @@
 
 export { baseDefinitions, type SchemaOptions } from './builtins.ts'
 export type { Outcome, Settled } from './composition.ts'
+export { countText, type TextCount } from './count.ts'
 export {
   type Attrs,
   type CommandFactory,

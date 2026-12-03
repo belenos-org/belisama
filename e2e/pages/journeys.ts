@@ -14,7 +14,6 @@ type State = Editor['view']['state']
 type OutlineEntry = { readonly level: number; readonly text: string; readonly pos: number }
 type Lot1 = {
   outline(state: State): readonly OutlineEntry[]
-  countText(doc: State['doc']): { readonly words: number; readonly characters: number }
   parseHTML(editor: Editor, html: string): NodeJSON
 }
 type Lot1Editor = Editor & Partial<{ focusHeading(pos: number): Outcome }>
@@ -53,8 +52,8 @@ function render(): void {
     return item
   })
   list.replaceChildren(...items)
-  const counted = lot1.countText?.(state.doc)
-  counts.textContent = counted ? `${counted.words} words, ${counted.characters} characters` : ''
+  const counted = core.countText(state.doc)
+  counts.textContent = `${counted.words} words, ${counted.characters} characters`
 }
 
 lock.addEventListener('click', () => {
@@ -106,7 +105,6 @@ function missing(): string[] {
   if (typeof made.focusHeading !== 'function') absent.push('focusHeading')
   made.destroy()
   if (!('placeholder' in core.defaultStrings)) absent.push('placeholder')
-  if (typeof lot1.countText !== 'function') absent.push('countText')
   if (typeof lot1.outline !== 'function') absent.push('outline')
   if (typeof lot1.parseHTML !== 'function') absent.push('parseHTML')
   // The keymap option exists once an unknown command name in it is refused.
