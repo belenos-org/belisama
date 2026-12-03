@@ -10,7 +10,7 @@ import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
 import { outline } from './outline.ts'
 import { isEmptyDocument, placeholderPlugin } from './placeholder.ts'
-import { featureKeymaps, hostKeys, type KeyBinding, pluginsOf } from './plugins.ts'
+import { featureKeymaps, hostKeys, hostOwns, type KeyBinding, pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { type Runner, runAlone, runCommand, runnerPlugin } from './runner.ts'
 import { defaultStrings, type Strings } from './strings.ts'
@@ -26,6 +26,8 @@ export type FeatureContext = {
   /** The editor's `run` and `can`, for a feature that runs commands by name. */
   readonly run: (name: string, ...args: unknown[]) => Outcome
   readonly can: (name: string, ...args: unknown[]) => boolean
+  /** Whether the host's `keymap` binds or frees a key, in prosemirror-keymap's notation. */
+  readonly hostKey: (key: string) => boolean
 }
 
 /**
@@ -197,6 +199,7 @@ export function createEditor(options: EditorOptions): Editor {
     announce,
     run: (name, ...args) => editor.run(name, ...args),
     can: (name, ...args) => editor.can(name, ...args),
+    hostKey: hostOwns(keys),
   }
   const extra = features.flatMap((feature) => feature.plugins?.(context) ?? [])
   // While read-only, a transaction that changes the document is dropped, whatever dispatched it.

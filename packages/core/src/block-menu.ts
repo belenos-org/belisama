@@ -160,7 +160,9 @@ function stateOf(view: EditorView): BlockMenuState {
     active,
     items: items.map((item, at) => {
       const disabled = !context.can(item.command, ...(item.args ?? []))
-      const shortcut = item.key === undefined ? null : platformKeys(item.key)
+      // A default key that the host frees or rebinds is not advertised.
+      const { key } = item
+      const shortcut = key !== undefined && !context.hostKey(key) ? platformKeys(key) : null
       const attributes = {
         role: 'menuitem',
         id: `${id}-${item.id}`,

@@ -91,7 +91,7 @@ Points to keep:
 
 Escape marks the caret's block without selecting it (**block mode**): the block gets the class `belisama-block-selected`, the position is announced, and the selection stays where it was, so typing or composing never replaces the block. In block mode, Mod-Shift-ArrowUp and Mod-Shift-ArrowDown move the block, Delete and Backspace delete it; Mod-Shift-d duplicates the block at any time. Typing, Enter, the arrows, Escape, a click, a paste or a composition end block mode. Each change is one undo step and is announced through the polite live region.
 
-The keys are the feature's keymap: your `keymap` option rebinds or frees each of them, and `keys: false` binds none while the commands stay.
+The keys are the feature's keymap: your `keymap` option rebinds or frees each of them, and `keys: false` binds none while the commands stay. A menu item stops advertising a key you free or rebind (`aria-keyshortcuts`).
 
 Escape enters or ends block mode whenever the editor is editable, so it does not reach the elements around the editor. Inside a `<dialog>` or a modal that closes on Escape, free it, `keymap: { Escape: false }`, and bind block mode elsewhere if you want it, such as `'Mod-Alt-b': 'selectBlock'`. In read-only, Escape is left alone.
 

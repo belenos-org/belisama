@@ -8,6 +8,7 @@ import { type InputRule, inputRules, undoInputRule } from 'prosemirror-inputrule
 import { keydownHandler } from 'prosemirror-keymap'
 import type { Schema } from 'prosemirror-model'
 import { type Command, Plugin } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
 import type { CommandFactory, Definition } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 import { outsideIsolating } from './isolating.ts'
@@ -83,6 +84,29 @@ export function hostKeys(
     bindings[key] = factory(...args)
   }
   return { bindings, freed }
+}
+
+/**
+ * Whether the host's keymap binds or frees a key given in prosemirror-keymap's notation, matched
+ * as a key press would be: `Shift-Mod-d` is `Mod-Shift-d`.
+ */
+export function hostOwns(host: HostKeys): (key: string) => boolean {
+  const owned = [...host.freed, ...Object.keys(host.bindings)]
+  const handler = keydownHandler(Object.fromEntries(owned.map((key) => [key, () => true])))
+  return (key) => {
+    const mac = typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform)
+    const parts = key.split(/-(?!$)/)
+    const name = parts.pop() ?? ''
+    const has = (...names: string[]) => parts.some((part) => names.includes(part))
+    const modifiers = {
+      altKey: has('Alt', 'a'),
+      ctrlKey: has('Ctrl', 'Control', 'c') || (!mac && has('Mod')),
+      metaKey: has('Meta', 'Cmd', 'm') || (mac && has('Mod')),
+      shiftKey: has('Shift', 's'),
+    }
+    const press = (code: string) => ({ key: code, ...modifiers }) as unknown as KeyboardEvent
+    return [name, name.toUpperCase()].some((code) => handler({} as EditorView, press(code)))
+  }
 }
 
 /**
