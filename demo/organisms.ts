@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: CECILL-C
 // Organisms of the demo: the formatting toolbar (WAI-ARIA APG toolbar pattern: one tab stop,
-// arrow keys between buttons), the link panel (a disclosure) and the slash-menu renderer. They
-// drive the editor through its public API only.
-import type { Editor, MenuState } from '@belisama/core'
+// arrow keys between buttons), the link panel (a disclosure), the slash-menu renderer, and since
+// M6-T16 the block handle with its actions menu (APG menu button) and the selection toolbar
+// (ADR 0009, sections 4 to 6). They drive the editor through its public API only.
+import { type Editor, type MenuState, selectionInfo } from '@belisama/core'
+import type {
+  BlockActionsController,
+  BlockMenuState,
+  HandleState,
+} from '@belisama/core/block-actions'
 
 type EditorState = Editor['view']['state']
 
-import { button, kbd, toggleButton } from './atoms.ts'
-import { formField, menuOption, toolbarGroup } from './molecules.ts'
+import { button, gripHandle, kbd, toggleButton } from './atoms.ts'
+import { blockMenuItem, formField, menuOption, toolbarGroup } from './molecules.ts'
 
 type Control = {
   readonly element: HTMLButtonElement
@@ -302,4 +308,168 @@ export function slashMenu(layer: HTMLElement, getEditor: () => Editor | undefine
     layer.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - width - 8)) + window.scrollX}px`
     layer.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }
+}
+
+/** Places a floating element at a point of the viewport, in page coordinates. */
+function place(element: HTMLElement, left: number, top: number): void {
+  element.style.left = `${left + window.scrollX}px`
+  element.style.top = `${top + window.scrollY}px`
+}
+
+export type BlockControls = {
+  readonly handle: HTMLElement
+  readonly menu: HTMLElement
+  /** For `blockActionsFeature({ onHandle })`. */
+  onHandle(state: HandleState | null): void
+  /** For `blockActionsFeature({ onMenu })`. */
+  onMenu(state: BlockMenuState): void
+}
+
+/**
+ * The block handle, in the editor's inline-start padding beside its block, and the block actions
+ * menu it opens. A click or a tap on the handle, or Enter, Space or ArrowDown on it, opens the
+ * menu on its block (the single-pointer path, WCAG 2.5.7); a drag from it moves the block (Ctrl, or
+ * Alt on macOS, copies it). The menu is rendered from core's state, focuses its active item, and
+ * forwards its keys to the controller; a pointer press outside it closes it.
+ */
+export function blockControls(
+  getEditor: () => Editor | undefined,
+  getActions: () => BlockActionsController | undefined,
+): BlockControls {
+  const handle = gripHandle()
+  const menu = document.createElement('div')
+  menu.className = 'block-menu'
+  menu.hidden = true
+  let current: HandleState | null = null
+
+  const toggle = (last = false) => {
+    const actions = getActions()
+    if (!actions) return
+    if (actions.state().open) actions.close()
+    else if (actions.open(current?.index) && last) actions.move('last')
+  }
+  handle.addEventListener('click', () => toggle())
+  handle.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return
+    if (!['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
+    event.preventDefault()
+    toggle(event.key === 'ArrowUp')
+  })
+  handle.addEventListener('dragstart', (event) => getActions()?.startDrag(event))
+  handle.addEventListener('dragend', (event) => {
+    getActions()?.endDrag()
+    // After a drop, the writer's place is the text, where the moved block stays marked, as after
+    // ProseMirror's own drops; the handle would keep the focus otherwise.
+    if (event.dataTransfer?.dropEffect !== 'none') getEditor()?.view.focus()
+  })
+  menu.addEventListener('keydown', (event) => {
+    if (getActions()?.keydown(event)) event.preventDefault()
+  })
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target as Node | null
+    if (menu.hidden || menu.contains(target) || handle.contains(target)) return
+    getActions()?.close()
+  })
+
+  const onHandle = (state: HandleState | null): void => {
+    current = state
+    handle.hidden = state === null
+    if (state === null) return
+    for (const [name, value] of Object.entries(state.attributes)) handle.setAttribute(name, value)
+    // Beside the block's first line, in the editor's padding (demo.css).
+    const size = handle.offsetHeight
+    const line = Math.min(state.rect.height, size)
+    place(handle, state.rect.left - size - 4, state.rect.top + line / 2 - size / 2)
+  }
+
+  const onMenu = (state: BlockMenuState): void => {
+    if (!state.open) {
+      menu.hidden = true
+      menu.replaceChildren()
+      return
+    }
+    for (const [name, value] of Object.entries(state.attributes)) menu.setAttribute(name, value)
+    menu.replaceChildren(
+      ...state.items.map((item) => {
+        const element = blockMenuItem(item)
+        element.addEventListener('click', () => getActions()?.select(item.id))
+        return element
+      }),
+    )
+    menu.hidden = false
+    // After the view's update (onMenu runs inside it), as a framework's next tick would.
+    queueMicrotask(() => {
+      const anchor = handle.hidden ? current?.rect : handle.getBoundingClientRect()
+      if (anchor) {
+        const { offsetWidth: width, offsetHeight: height } = menu
+        const below =
+          anchor.bottom + 4 + height <= window.innerHeight || anchor.top - 4 - height < 0
+        const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8))
+        place(menu, left, below ? anchor.bottom + 4 : anchor.top - 4 - height)
+      }
+      menu.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
+    })
+  }
+  return { handle, menu, onHandle, onMenu }
+}
+
+export type SelectionToolbar = { readonly element: HTMLElement; update(): void }
+
+/**
+ * The floating selection toolbar (ADR 0009, section 6): shown above a selection, or under it when
+ * the page's sticky bar is in the way, with the state of its marks from `selectionInfo`. It is
+ * for the pointer and touch: its buttons keep the focus in the editor and are not tab stops, since
+ * the formatting toolbar and the shortcuts are the keyboard's path. Hidden when the focus leaves
+ * the editor.
+ */
+export function selectionToolbar(
+  getEditor: () => Editor | undefined,
+  mount: HTMLElement,
+  avoid: HTMLElement,
+): SelectionToolbar {
+  const element = document.createElement('div')
+  element.className = 'selection-toolbar'
+  element.setAttribute('role', 'toolbar')
+  element.setAttribute('aria-label', 'Selection')
+  element.hidden = true
+  const controls = (
+    [
+      ['strong', 'Bold', 'bold', 'toggleStrong'],
+      ['em', 'Italic', 'italic', 'toggleEm'],
+      ['code', 'Inline code', 'code', 'toggleCode'],
+    ] as const
+  ).map(([mark, label, name, command]) => {
+    const control = toggleButton({ label, icon: name })
+    control.tabIndex = -1
+    control.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
+    control.addEventListener('click', () => getEditor()?.run(command))
+    element.append(control)
+    return { mark, control }
+  })
+
+  const update = (): void => {
+    const editor = getEditor()
+    if (!editor?.view.hasFocus()) {
+      element.hidden = true
+      return
+    }
+    const { rect, marks } = selectionInfo(editor)
+    element.hidden = rect === null
+    if (rect === null) return
+    for (const { mark, control } of controls) {
+      control.setAttribute('aria-pressed', String(marks.includes(mark)))
+    }
+    const { offsetWidth: width, offsetHeight: height } = element
+    const above = rect.top - 8 - height >= avoid.getBoundingClientRect().bottom
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+    place(element, left, above ? rect.top - 8 - height : rect.bottom + 8)
+  }
+  // onUpdate does not fire on blur: hide when the focus leaves the editor and the toolbar.
+  mount.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget
+    if (!(next instanceof Node && (mount.contains(next) || element.contains(next))))
+      element.hidden = true
+  })
+  mount.addEventListener('focusin', update)
+  return { element, update }
 }

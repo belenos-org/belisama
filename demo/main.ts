@@ -5,23 +5,39 @@
 // (M2-T9): the sample block, the four blocks with fake pickers and a placeholder embed policy
 // (media.ts); the document is shown as JSON, Markdown and server HTML. Plain DOM (D-6: the menu
 // renderer stays in the demo). Since M5-T6, the suggestion and dictation panels (review.ts), fed by
-// fake sources (fakes.ts). Offline: no request leaves the page.
+// fake sources (fakes.ts). Since M6-T16, the block actions (ADR 0009): a block handle with its
+// actions menu and a selection toolbar (organisms.ts), and a fake file port for dropped or pasted
+// pictures (media.ts). Offline: no request leaves the page.
 import { blocks } from '@belisama/blocks'
 import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
+import {
+  type BlockActionsController,
+  blockActions,
+  blockActionsFeature,
+} from '@belisama/core/block-actions'
 import { dictationFeature } from '@belisama/core/dictation'
+import { filesFeature } from '@belisama/core/files'
 import { renderHTML } from '@belisama/core/html'
 import { getMarkdown } from '@belisama/core/markdown'
 import { type SuggestionEvent, suggestions } from '@belisama/core/suggestions'
 import { button } from './atoms.ts'
 import {
   fakeEmbedPicker,
+  fakeFilePort,
   fakeImagePicker,
+  PICTURE_TYPES,
   placeholderPolicy,
   type Sample,
   samples,
 } from './media.ts'
 import { selectField } from './molecules.ts'
-import { editorToolbar, linkPanel, slashMenu } from './organisms.ts'
+import {
+  blockControls,
+  editorToolbar,
+  linkPanel,
+  selectionToolbar,
+  slashMenu,
+} from './organisms.ts'
 import { dictationPanel, type Panel, speaker, suggestionKeys, suggestionPanel } from './review.ts'
 import { sampleBlock } from './sample-block.ts'
 
@@ -126,7 +142,8 @@ const title = document.createElement('h1')
 title.textContent = 'belisama'
 const intro = document.createElement('p')
 intro.className = 'page-intro'
-intro.textContent = 'A free rich-text editor core. Type / for the insert menu.'
+intro.textContent =
+  'A free rich-text editor core. Type / for the insert menu. Escape marks a block; Shift+F10 or the handle beside it opens its actions. Drop or paste a picture file.'
 header.append(title, intro)
 
 // Theme switcher: a brand sets belisama's tokens on <html>; the scheme sets `color-scheme`.
@@ -158,6 +175,18 @@ mount.id = 'article'
 mount.className = 'surface'
 const layer = document.createElement('div')
 layer.className = 'menu-layer'
+const bar = document.createElement('div')
+bar.className = 'bar'
+// The block handle, its actions menu and the selection toolbar, after the editor in the tab order.
+let actions: BlockActionsController | undefined
+const block = blockControls(
+  () => editor,
+  () => actions,
+)
+const floating = selectionToolbar(() => editor, mount, bar)
+const floats = document.createElement('div')
+floats.className = 'float-layer'
+floats.append(block.handle, block.menu, floating.element)
 const outputs = document.createElement('section')
 outputs.className = 'outputs'
 outputs.setAttribute('aria-label', 'Document')
@@ -224,6 +253,8 @@ editor = createEditor({
       },
     }),
     dictationFeature(),
+    blockActionsFeature({ onHandle: block.onHandle, onMenu: block.onMenu }),
+    filesFeature({ accept: PICTURE_TYPES, maxSize: 5_000_000, onFiles: fakeFilePort }),
   ],
   strings: { editorLabel: 'Article body' },
   onMenu: slashMenu(layer, () => editor),
@@ -235,12 +266,12 @@ editor = createEditor({
   // The toolbar and the panels follow every state, selection moves included (ADR 0008, section 4).
   onUpdate: () => {
     toolbar?.update()
+    floating.update()
     refresh()
   },
 })
+actions = blockActions(editor)
 toolbar = editorToolbar(editor, link)
-const bar = document.createElement('div')
-bar.className = 'bar'
 bar.append(toolbar.element, link.element)
 const say = speaker(mount)
 const suggestionReview = suggestionPanel(editor, say, events)
@@ -250,7 +281,7 @@ const reviewArea = document.createElement('div')
 reviewArea.className = 'review'
 reviewArea.append(suggestionReview.element, dictating.element)
 suggestionKeys(editor, refresh)
-app.append(header, bar, mount, layer, reviewArea, checks, outputs)
+app.append(header, bar, mount, floats, layer, reviewArea, checks, outputs)
 showOutputs(editor)
 toolbar.update()
 refresh()
