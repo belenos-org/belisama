@@ -656,6 +656,8 @@ describe('M6-T19-2: the mark follows the handle', () => {
 })
 
 describe('M6-T19-3: composition', () => {
+  // The proof of the handle's compositionend listener: a composition that changes nothing leaves
+  // ProseMirror's view undamaged, so its endComposition (prosemirror-view 1.44.0) updates nothing.
   it('M6-T19-3: nothing is dispatched during a composition; the request applies after compositionend', () => {
     const { editor, flush } = harness(four())
     select(editor, 'Bravo', 1)
