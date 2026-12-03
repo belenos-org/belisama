@@ -235,6 +235,7 @@ import { type Outcome } from './composition.ts';
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts';
 import { type NodeJSON } from './json.ts';
 import { type MenuState } from './menu.ts';
+import { type KeyBinding } from './plugins.ts';
 import { type Strings } from './strings.ts';
 /** What an editor gives a feature's plugins when it is created. */
 export type FeatureContext = {
@@ -309,6 +310,12 @@ export type EditorOptions = {
     onAnnounce?: (text: string) => void;
     /** Plugins and commands of entry points, such as `suggestions()`, in this order. */
     features?: readonly Feature[];
+    /**
+     * The host's keys, in prosemirror-keymap's notation (`Mod-u`): a command name, a name with its
+     * arguments (`['setHeading', 2]`), or `false` to remove core's binding of that key and leave it
+     * to the browser and the host. They run before core's keys, after an open slash menu's.
+     */
+    keymap?: Readonly<Record<string, KeyBinding>>;
 };
 export type Editor = {
     /** The ProseMirror view, for advanced hosts. */
@@ -396,6 +403,7 @@ export { parseHTML } from './html-import.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
 export { type OutlineEntry, outline } from './outline.ts';
+export type { KeyBinding } from './plugins.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
 export { defaultStrings, type Strings, type SuggestionText } from './strings.ts';
@@ -514,13 +522,23 @@ export declare function isEmptyDocument(doc: Node): boolean;
 export declare function placeholderPlugin(text: string): Plugin;
 // plugins.d.ts
 import type { Schema } from 'prosemirror-model';
-import { Plugin } from 'prosemirror-state';
-import type { Definition } from './definitions.ts';
+import { type Command, Plugin } from 'prosemirror-state';
+import type { CommandFactory, Definition } from './definitions.ts';
+/** What a host binds a key to: a command name, a name with its arguments, or `false`. */
+export type KeyBinding = string | readonly [string, ...unknown[]] | false;
+/** The host's keymap, checked: commands made from their names, and the keys it frees. */
+export type HostKeys = {
+    readonly bindings: Readonly<Record<string, Command>>;
+    readonly freed: readonly string[];
+};
+/** Checks the `keymap` option against the editor's commands and prosemirror-keymap's key names. */
+export declare function hostKeys(keymap: Readonly<Record<string, KeyBinding>> | undefined, commands: ReadonlyMap<string, CommandFactory>): HostKeys;
 /**
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
- * the frame's keys, the definitions' keys and ProseMirror's base keys.
+ * the host's keys, the frame's keys, the definitions' keys and ProseMirror's base keys; a key the
+ * host frees skips the last three, and goes on to the browser.
  */
-export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[]): Plugin[];
+export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys): Plugin[];
 // ports.d.ts
 /** An image the host chose: an address that passes the image check, and its alternative text. */
 export type ImageChoice = {

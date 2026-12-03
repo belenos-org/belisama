@@ -10,7 +10,7 @@ import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
 import { outline } from './outline.ts'
 import { isEmptyDocument, placeholderPlugin } from './placeholder.ts'
-import { pluginsOf } from './plugins.ts'
+import { hostKeys, type KeyBinding, pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { type Runner, runAlone, runCommand, runnerPlugin } from './runner.ts'
 import { defaultStrings, type Strings } from './strings.ts'
@@ -87,6 +87,12 @@ export type EditorOptions = {
   onAnnounce?: (text: string) => void
   /** Plugins and commands of entry points, such as `suggestions()`, in this order. */
   features?: readonly Feature[]
+  /**
+   * The host's keys, in prosemirror-keymap's notation (`Mod-u`): a command name, a name with its
+   * arguments (`['setHeading', 2]`), or `false` to remove core's binding of that key and leave it
+   * to the browser and the host. They run before core's keys, after an open slash menu's.
+   */
+  keymap?: Readonly<Record<string, KeyBinding>>
 }
 
 export type Editor = {
@@ -165,6 +171,7 @@ export function createEditor(options: EditorOptions): Editor {
       owners.set(name, feature)
     }
   }
+  const keys = hostKeys(options.keymap, commands)
   // The live region is made once the content is checked and the view exists (FR-J3).
   let region: HTMLElement | undefined
   const announce = (text: string) => {
@@ -180,7 +187,7 @@ export function createEditor(options: EditorOptions): Editor {
   const plugins = [
     readOnly,
     ...(strings.placeholder === '' ? [] : [placeholderPlugin(strings.placeholder)]),
-    ...pluginsOf(schema, definitions, [menu.plugin, ...extra]),
+    ...pluginsOf(schema, definitions, [menu.plugin, ...extra], keys),
     runnerPlugin(runner),
   ]
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })

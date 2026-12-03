@@ -36,7 +36,7 @@ import {
 } from './support/editor.ts'
 
 /** The tasks of M6's first lot whose journeys are expected to fail until they are done. */
-const PENDING = new Set(['M6-T7'])
+const PENDING = new Set<string>([])
 
 let page: Page
 

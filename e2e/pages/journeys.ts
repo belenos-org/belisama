@@ -5,18 +5,16 @@
 // recreates the editor with a journey's options; `e2e.missing()` names the parts of M6's first lot
 // (M6-T2 to M6-T7) that core does not provide yet, so that a journey that needs one fails for that
 // reason and no other.
-import type { Editor, EditorOptions, NodeJSON } from '@belisama/core'
+import type { Editor, EditorOptions, KeyBinding, NodeJSON } from '@belisama/core'
 import * as core from '@belisama/core'
 import { helpers, recordAnnouncements } from './lib/host.ts'
-
-type Lot1Editor = Editor
 
 /** What a journey sets up: JSON-serialisable, so that the tests can send it. */
 type Setup = {
   readonly content?: NodeJSON
   readonly editable?: boolean
   readonly placeholder?: string
-  readonly keymap?: Readonly<Record<string, unknown>>
+  readonly keymap?: Readonly<Record<string, KeyBinding>>
 }
 
 const mountPoint = document.getElementById('article') as HTMLElement
@@ -24,7 +22,7 @@ const lock = document.getElementById('lock') as HTMLButtonElement
 const list = document.getElementById('outline-list') as HTMLOListElement
 const counts = document.getElementById('counts') as HTMLParagraphElement
 const changes = { count: 0, updates: 0 }
-let editor: Lot1Editor | undefined
+let editor: Editor | undefined
 let announced: string[] = []
 
 /** Renders the host's controls from the editor's state: the outline and the counts. */
@@ -59,7 +57,7 @@ function mount(setup: Setup = {}): string {
   changes.count = 0
   changes.updates = 0
   lock.setAttribute('aria-pressed', String(setup.editable === false))
-  const options: EditorOptions & Record<string, unknown> = {
+  const options: EditorOptions = {
     mount: mountPoint,
     ...(setup.content && { content: setup.content }),
     ...(setup.editable !== undefined && { editable: setup.editable }),
@@ -91,13 +89,13 @@ function missing(): string[] {
   const absent: string[] = []
   const probe = document.createElement('div')
   probe.id = 'probe'
-  const made = core.createEditor({ mount: probe }) as Lot1Editor
+  const made = core.createEditor({ mount: probe })
   if (typeof made.setEditable !== 'function') absent.push('setEditable')
   made.destroy()
   if (!('placeholder' in core.defaultStrings)) absent.push('placeholder')
   // The keymap option exists once an unknown command name in it is refused.
   try {
-    const options: EditorOptions & Record<string, unknown> = {
+    const options: EditorOptions = {
       mount: probe,
       keymap: { 'Mod-u': 'no-such-command' },
     }
