@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/*.md", "!api"]
+    "includes": ["**", "!**/*.md", "!api", "!.beads"]
   },
   "formatter": {
     "enabled": true,
