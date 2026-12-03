@@ -24,8 +24,10 @@ export declare function blockActions(editor: Editor): BlockActionsController;
 import { type Node } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin } from 'prosemirror-state';
 import { type EditorView } from 'prosemirror-view';
+import { type Target } from './drop.ts';
 import type { FeatureContext } from './editor.ts';
 import type { SelectionRect } from './selection-info.ts';
+export { dropBoundary } from './drop.ts';
 /** What `onHandle` receives: the block a host's handle stands for, while editable. */
 export type HandleState = {
     /** The block's index among the top-level nodes, from 0, and their count. */
@@ -63,25 +65,10 @@ export type HandleDeps = {
     readonly move: (boundary: number) => Command;
     readonly copy: (boundary: number) => Command;
 };
-type Coords = {
-    readonly left: number;
-    readonly top: number;
-};
-/** The block next to the boundary of a drop, and its side; `null` when no drag is over it. */
-type Target = {
-    readonly index: number;
-    readonly after: boolean;
-} | null;
-/**
- * The boundary where a block dropped at `coords` goes: before the top-level block there when
- * `coords` are in its upper half, after it otherwise; `null` outside the document.
- */
-export declare function dropBoundary(view: EditorView, coords: Coords): number | null;
 /** The handle's plugin: its state, the indicator's decoration and the drop. */
 export declare function handlePlugin(context: FeatureContext, options: HandleOptions, deps: HandleDeps): Plugin<Target>;
 /** `startDrag` and `endDrag` for the view of an editor with the handle's plugin. */
 export declare function dragController(view: EditorView): DragController;
-export {};
 // builtins.d.ts
 import { type Definition } from './definitions.ts';
 /** The schema options of `createEditor` that shape the built-in definitions. */
@@ -310,6 +297,30 @@ export declare function dictationFeature(): Feature;
  * `ConfigurationError` without the feature.
  */
 export declare function dictation(editor: Editor): DictationController;
+// drop.d.ts
+import type { EditorState } from 'prosemirror-state';
+import { Decoration, type EditorView } from 'prosemirror-view';
+export type Coords = {
+    readonly left: number;
+    readonly top: number;
+};
+/** The block next to the boundary of a drop, and its side; `null` when no drag is over it. */
+export type Target = {
+    readonly index: number;
+    readonly after: boolean;
+} | null;
+export declare const posAt: (state: EditorState, index: number) => number;
+export declare const coordsOf: (event: MouseEvent) => Coords;
+export declare function blockDOM(view: EditorView, index: number): HTMLElement | null;
+/** The top-level block under `coords` (by `posAtCoords`) and the half of it they are in. */
+export declare function dropTarget(view: EditorView, coords: Coords): Target;
+/**
+ * The boundary where a block dropped at `coords` goes: before the top-level block there when
+ * `coords` are in its upper half, after it otherwise; `null` outside the document.
+ */
+export declare function dropBoundary(view: EditorView, coords: Coords): number | null;
+/** The drop indicator at `target`: a class on the block beside the boundary. */
+export declare function indicator(state: EditorState, target: Target): Decoration[];
 // editor.d.ts
 import type { Schema } from 'prosemirror-model';
 import { type Command, EditorState, Plugin } from 'prosemirror-state';
@@ -459,6 +470,34 @@ export declare class DocumentError extends Error {
 export declare class ConfigurationError extends Error {
     name: string;
 }
+// files.d.ts
+import type { Feature } from './editor.ts';
+import { type NodeJSON } from './json.ts';
+/** What the port receives besides the files. */
+export type FilesContext = {
+    readonly source: 'drop' | 'paste';
+    /** Aborted when the editor is destroyed or its document replaced (`setJSON`). */
+    readonly signal: AbortSignal;
+};
+export type FilesOptions = {
+    /** MIME types or `type/*` patterns that reach the port; an empty list refuses every file. */
+    readonly accept: readonly string[];
+    /** The largest size in bytes that reaches the port; no limit by default. */
+    readonly maxSize?: number;
+    /** Whether files win over the HTML that a paste or a drop also carries; `false` by default. */
+    readonly preferFiles?: boolean;
+    /**
+     * The host's port: uploads or reads the files and resolves to the blocks to insert, or to `[]`.
+     * The blocks are untrusted: parsed through the schema, refused ones dropped and counted.
+     */
+    readonly onFiles: (files: readonly File[], context: FilesContext) => Promise<readonly NodeJSON[]>;
+};
+/**
+ * The files feature for `createEditor({ features })`: hands the files dropped or pasted on the
+ * editor to `onFiles` and inserts the blocks it resolves to. Throws a `ConfigurationError`
+ * without `accept` or `onFiles`.
+ */
+export declare function filesFeature(options: FilesOptions): Feature;
 // html-import.d.ts
 import type { Editor } from './editor.ts';
 import { type NodeJSON } from './json.ts';
@@ -783,6 +822,12 @@ export type Strings = {
     blockReleased: () => string;
     /** The name of a host's block handle (`@belisama/core/block-actions`): "Block 3 of 7: actions". */
     blockHandle: (position: number, count: number) => string;
+    /** The placeholder of files handed to the host (`@belisama/core/files`), also announced. */
+    filesPending: (count: number) => string;
+    /** Announced when the blocks made from files are inserted. */
+    filesInserted: (count: number) => string;
+    /** Announced for files the feature refuses (type, size, read-only) and blocks the schema refuses. */
+    filesRefused: (count: number) => string;
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;

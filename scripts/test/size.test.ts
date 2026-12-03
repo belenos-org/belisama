@@ -127,7 +127,7 @@ describe('the suggestions entry (ADR 0005, section 8)', () => {
   })
 
   it('NFR-S3: an entry with its own budget is measured apart, with the modules of . external', () => {
-    expect(OWN_ENTRIES).toEqual(['./suggestions', './dictation', './block-actions'])
+    expect(OWN_ENTRIES).toEqual(['./suggestions', './dictation', './block-actions', './files'])
   })
 })
 
@@ -234,6 +234,30 @@ describe('the block-actions entry (ADR 0009, section 1)', () => {
     expect(
       checkSize({ bundles: [], codeLines: 3_000, entryLines: { './block-actions': 901 } }),
     ).toEqual(['./block-actions sources: 901 code lines, above the target of 900'])
+  })
+})
+
+describe('the files entry (ADR 0009, section 7)', () => {
+  it('M6-T15-6: refuses ./files above 4,000 B, and network APIs in it', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './files', gzip: 4_000 }),
+        bundle({ name: './files', gzip: 4_001, code: 'new XMLHttpRequest' }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './files: 4001 bytes minified and gzip -9, above the target of 4000',
+      './files: names network APIs: XMLHttpRequest',
+    ])
+  })
+
+  it('M6-T15-6: counts the lines of ./files apart, against its own budget of 300', () => {
+    expect(OWN_ENTRIES).toContain('./files')
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 300 } })).toEqual([])
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 301 } })).toEqual([
+      './files sources: 301 code lines, above the target of 300',
+    ])
   })
 })
 

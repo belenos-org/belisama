@@ -57,6 +57,12 @@ export type Strings = {
   blockReleased: () => string
   /** The name of a host's block handle (`@belisama/core/block-actions`): "Block 3 of 7: actions". */
   blockHandle: (position: number, count: number) => string
+  /** The placeholder of files handed to the host (`@belisama/core/files`), also announced. */
+  filesPending: (count: number) => string
+  /** Announced when the blocks made from files are inserted. */
+  filesInserted: (count: number) => string
+  /** Announced for files the feature refuses (type, size, read-only) and blocks the schema refuses. */
+  filesRefused: (count: number) => string
 }
 
 const results = (count: number) =>
@@ -99,4 +105,8 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   blockSelected: (position: number, count: number) => `Block ${position} of ${count} selected`,
   blockReleased: () => 'Block released',
   blockHandle: (position: number, count: number) => `Block ${position} of ${count}: actions`,
+  filesPending: (count: number) => `Adding ${count} file${count === 1 ? '' : 's'}`,
+  filesInserted: (count: number) => `${count} block${count === 1 ? '' : 's'} inserted`,
+  filesRefused: (count: number) =>
+    `${count} file${count === 1 ? ' or block' : 's or blocks'} refused`,
 })

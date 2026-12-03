@@ -335,6 +335,12 @@
     inset-block-end: -3px;
   }
 
+  /* The placeholder of files handed to the host (@belisama/core/files): muted, between blocks. */
+  .belisama-files-pending {
+    color: var(--belisama-files-pending-color, var(--belisama-color-muted));
+    font-style: italic;
+  }
+
   /* Forced colours drop backgrounds and recolour text: the lines stay, in system colours. */
   @media (forced-colors: active) {
     .belisama-suggestion-deleted {
