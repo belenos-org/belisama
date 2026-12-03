@@ -166,7 +166,11 @@ function handleView(view: EditorView, context: FeatureContext, options: HandleOp
   win?.addEventListener('resize', later, passive)
   later()
   return {
-    update: later,
+    update(_view: EditorView, previous: EditorState) {
+      // A change may have moved or removed the handle's block: startDrag falls back to the selection's.
+      if (view.state.doc !== previous.doc) runtime.index = null
+      later()
+    },
     destroy() {
       destroyed = true
       doc.removeEventListener('pointermove', move, passive)
@@ -234,7 +238,7 @@ export function dragController(view: EditorView): DragController {
   return {
     startDrag(event) {
       const { state } = view
-      // The handle's index is refreshed on the next frame: a change may have removed its block.
+      // The handle's index is refreshed on the next frame; a change clears it until then.
       const shown = runtime.index
       const index = shown !== null && shown < state.doc.childCount ? shown : deps.blockIndex(state)
       const node = state.doc.child(index)

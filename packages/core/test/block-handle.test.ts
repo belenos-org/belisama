@@ -438,6 +438,20 @@ describe('M6-T14-3: the drag and the drop', () => {
     expect(prevented()).toBe(false)
     expect(editor.view.dragging?.slice.content.firstChild?.textContent).toBe('Bravo')
   })
+
+  it('M6-T14-3: a handle index still in range but shifted by a change drags the selection’s block, not another', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Bravo', 0)
+    pointer(300, upper(2).top)
+    flush()
+    const { view } = editor
+    view.dispatch(view.state.tr.delete(0, view.state.doc.child(0).nodeSize))
+    expect(texts(editor)).toEqual(['Bravo', 'Charlie', 'Delta'])
+    const { event, prevented } = dragStart()
+    blockActions(editor).startDrag(event)
+    expect(prevented()).toBe(false)
+    expect(editor.view.dragging?.slice.content.firstChild?.textContent).toBe('Bravo')
+  })
 })
 
 describe('M6-T14-4: the drop indicator', () => {
