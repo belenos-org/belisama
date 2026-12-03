@@ -27,6 +27,13 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   './suggestions': 15_000,
   /** Measured the same way (NFR-S2). */
   './dictation': 3_000,
+  /**
+   * Measured the same way (ADR 0009, section 1): 5,033 B on 2026-12-03 at lot 2's exit, so the
+   * ceiling of 10,000 B is lowered to the measurement plus 20 %, rounded up to the next 100.
+   */
+  './block-actions': 6_100,
+  /** Measured the same way (ADR 0009, section 7): 2,258 B on 2026-12-03, plus 20 %. */
+  './files': 2_800,
 }
 /** Code lines of core at the M1 exit (ADR 0002, section 5), for the modules of its existing entries. */
 export const LINE_TARGET = 3_000
@@ -37,6 +44,10 @@ export const LINE_TARGET = 3_000
 export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
   './suggestions': 900,
   './dictation': 200,
+  /** 797 lines on 2026-12-03: plus 20 % (960) is above the ceiling, which stays (ADR 0009, section 1). */
+  './block-actions': 900,
+  /** 240 lines on 2026-12-03, plus 20 %, rounded up to the next 10. */
+  './files': 290,
 }
 export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 

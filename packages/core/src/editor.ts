@@ -10,7 +10,7 @@ import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
 import { outline } from './outline.ts'
 import { isEmptyDocument, placeholderPlugin } from './placeholder.ts'
-import { hostKeys, type KeyBinding, pluginsOf } from './plugins.ts'
+import { featureKeymaps, hostKeys, hostOwns, type KeyBinding, pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { type Runner, runAlone, runCommand, runnerPlugin } from './runner.ts'
 import { defaultStrings, type Strings } from './strings.ts'
@@ -23,6 +23,11 @@ export type FeatureContext = {
   readonly idPrefix: string
   /** Announces a text through the editor's polite live region, or the host's `onAnnounce`. */
   readonly announce: (text: string) => void
+  /** The editor's `run` and `can`, for a feature that runs commands by name. */
+  readonly run: (name: string, ...args: unknown[]) => Outcome
+  readonly can: (name: string, ...args: unknown[]) => boolean
+  /** Whether the host's `keymap` binds or frees a key, in prosemirror-keymap's notation. */
+  readonly hostKey: (key: string) => boolean
 }
 
 /**
@@ -40,6 +45,12 @@ export type Feature = {
    * arguments and the state it was checked on, so that the feature can report that it waits.
    */
   readonly onQueued?: (name: string, args: readonly unknown[], state: EditorState) => void
+  /**
+   * Keys bound to ProseMirror commands, in prosemirror-keymap's notation. They come after the
+   * host's `keymap`, which rebinds or frees them, and before core's own keys; none runs during a
+   * composition. When several features bind a key, their commands are tried in `features` order.
+   */
+  readonly keymap?: Readonly<Record<string, Command>>
 }
 
 export type EditorOptions = {
@@ -172,6 +183,7 @@ export function createEditor(options: EditorOptions): Editor {
     }
   }
   const keys = hostKeys(options.keymap, commands)
+  const featureKeys = featureKeymaps(features)
   // The live region is made once the content is checked and the view exists (FR-J3).
   let region: HTMLElement | undefined
   const announce = (text: string) => {
@@ -180,14 +192,22 @@ export function createEditor(options: EditorOptions): Editor {
   }
   const menu = slashMenu({ definitions, strings, idPrefix, onMenu: options.onMenu, announce })
   const runner: Runner = {}
-  const context: FeatureContext = { schema, strings, idPrefix, announce }
+  const context: FeatureContext = {
+    schema,
+    strings,
+    idPrefix,
+    announce,
+    run: (name, ...args) => editor.run(name, ...args),
+    can: (name, ...args) => editor.can(name, ...args),
+    hostKey: hostOwns(keys),
+  }
   const extra = features.flatMap((feature) => feature.plugins?.(context) ?? [])
   // While read-only, a transaction that changes the document is dropped, whatever dispatched it.
   const readOnly = new Plugin({ filterTransaction: (tr) => editable || !tr.docChanged })
   const plugins = [
     readOnly,
     ...(strings.placeholder === '' ? [] : [placeholderPlugin(strings.placeholder)]),
-    ...pluginsOf(schema, definitions, [menu.plugin, ...extra], keys),
+    ...pluginsOf(schema, definitions, [menu.plugin, ...extra], keys, featureKeys),
     runnerPlugin(runner),
   ]
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })

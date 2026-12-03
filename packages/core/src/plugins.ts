@@ -8,6 +8,7 @@ import { type InputRule, inputRules, undoInputRule } from 'prosemirror-inputrule
 import { keydownHandler } from 'prosemirror-keymap'
 import type { Schema } from 'prosemirror-model'
 import { type Command, Plugin } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
 import type { CommandFactory, Definition } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 import { outsideIsolating } from './isolating.ts'
@@ -29,6 +30,35 @@ export type HostKeys = {
   readonly freed: readonly string[]
 }
 
+/** Checks a key name as prosemirror-keymap reads it. */
+function checkKey(where: string, key: string): void {
+  try {
+    keydownHandler({ [key]: () => true })
+  } catch (error) {
+    throw new ConfigurationError(`${where}: ${(error as Error).message}`)
+  }
+}
+
+/**
+ * Checks the features' keymaps (ADR 0009, section 3): key names as prosemirror-keymap reads them,
+ * and commands; the errors name the feature.
+ */
+export function featureKeymaps(
+  features: readonly {
+    readonly name: string
+    readonly keymap?: Readonly<Record<string, Command>>
+  }[],
+): readonly Readonly<Record<string, Command>>[] {
+  return features.flatMap(({ name, keymap }) => {
+    for (const [key, command] of Object.entries(keymap ?? {})) {
+      const where = `${name}: keymap[${JSON.stringify(key)}]`
+      checkKey(where, key)
+      if (typeof command !== 'function') throw new ConfigurationError(`${where}: give a command`)
+    }
+    return keymap ? [keymap] : []
+  })
+}
+
 /** Checks the `keymap` option against the editor's commands and prosemirror-keymap's key names. */
 export function hostKeys(
   keymap: Readonly<Record<string, KeyBinding>> | undefined,
@@ -38,11 +68,7 @@ export function hostKeys(
   const freed: string[] = []
   for (const [key, binding] of Object.entries(keymap ?? {})) {
     const where = `keymap[${JSON.stringify(key)}]`
-    try {
-      keydownHandler({ [key]: () => true })
-    } catch (error) {
-      throw new ConfigurationError(`${where}: ${(error as Error).message}`)
-    }
+    checkKey(where, key)
     if (binding === false) {
       freed.push(key)
       continue
@@ -61,15 +87,40 @@ export function hostKeys(
 }
 
 /**
+ * Whether the host's keymap binds or frees a key given in prosemirror-keymap's notation, matched
+ * as a key press would be: `Shift-Mod-d` is `Mod-Shift-d`.
+ */
+export function hostOwns(host: HostKeys): (key: string) => boolean {
+  const owned = [...host.freed, ...Object.keys(host.bindings)]
+  const handler = keydownHandler(Object.fromEntries(owned.map((key) => [key, () => true])))
+  return (key) => {
+    const mac = typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform)
+    const parts = key.split(/-(?!$)/)
+    const name = parts.pop() ?? ''
+    const has = (...names: string[]) => parts.some((part) => names.includes(part))
+    const modifiers = {
+      altKey: has('Alt', 'a'),
+      ctrlKey: has('Ctrl', 'Control', 'c') || (!mac && has('Mod')),
+      metaKey: has('Meta', 'Cmd', 'm') || (mac && has('Mod')),
+      shiftKey: has('Shift', 's'),
+    }
+    const press = (code: string) => ({ key: code, ...modifiers }) as unknown as KeyboardEvent
+    return [name, name.toUpperCase()].some((code) => handler({} as EditorView, press(code)))
+  }
+}
+
+/**
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
- * the host's keys, the frame's keys, the definitions' keys and ProseMirror's base keys; a key the
- * host frees skips the last three, and goes on to the browser.
+ * the host's keys, the features' keys (in their order), the frame's keys, the definitions' keys and
+ * ProseMirror's base keys; a key the host binds or frees skips the last four, and a freed key goes
+ * on to the browser.
  */
 export function pluginsOf(
   schema: Schema,
   definitions: readonly Definition[],
   inner: readonly Plugin[] = [],
   host: HostKeys = { bindings: {}, freed: [] },
+  features: readonly Readonly<Record<string, Command>>[] = [],
 ): Plugin[] {
   const rules: InputRule[] = []
   const bindings = new Map<string, Command[]>()
@@ -88,7 +139,7 @@ export function pluginsOf(
   const keys = Object.fromEntries([...bindings].map(([key, list]) => [key, chainCommands(...list)]))
   // ProseMirror's Enter would split or lift an isolating textblock, such as a caption.
   const base = { ...baseKeymap, Enter: outsideIsolating(baseKeymap.Enter as Command) }
-  const handlers = [FRAME_KEYS, keys, base].map((map) => keydownHandler(map))
+  const handlers = [...features, FRAME_KEYS, keys, base].map((map) => keydownHandler(map))
   const hosted = keydownHandler(host.bindings)
   // A key the host binds is the host's: when its command does not apply, core's does not run.
   const owned = [...host.freed, ...Object.keys(host.bindings)]

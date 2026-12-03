@@ -1491,3 +1491,170 @@ describe('MC-5 A and MC-1.5: the accessibility tree (structure only, not speech)
     expect(hint).not.toMatch(/[↑↓]/)
   })
 })
+
+// ─── M6-T16: the block handle, its actions menu, the selection toolbar and dropped files ──────
+
+/** A 1 × 1 PNG, as a pasted file carries it. */
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+/** The index of the first top-level block whose text holds `value`. */
+const topIndex = (document: Json, value: string) =>
+  (document.content ?? []).findIndex((node) =>
+    allText({ type: 'doc', content: [node] }).includes(value),
+  )
+
+/** A left click at a point of the viewport, with the mouse. */
+async function click(at: { x: number; y: number }): Promise<void> {
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 })
+}
+
+/** The centre of the top-level block whose text holds `value`, scrolled into view. */
+const blockCentre = (value: string) =>
+  page.evaluate<{ x: number; y: number }>(`(() => {
+    const block = [...document.querySelector('.belisama-editor').children].find((child) => child.textContent.includes(${JSON.stringify(value)}))
+    block.scrollIntoView({ block: 'center' })
+    const box = block.getBoundingClientRect()
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+  })()`)
+
+/** The focused menu item's role and label (its shown key left out). */
+const activeItem = () =>
+  page.evaluate<string>(
+    "document.activeElement.getAttribute('role') + ': ' + document.activeElement.querySelector('span')?.textContent",
+  )
+
+describe('M6-T16: block actions in the demo (1280 × 800)', () => {
+  beforeAll(async () => {
+    await open()
+  })
+
+  it('keyboard: Shift+F10 opens the actions menu named by the handle, on Move up; ArrowDown and Enter move the block down; the focus comes back to the editor', async () => {
+    const before = topIndex(await json(), 'A long address')
+    await caretAfter('A long address')
+    await key('F10', ['Shift'])
+    await page.waitFor("!document.querySelector('.block-menu').hidden")
+    await until('the active item', activeItem, (item) => item === 'menuitem: Move up')
+    const handleId = await attribute('.block-handle', 'id')
+    expect(await attribute('.block-menu', 'role')).toBe('menu')
+    expect(await attribute('.block-menu', 'aria-labelledby')).toBe(handleId)
+    await until(
+      'aria-expanded',
+      () => attribute('.block-handle', 'aria-expanded'),
+      (v) => v === 'true',
+    )
+    expect(await attribute('.block-handle', 'aria-label')).toBe(
+      `Block ${before + 1} of ${tops(await json()).length}: actions`,
+    )
+    await key('ArrowDown')
+    await until('the active item', activeItem, (item) => item === 'menuitem: Move down')
+    await key('Enter')
+    expect(topIndex(await json(), 'A long address')).toBe(before + 1)
+    expect(await focused()).toBe('editor')
+    expect(await page.evaluate("document.querySelector('.block-menu').hidden")).toBe(true)
+    await until(
+      'aria-expanded',
+      () => attribute('.block-handle', 'aria-expanded'),
+      (v) => v === 'false',
+    )
+    await key('z', ['Control'])
+    expect(topIndex(await json(), 'A long address')).toBe(before)
+  })
+
+  it('pointer: a click on the handle beside a block opens its menu; a click on Duplicate copies the block; Escape closes the menu', async () => {
+    await page.hover(await blockCentre('belisama demo'))
+    await until(
+      'the handle',
+      () => attribute('.block-handle', 'aria-label'),
+      (v) => /^Block 1 of \d+: actions$/.test(String(v)),
+    )
+    const box = await page.evaluate<{ width: number; height: number }>(
+      "(({ width, height }) => ({ width, height }))(document.querySelector('.block-handle').getBoundingClientRect())",
+    )
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    await click(await page.centre('.block-handle'))
+    await until('the active item', activeItem, (item) => item === 'menuitem: Move up')
+    await click(await page.centre('.block-menu [id$="-duplicate"]'))
+    expect(tops(await json()).slice(0, 2)).toEqual(['heading', 'heading'])
+    expect(await focused()).toBe('editor')
+    await key('z', ['Control'])
+    expect(tops(await json()).slice(0, 2)).toEqual(['heading', 'paragraph'])
+    await click(await page.centre('.block-handle'))
+    await until('the active item', activeItem, (item) => item === 'menuitem: Move up')
+    await key('Escape')
+    expect(await page.evaluate("document.querySelector('.block-menu').hidden")).toBe(true)
+    expect(await focused()).toBe('editor')
+  })
+
+  it('pointer: a drag from the handle moves the block to where it is dropped, as one undo step', async () => {
+    await page.hover(await blockCentre('belisama demo'))
+    await until(
+      'the handle',
+      () => attribute('.block-handle', 'aria-label'),
+      (v) => /^Block 1 of \d+: actions$/.test(String(v)),
+    )
+    const data = await page.startDrag(await page.centre('.block-handle'))
+    const below = await page.evaluate<{ x: number; y: number }>(`(() => {
+      const box = document.querySelector('.belisama-editor').children[2].getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.bottom - 2 }
+    })()`)
+    await page.dragOver(below, data)
+    await page.drop(below, data)
+    expect(tops(await json()).slice(0, 3)).toEqual(['paragraph', 'paragraph', 'heading'])
+    await until('the focus back in the editor', focused, (name) => name === 'editor')
+    await key('z', ['Control'])
+    expect(tops(await json())[0]).toBe('heading')
+  })
+
+  it('the selection toolbar shows over a selection with its marks pressed, and hides when the focus leaves the editor', async () => {
+    await caretAfter('Bold')
+    for (let step = 0; step < 4; step++) await key('ArrowLeft', ['Shift'])
+    await page.waitFor("!document.querySelector('.selection-toolbar').hidden")
+    expect(await attribute('.selection-toolbar button[aria-label="Bold"]', 'aria-pressed')).toBe(
+      'true',
+    )
+    expect(await attribute('.selection-toolbar button[aria-label="Italic"]', 'aria-pressed')).toBe(
+      'false',
+    )
+    await key('Tab')
+    expect(await page.evaluate("document.querySelector('.selection-toolbar').hidden")).toBe(true)
+  })
+
+  it('a picture pasted as a file becomes a figure whose source is its own bytes, read in the page; no request leaves it', async () => {
+    await caretAfter('— A familiar saying')
+    await page.paste({ png: PNG })
+    const added = await until(
+      'the pasted figure',
+      async () =>
+        (await json()).content?.find((node) =>
+          String(node.attrs?.alt).startsWith('A picture from the file'),
+        ),
+      (node) => node !== undefined,
+    )
+    expect(String(added?.attrs?.src)).toMatch(/^data:image\/png;base64,/)
+    expect(added?.attrs?.width).toBe(1)
+    expect(page.foreign).toEqual([])
+    expect(page.errors).toEqual([])
+  })
+})
+
+describe('M6-T16: block actions in the demo by touch (360 × 800)', () => {
+  it('touch: a tap on the handle opens the menu on the caret’s block; a tap on Move down moves it', async () => {
+    await open(360, 800, { mobile: true, touch: true })
+    const before = topIndex(await json(), 'A long address')
+    await caretAfter('A long address')
+    await until(
+      'the handle',
+      () => attribute('.block-handle', 'aria-label'),
+      (v) => v?.startsWith(`Block ${before + 1} of `) === true,
+    )
+    await tapOn('.block-handle')
+    await until('the active item', activeItem, (item) => item === 'menuitem: Move up')
+    await tapOn('.block-menu [id$="-moveDown"]')
+    expect(topIndex(await json(), 'A long address')).toBe(before + 1)
+    expect(await page.evaluate("document.querySelector('.block-menu').hidden")).toBe(true)
+    const { scrollWidth, clientWidth } = await noHorizontalScroll()
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+  })
+})

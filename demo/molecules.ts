@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CECILL-C
 // Molecules of the demo: a group of toolbar buttons, a form field with its error, and the row of a
-// slash-menu option. Each is made of the atoms in atoms.ts.
+// slash-menu option, and an item of the block actions menu. Each is made of the atoms in atoms.ts.
 import type { MenuItem } from '@belisama/core'
-import { icon, label, select, textInput } from './atoms.ts'
+import type { BlockMenuItemState } from '@belisama/core/block-actions'
+import { icon, kbd, label, select, shownKeys, textInput } from './atoms.ts'
 
 /** Buttons that belong together in the toolbar (`role="group"`, named). */
 export function toolbarGroup(name: string, buttons: readonly HTMLButtonElement[]): HTMLElement {
@@ -56,6 +57,25 @@ export function menuOption(item: MenuItem): HTMLElement {
   text.textContent = item.label
   option.append(icon(item.icon ?? 'block'), text)
   return option
+}
+
+/**
+ * One item of the block actions menu: core's attributes (role, id, tabindex, aria-disabled,
+ * aria-keyshortcuts), its label and its default key, shown but left out of its name.
+ */
+export function blockMenuItem(item: BlockMenuItemState): HTMLElement {
+  const element = document.createElement('div')
+  element.className = 'block-menu-item'
+  for (const [name, value] of Object.entries(item.attributes)) element.setAttribute(name, value)
+  const text = document.createElement('span')
+  text.textContent = item.label
+  element.append(text)
+  if (item.shortcut) {
+    const hint = kbd(shownKeys(item.shortcut))
+    hint.setAttribute('aria-hidden', 'true')
+    element.append(hint)
+  }
+  return element
 }
 
 /** A label and a native select. */

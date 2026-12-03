@@ -4,7 +4,7 @@
 
 `belisama` is named after *Belisama*, the Gaulish goddess of the arts and of light. It gives an application a rich-text editor for **structured articles**: headings, lists, links, figures, galleries, quotes, embeds and any block the application defines itself. With the optional AI milestone (M5), suggestions — whether they come from a person or from a model — are shown as a readable diff and applied or ignored in one step.
 
-> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. The optional AI milestone (M5) is done on the agent's side: core's suggestion and dictation entries and the optional, still unpublished `@belisama/ai` are written, tested and shown in the demo with a fake model and a fake recogniser ([ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md), [ai's README](packages/ai/README.md), [M5 report](docs/reports/m5-report.md)); its exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance, and the suggestion and dictation entries come after `0.1.0`. This README describes the intended feature set; version `0.1.0` of `@belisama/core` and `@belisama/blocks` is their first release for npm, and names and signatures may change in any minor version before `1.0`. Work started with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come in a separate and optional milestone (M5).
+> **Status: pre-alpha (milestones M1, the non-AI core, and M2, the generic blocks: automated parts done; their exits wait for the maintainer's manual checks and acceptance).** `@belisama/core` and `@belisama/blocks` are written and tested: see [core's README](packages/core/README.md) and [blocks' README](packages/blocks/README.md) for the real API. `@belisama/vue` (M3) is not written yet. The optional AI milestone (M5) is done on the agent's side: core's suggestion and dictation entries and the optional, still unpublished `@belisama/ai` are written, tested and shown in the demo with a fake model and a fake recogniser ([ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md), [ai's README](packages/ai/README.md), [M5 report](docs/reports/m5-report.md)); its exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance, and the suggestion and dictation entries come after `0.1.0`. Milestone M6, block editing, is under way: its second lot adds core's entries `./block-actions` and `./files` and `selectionInfo`, shown in the demo and described in the [block actions guide](docs/guides/block-actions.md); they come after `0.1.0` too. This README describes the intended feature set; version `0.1.0` of `@belisama/core` and `@belisama/blocks` is their first release for npm, and names and signatures may change in any minor version before `1.0`. Work started with the rich-text editor itself, without AI (milestones M0 to M4); the AI features come in a separate and optional milestone (M5).
 
 ---
 
@@ -220,6 +220,7 @@ Milestone M5, from [ADR 0005](docs/decisions/0005-suggestions-dictation-ai.md): 
 | M3 | `vue`: the Vue 3 adapter |
 | M4 | Hardening: accessibility, mobile, IME, end-to-end tests, guides |
 | M5 (optional; agent's part done on 2026-12-02; waits for its judge, the manual check MC-4 and the Vue controls of M5-T7) | AI: suggestions in diff applied or ignored, dictation at the cursor (both in `core`, without AI), and the optional `@belisama/ai` package, whose model and recogniser are the application's ports |
+| M6 (approved on 2026-12-03; lot 1 closed; lot 2 written and shown in the demo, waiting for its judge, the manual check MC-7 and the Vue components of M6-T18) | Block editing: read-only mode, placeholder, counts, outline, host keymap (lot 1); block mode, block commands and keys, an actions menu, a block handle with drag and drop, a selection-toolbar state and a port for dropped or pasted files (lot 2, [ADR 0009](docs/decisions/0009-block-manipulation.md)); later lots per [the plan](docs/context/plan.md#m6--block-editing-approved) |
 
 ## Community
 
@@ -233,7 +234,7 @@ belisama is meant to be built in the open, with the people who use it.
 
 ## Guides
 
-For hosts: [defining a block](docs/guides/defining-a-block.md), [ports and policies](docs/guides/ports-and-policies.md), [theming](docs/guides/theming.md) and [composition safety](docs/guides/composition-safety.md).
+For hosts: [defining a block](docs/guides/defining-a-block.md), [ports and policies](docs/guides/ports-and-policies.md), [theming](docs/guides/theming.md), [composition safety](docs/guides/composition-safety.md) and [block actions and files](docs/guides/block-actions.md).
 
 ## Contributing
 

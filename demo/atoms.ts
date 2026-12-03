@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
 // Atoms of the demo (atomic design; maintainer's decision of 2026-11-30, 10:17): icon, button,
-// toggle button, separator, keyboard hint, label and text input. Plain DOM; the styles are in
+// toggle button, block handle, separator, keyboard hint, label and text input. Plain DOM; the styles are in
 // demo.css. The icons are drawn here, on a 24-unit grid, as strokes of the current colour.
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -20,6 +20,7 @@ const ICONS: Readonly<Record<string, string>> = {
   'ordered-list': 'M11 6h9M11 12h9M11 18h9M4 4h2v5M4 14h3l-3 4h3',
   'horizontal-rule': 'M4 12h16M8 7h8M8 17h8',
   block: 'M4 5h16v14H4zM8 9h8M8 13h5',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 }
 
 /** A decorative icon: the control that holds it carries the accessible name. */
@@ -114,6 +115,29 @@ export function toggleButton(options: ButtonOptions): HTMLButtonElement {
   created.setAttribute('aria-pressed', 'false')
   return created
 }
+
+/**
+ * The block handle (ADR 0009, section 5): an element with the button role and the target size, not
+ * a `<button>`, since Firefox starts no drag from a `<button>`. Its name, `draggable` and menu-button
+ * attributes come from core's handle state.
+ */
+export function gripHandle(): HTMLElement {
+  const created = document.createElement('div')
+  created.className = 'button button-quiet block-handle'
+  created.setAttribute('role', 'button')
+  created.tabIndex = 0
+  created.hidden = true
+  created.append(icon('grip'))
+  return created
+}
+
+/** A key in `aria-keyshortcuts` notation, as a person reads it: `Control+Shift+ArrowUp` → `Ctrl+Shift+↑`. */
+export const shownKeys = (keys: string): string =>
+  keys
+    .replace('Control', 'Ctrl')
+    .replace('Meta', '⌘')
+    .replace('ArrowUp', '↑')
+    .replace('ArrowDown', '↓')
 
 export function separator(): HTMLElement {
   const created = document.createElement('div')

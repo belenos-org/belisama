@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // The smoke page of e2e/cdp.e2e.ts: a bare editable element that records the input and clipboard
-// events it receives, so that each CDP method the tests use can be checked on its own.
+// events it receives, and a drag source and a drop zone that record the drag events, so that each
+// CDP method the tests use can be checked on its own.
 
 const field = document.getElementById('bare') as HTMLElement
 const log: string[] = []
@@ -15,6 +16,25 @@ for (const type of [...TYPES, 'keydown', 'paste']) {
           : ''
     const composing = event instanceof InputEvent && event.isComposing ? '*' : ''
     log.push(`${type}:${detail}${composing}`)
+  })
+}
+
+const handle = document.getElementById('handle') as HTMLElement
+const zone = document.getElementById('zone') as HTMLElement
+const files = (data: DataTransfer | null) =>
+  [...(data?.files ?? [])].map((file) => `${file.name}:${file.type}:${file.size}`).join(',')
+handle.addEventListener('dragstart', (event) => {
+  event.dataTransfer?.setData('text/plain', 'dragged')
+  log.push('dragstart:handle')
+})
+handle.addEventListener('dragend', () => log.push('dragend:handle'))
+for (const type of ['dragenter', 'dragover', 'drop']) {
+  zone.addEventListener(type, (event) => {
+    event.preventDefault()
+    const data = (event as DragEvent).dataTransfer
+    log.push(
+      type === 'drop' ? `drop:${data?.getData('text/plain')}|${files(data)}` : `${type}:zone`,
+    )
   })
 }
 

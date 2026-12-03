@@ -38,6 +38,14 @@
       "types": "./dist/dictation.d.ts",
       "default": "./dist/dictation.js"
     },
+    "./block-actions": {
+      "types": "./dist/block-actions.d.ts",
+      "default": "./dist/block-actions.js"
+    },
+    "./files": {
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [

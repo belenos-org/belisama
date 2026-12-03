@@ -2,8 +2,12 @@
 // The smoke file (ADR 0007, section 3): one check per experimental CDP method the end-to-end tests
 // use, and of the Fetch interception, on a bare page without belisama, so that a Chromium update
 // that breaks one fails here first, with its name.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { newPage, type Page } from '../scripts/lib/page.ts'
+import { PIXEL } from './support/editor.ts'
 
 let page: Page
 
@@ -102,6 +106,46 @@ describe('CDP smoke checks', () => {
     expect(pasted?.html).toContain('<b>X</b><script>bad()</script>')
     expect(pasted?.text).toBe('X')
     expect(await log()).toContain('paste:')
+  })
+
+  it('Input.dispatchKeyEvent with commands pastes an image written on the clipboard as a file', async () => {
+    await page.paste({ png: PIXEL.slice(PIXEL.indexOf(',') + 1) })
+    const pasted = (await page.pasted()).at(-1)
+    expect(pasted?.types).toContain('Files')
+    expect(pasted?.files).toEqual([
+      { name: 'image.png', type: 'image/png', size: expect.any(Number) },
+    ])
+  })
+
+  it('Input.setInterceptDrags and Input.dispatchDragEvent drag from a source to a drop zone', async () => {
+    await log()
+    const data = await page.startDrag(await page.centre('#handle'))
+    expect(data.items).toContainEqual(
+      expect.objectContaining({ mimeType: 'text/plain', data: 'dragged' }),
+    )
+    const zone = await page.centre('#zone')
+    await page.dragOver(zone, data)
+    await page.drop(zone, data)
+    const events = await log()
+    // Measured on 2026-12-03: the source's dragend follows the drop, as in a real drag.
+    expect(events[0]).toBe('dragstart:handle')
+    expect(events).toContain('dragenter:zone')
+    expect(events.slice(-2)).toEqual(['drop:dragged|', 'dragend:handle'])
+  })
+
+  it('Input.dispatchDragEvent drops a file from the disk, which the drop event carries', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'belisama-drop-'))
+    try {
+      const file = join(folder, 'photo.png')
+      writeFileSync(file, Buffer.from(PIXEL.slice(PIXEL.indexOf(',') + 1), 'base64'))
+      const data = { items: [], files: [file], dragOperationsMask: 1 }
+      const zone = await page.centre('#zone')
+      await page.dragOver(zone, data)
+      await page.drop(zone, data)
+      expect((await log()).at(-1)).toMatch(/^drop:\|photo\.png:image\/png:\d+$/)
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 
   it('Accessibility.getFullAXTree gives roles and names', async () => {

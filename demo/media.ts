@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: CECILL-C
 // The demo's host side of the blocks' ports (ADR 0004, section 1): a fake image picker and a fake
 // embed picker, both native modal dialogs, and an embed policy that shows a placeholder. Images
-// are drawn on a canvas and given as data: URLs; nothing is uploaded or fetched.
+// are drawn on a canvas and given as data: URLs; nothing is uploaded or fetched. Since M6-T16, a
+// fake file port for core's files entry (ADR 0009, section 7), which reads each dropped or pasted
+// picture into a data: URL in the page.
 import type {
   EmbedChoice,
   EmbedPicker,
   EmbedPolicy,
   ImageChoice,
   ImagePicker,
+  NodeJSON,
 } from '@belisama/core'
+import type { FilesContext } from '@belisama/core/files'
 import { button } from './atoms.ts'
 
 /** A sample picture: a coloured panel with its name, as a PNG data: URL. */
@@ -145,4 +149,58 @@ export const placeholderPolicy: EmbedPolicy = (url) => {
   dom.className = 'player-placeholder'
   dom.textContent = `A host's player for ${new URL(url, document.baseURI).hostname} would show here.`
   return { dom }
+}
+
+/**
+ * The picture types the fake file port takes: raster ones only, since core's image allow-list
+ * refuses other `data:` images (SVG among them).
+ */
+export const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const
+
+/** Reads a file into a `data:` URL in the page; aborted with the editor. */
+function dataURL(file: File, signal: AbortSignal): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.onabort = () => reject(new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', () => reader.abort(), { once: true })
+    reader.readAsDataURL(file)
+  })
+}
+
+/** A figure of the picture, or `null` when its bytes are not a picture the browser decodes. */
+async function pictureFigure(file: File, signal: AbortSignal): Promise<NodeJSON | null> {
+  const src = await dataURL(file, signal)
+  // A file's type comes from its name: the bytes are checked by decoding them, never trusted.
+  const image = new Image()
+  image.src = src
+  try {
+    await image.decode()
+  } catch {
+    return null
+  }
+  return {
+    type: 'figure',
+    attrs: {
+      src,
+      alt: `A picture from the file ${file.name || 'without a name'}`,
+      credit: '',
+      width: image.naturalWidth || null,
+      height: image.naturalHeight || null,
+    },
+  }
+}
+
+/**
+ * The fake file port: no upload and no request; each picture becomes a figure whose source is
+ * its own bytes as a `data:` URL. A real host uploads here and answers with the stored URL; a
+ * `blob:` preview, if it shows one, is its own to revoke.
+ */
+export async function fakeFilePort(
+  files: readonly File[],
+  { signal }: FilesContext,
+): Promise<readonly NodeJSON[]> {
+  const figures = await Promise.all(files.map((file) => pictureFigure(file, signal)))
+  return figures.filter((figure): figure is NodeJSON => figure !== null)
 }

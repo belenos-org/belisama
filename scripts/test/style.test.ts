@@ -38,6 +38,7 @@ const THEME_TOKENS = [
   '--belisama-color-on-accent',
   '--belisama-color-focus',
   '--belisama-color-selection',
+  '--belisama-color-block-selected',
   '--belisama-color-inserted',
   '--belisama-color-inserted-surface',
   '--belisama-color-deleted',
@@ -70,6 +71,16 @@ describe('FR-Y1: the stylesheet', () => {
       'color: var(--belisama-dictation-interim-color, var(--belisama-color-muted));',
     )
     expect(rule).toContain('text-decoration: underline dotted;')
+  })
+
+  it('M6-T12-1: block mode’s block has an outline from a component token over a semantic one', () => {
+    const rule =
+      /\n\s*\.belisama-editor \.belisama-block-selected \{([^}]*)\}/
+        .exec(STYLESHEET)?.[1]
+        ?.replace(/\s+/g, ' ') ?? ''
+    expect(rule).toContain(
+      'outline: 2px solid var(--belisama-block-selected-outline, var(--belisama-color-block-selected));',
+    )
   })
 
   it('FR-SU23: suggestions read component tokens from semantic ones, and not by colour alone', () => {

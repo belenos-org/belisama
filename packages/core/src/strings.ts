@@ -45,6 +45,34 @@ export type Strings = {
   suggestionsApplied: (count: number) => string
   suggestionsIgnored: (count: number) => string
   suggestionsStale: (count: number) => string
+  /** Announced by the block commands (`@belisama/core/block-actions`); positions count from 1. */
+  blockMoved: (position: number, count: number) => string
+  /** Announced when a move is refused at the first (`up`) or the last (`down`) block. */
+  blockNotMoved: (direction: 'up' | 'down') => string
+  /** Announced when a block key acts on a block that the host's `movable` protects. */
+  blockProtected: () => string
+  blockDuplicated: (position: number, count: number) => string
+  /** `count`: the blocks left. */
+  blockDeleted: (count: number) => string
+  blockSelected: (position: number, count: number) => string
+  /** Announced when block mode ends. */
+  blockReleased: () => string
+  /** The name of a host's block handle (`@belisama/core/block-actions`): "Block 3 of 7: actions". */
+  blockHandle: (position: number, count: number) => string
+  /** The block actions menu's name when no handle names it: "Actions for block 3 of 7". */
+  blockActionsLabel: (position: number, count: number) => string
+  /** The labels of the block actions menu's items. */
+  blockMoveUp: string
+  blockMoveDown: string
+  blockDuplicate: string
+  blockDelete: string
+  blockSelect: string
+  /** The placeholder of files handed to the host (`@belisama/core/files`), also announced. */
+  filesPending: (count: number) => string
+  /** Announced when the blocks made from files are inserted. */
+  filesInserted: (count: number) => string
+  /** Announced for files the feature refuses (type, size, read-only) and blocks the schema refuses. */
+  filesRefused: (count: number) => string
 }
 
 const results = (count: number) =>
@@ -79,4 +107,24 @@ export const defaultStrings: Readonly<Strings> = Object.freeze({
   suggestionsApplied: (count: number) => counted(count, 'applied'),
   suggestionsIgnored: (count: number) => counted(count, 'ignored'),
   suggestionsStale: (count: number) => counted(count, 'out of date'),
+  blockMoved: (position: number, count: number) => `Moved to position ${position} of ${count}`,
+  blockNotMoved: (direction: 'up' | 'down') =>
+    `Already the ${direction === 'up' ? 'first' : 'last'} block`,
+  blockProtected: () => 'This block cannot be changed',
+  blockDuplicated: (position: number, count: number) => `Copy at position ${position} of ${count}`,
+  blockDeleted: (count: number) => `Block deleted, ${count} block${count === 1 ? '' : 's'} left`,
+  blockSelected: (position: number, count: number) => `Block ${position} of ${count} selected`,
+  blockReleased: () => 'Block released',
+  blockHandle: (position: number, count: number) => `Block ${position} of ${count}: actions`,
+  blockActionsLabel: (position: number, count: number) =>
+    `Actions for block ${position} of ${count}`,
+  blockMoveUp: 'Move up',
+  blockMoveDown: 'Move down',
+  blockDuplicate: 'Duplicate',
+  blockDelete: 'Delete',
+  blockSelect: 'Select block',
+  filesPending: (count: number) => `Adding ${count} file${count === 1 ? '' : 's'}`,
+  filesInserted: (count: number) => `${count} block${count === 1 ? '' : 's'} inserted`,
+  filesRefused: (count: number) =>
+    `${count} file${count === 1 ? ' or block' : 's or blocks'} refused`,
 })

@@ -1,4 +1,183 @@
 // SPDX-License-Identifier: CECILL-C
+// block-actions.d.ts
+import type { Node } from 'prosemirror-model';
+import { type DragController, type HandleOptions } from './block-handle.ts';
+import { type BlockMenuController, type BlockMenuOptions } from './block-menu.ts';
+import type { Editor, Feature } from './editor.ts';
+export { type DragController, dropBoundary, type HandleOptions, type HandleState, } from './block-handle.ts';
+export type { BlockMenuController, BlockMenuItem, BlockMenuItemState, BlockMenuOptions, BlockMenuState, } from './block-menu.ts';
+export type BlockActionsOptions = HandleOptions & BlockMenuOptions & {
+    /** Whether a block may be moved, duplicated or deleted; every block by default. */
+    readonly movable?: (node: Node) => boolean;
+    /** `false` binds none of the default block keys (ADR 0009, section 3); the commands stay. */
+    readonly keys?: false;
+};
+/** What `blockActions(editor)` returns: the handle's drag and the actions menu (ADR 0009). */
+export type BlockActionsController = DragController & BlockMenuController;
+/**
+ * The block-actions feature for `createEditor({ features })`: block mode, the block commands, the
+ * actions menu and their default keys. Throws a `ConfigurationError` for an item id given twice.
+ */
+export declare function blockActionsFeature(options?: BlockActionsOptions): Feature;
+/**
+ * The block actions of an editor created with `blockActionsFeature()`. Throws a
+ * `ConfigurationError` without the feature.
+ */
+export declare function blockActions(editor: Editor): BlockActionsController;
+// block-handle.d.ts
+import { type Node } from 'prosemirror-model';
+import { type Command, type EditorState, Plugin } from 'prosemirror-state';
+import { type EditorView } from 'prosemirror-view';
+import { type Target } from './drop.ts';
+import type { FeatureContext } from './editor.ts';
+import type { SelectionRect } from './selection-info.ts';
+export { dropBoundary } from './drop.ts';
+/** What `onHandle` receives: the block a host's handle stands for, while editable. */
+export type HandleState = {
+    /** The block's index among the top-level nodes, from 0, and their count. */
+    readonly index: number;
+    readonly count: number;
+    /** The block's box in the viewport. */
+    readonly rect: SelectionRect;
+    readonly canMoveUp: boolean;
+    readonly canMoveDown: boolean;
+    /** The handle's `id`, name, `draggable` and menu-button attributes, for the host to set. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+export type HandleOptions = {
+    /** Called with the handle state when it changes, and with `null` when there is none. */
+    readonly onHandle?: (state: HandleState | null) => void;
+    /** CSS pixels on the inline-start side of the editor where the pointer still counts; 48. */
+    readonly gutter?: number;
+    /** Runs a state update later; `requestAnimationFrame` by default. */
+    readonly schedule?: (run: () => void) => void;
+    /** Runs `run` after `ms` milliseconds, for `endDrag`; `setTimeout` by default. */
+    readonly delay?: (run: () => void, ms: number) => void;
+};
+/** What `blockActions(editor)` gives the host's handle. */
+export type DragController = {
+    /** From the handle's `dragstart`: drags its block, as ProseMirror drags content. */
+    startDrag(event: DragEvent): void;
+    /** From the handle's `dragend`. */
+    endDrag(): void;
+};
+/** What the block commands give the handle. */
+export type HandleDeps = {
+    readonly blockIndex: (state: EditorState) => number;
+    readonly movable: (node: Node) => boolean;
+    readonly select: (index: number) => Command;
+    readonly move: (boundary: number) => Command;
+    readonly copy: (boundary: number) => Command;
+    /** Whether the actions menu is open: the handle's `aria-expanded`. */
+    readonly expanded: (state: EditorState) => boolean;
+};
+/** The handle's plugin: its state, the indicator's decoration and the drop. */
+export declare function handlePlugin(context: FeatureContext, options: HandleOptions, deps: HandleDeps): Plugin<Target>;
+/** `startDrag` and `endDrag` for the view of an editor with the handle's plugin. */
+export declare function dragController(view: EditorView): DragController;
+// block-menu.d.ts
+import { type Command, type EditorState, Plugin } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import type { FeatureContext } from './editor.ts';
+/** A host's item: its label, and a command that the menu runs as `editor.run(command, ...args)`. */
+export type BlockMenuItem = {
+    readonly id: string;
+    readonly label: string;
+    readonly command: string;
+    readonly args?: readonly unknown[];
+};
+export type BlockMenuItemState = {
+    readonly id: string;
+    readonly label: string;
+    /** `!editor.can(command, ...args)`: the item stays focusable and does nothing. */
+    readonly disabled: boolean;
+    /** Its default key for the platform, in `aria-keyshortcuts` notation, or `null`. */
+    readonly shortcut: string | null;
+    /** `role`, `id`, `tabindex`, `aria-disabled` and `aria-keyshortcuts`, for the host to set. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+/** What `onMenu` receives and `state()` returns. */
+export type BlockMenuState = {
+    readonly open: boolean;
+    /** The block's index among the top-level nodes, from 0, and their count. */
+    readonly index: number;
+    readonly count: number;
+    /** The index of the active item, the one the host focuses. */
+    readonly active: number;
+    readonly items: readonly BlockMenuItemState[];
+    /** `role`, `id`, `aria-labelledby` (the handle's id, with a handle) and `aria-label`. */
+    readonly attributes: Readonly<Record<string, string>>;
+};
+export type BlockMenuOptions = {
+    /** Called with the menu state on every change while it is open, and when it closes. */
+    readonly onMenu?: (state: BlockMenuState) => void;
+    /** The host's items, after Move up, Move down, Duplicate, Delete and Select block. */
+    readonly items?: readonly BlockMenuItem[];
+};
+/** What `blockActions(editor)` gives the host's menu. */
+export type BlockMenuController = {
+    /** Enters block mode on the block at `index`, or the current block, and opens the menu. */
+    open(index?: number): boolean;
+    state(): BlockMenuState;
+    /** Moves the active item, wrapping. */
+    move(to: 'next' | 'prev' | 'first' | 'last'): void;
+    /** Closes the menu, runs the item `id` or the active one, and focuses the editor. */
+    select(id?: string): boolean;
+    /** Closes the menu and focuses the editor, block mode kept. */
+    close(): void;
+    /** The menu's keys, forwarded by the host; `true` when the key was handled. */
+    keydown(event: KeyboardEvent): boolean;
+};
+/** What the block commands give the menu. */
+export type MenuDeps = {
+    readonly blockIndex: (state: EditorState) => number;
+    /** Whether block mode is on: the menu stays open only while it is. */
+    readonly mode: (state: EditorState) => boolean;
+    readonly select: (index?: unknown) => Command;
+    /** Whether the default keys are bound, so that the items show them. */
+    readonly keys: boolean;
+    /** Whether the host renders a handle, which then names the menu. */
+    readonly handle: boolean;
+};
+type Menu = {
+    readonly open: boolean;
+    readonly active: number;
+};
+/** Whether the actions menu is open: the handle's `aria-expanded`. */
+export declare const menuOpen: (state: EditorState) => boolean;
+/** Throws a `ConfigurationError` when a host item's id is a default item's or given twice. */
+export declare function checkItems(items?: readonly BlockMenuItem[]): void;
+/** Shift-F10 and ContextMenu, the keys of a focused item's context menu, open the menu. */
+export declare const menuKeys: (select: MenuDeps['select']) => Record<string, Command>;
+/** The menu's state, pushed to `onMenu`; the browser's context menu is prevented while it is open. */
+export declare function menuPlugin(context: FeatureContext, options: BlockMenuOptions, deps: MenuDeps): Plugin<Menu>;
+/** The menu controller of a view whose state has `menuPlugin`. */
+export declare function menuController(view: EditorView): BlockMenuController;
+export {};
+// block-mode.d.ts
+import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
+import type { FeatureContext } from './editor.ts';
+/** The key of block mode's state: its block's position, or `null` when off. */
+type ModeKey = PluginKey<number | null>;
+type BlockCommands = {
+    readonly selectBlock: () => Command;
+    readonly moveBy: (direction: 'up' | 'down') => Command;
+    readonly duplicateBlock: () => Command;
+    readonly deleteBlock: () => Command;
+};
+/**
+ * Block mode's decoration, its ends and their announcement. A blur does not end it while `kept`
+ * holds, as while the actions menu, outside the editor, has the focus.
+ */
+export declare function blockModePlugin(key: ModeKey, context: FeatureContext, kept?: (state: EditorState) => boolean): Plugin<boolean>;
+/**
+ * The default block keys: Escape enters or ends block mode; Mod-Shift-ArrowUp and -ArrowDown move
+ * and Delete and Backspace delete the block in block mode only, where they stay the block's even
+ * when refused; Mod-Shift-d duplicates the block always. Shift-F10 and ContextMenu, which open the
+ * actions menu, are bound by `block-menu.ts`.
+ */
+export declare function blockKeys(key: ModeKey, commands: BlockCommands): Record<string, Command>;
+export {};
 // builtins.d.ts
 import { type Definition } from './definitions.ts';
 /** The schema options of `createEditor` that shape the built-in definitions. */
@@ -227,9 +406,33 @@ export declare function dictationFeature(): Feature;
  * `ConfigurationError` without the feature.
  */
 export declare function dictation(editor: Editor): DictationController;
+// drop.d.ts
+import type { EditorState } from 'prosemirror-state';
+import { Decoration, type EditorView } from 'prosemirror-view';
+export type Coords = {
+    readonly left: number;
+    readonly top: number;
+};
+/** The block next to the boundary of a drop, and its side; `null` when no drag is over it. */
+export type Target = {
+    readonly index: number;
+    readonly after: boolean;
+} | null;
+export declare const posAt: (state: EditorState, index: number) => number;
+export declare const coordsOf: (event: MouseEvent) => Coords;
+export declare function blockDOM(view: EditorView, index: number): HTMLElement | null;
+/** The top-level block under `coords` (by `posAtCoords`) and the half of it they are in. */
+export declare function dropTarget(view: EditorView, coords: Coords): Target;
+/**
+ * The boundary where a block dropped at `coords` goes: before the top-level block there when
+ * `coords` are in its upper half, after it otherwise; `null` outside the document.
+ */
+export declare function dropBoundary(view: EditorView, coords: Coords): number | null;
+/** The drop indicator at `target`: a class on the block beside the boundary. */
+export declare function indicator(state: EditorState, target: Target): Decoration[];
 // editor.d.ts
 import type { Schema } from 'prosemirror-model';
-import { EditorState, Plugin } from 'prosemirror-state';
+import { type Command, EditorState, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { type Outcome } from './composition.ts';
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts';
@@ -245,6 +448,11 @@ export type FeatureContext = {
     readonly idPrefix: string;
     /** Announces a text through the editor's polite live region, or the host's `onAnnounce`. */
     readonly announce: (text: string) => void;
+    /** The editor's `run` and `can`, for a feature that runs commands by name. */
+    readonly run: (name: string, ...args: unknown[]) => Outcome;
+    readonly can: (name: string, ...args: unknown[]) => boolean;
+    /** Whether the host's `keymap` binds or frees a key, in prosemirror-keymap's notation. */
+    readonly hostKey: (key: string) => boolean;
 };
 /**
  * What an entry point such as `@belisama/core/suggestions` adds to an editor: ProseMirror plugins,
@@ -261,6 +469,12 @@ export type Feature = {
      * arguments and the state it was checked on, so that the feature can report that it waits.
      */
     readonly onQueued?: (name: string, args: readonly unknown[], state: EditorState) => void;
+    /**
+     * Keys bound to ProseMirror commands, in prosemirror-keymap's notation. They come after the
+     * host's `keymap`, which rebinds or frees them, and before core's own keys; none runs during a
+     * composition. When several features bind a key, their commands are tried in `features` order.
+     */
+    readonly keymap?: Readonly<Record<string, Command>>;
 };
 export type EditorOptions = {
     /** The element that receives the editable area. */
@@ -370,6 +584,34 @@ export declare class DocumentError extends Error {
 export declare class ConfigurationError extends Error {
     name: string;
 }
+// files.d.ts
+import type { Feature } from './editor.ts';
+import { type NodeJSON } from './json.ts';
+/** What the port receives besides the files. */
+export type FilesContext = {
+    readonly source: 'drop' | 'paste';
+    /** Aborted when the editor is destroyed or its document replaced (`setJSON`). */
+    readonly signal: AbortSignal;
+};
+export type FilesOptions = {
+    /** MIME types or `type/*` patterns that reach the port; an empty list refuses every file. */
+    readonly accept: readonly string[];
+    /** The largest size in bytes that reaches the port; no limit by default. */
+    readonly maxSize?: number;
+    /** Whether files win over the HTML that a paste or a drop also carries; `false` by default. */
+    readonly preferFiles?: boolean;
+    /**
+     * The host's port: uploads or reads the files and resolves to the blocks to insert, or to `[]`.
+     * The blocks are untrusted: parsed through the schema, refused ones dropped and counted.
+     */
+    readonly onFiles: (files: readonly File[], context: FilesContext) => Promise<readonly NodeJSON[]>;
+};
+/**
+ * The files feature for `createEditor({ features })`: hands the files dropped or pasted on the
+ * editor to `onFiles` and inserts the blocks it resolves to. Throws a `ConfigurationError`
+ * without `accept` or `onFiles`.
+ */
+export declare function filesFeature(options: FilesOptions): Feature;
 // html-import.d.ts
 import type { Editor } from './editor.ts';
 import { type NodeJSON } from './json.ts';
@@ -406,6 +648,7 @@ export { type OutlineEntry, outline } from './outline.ts';
 export type { KeyBinding } from './plugins.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
+export { type SelectionInfo, type SelectionRect, selectionInfo } from './selection-info.ts';
 export { defaultStrings, type Strings, type SuggestionText } from './strings.ts';
 /** The npm name of this package. */
 export declare const packageName = "@belisama/core";
@@ -531,14 +774,28 @@ export type HostKeys = {
     readonly bindings: Readonly<Record<string, Command>>;
     readonly freed: readonly string[];
 };
+/**
+ * Checks the features' keymaps (ADR 0009, section 3): key names as prosemirror-keymap reads them,
+ * and commands; the errors name the feature.
+ */
+export declare function featureKeymaps(features: readonly {
+    readonly name: string;
+    readonly keymap?: Readonly<Record<string, Command>>;
+}[]): readonly Readonly<Record<string, Command>>[];
 /** Checks the `keymap` option against the editor's commands and prosemirror-keymap's key names. */
 export declare function hostKeys(keymap: Readonly<Record<string, KeyBinding>> | undefined, commands: ReadonlyMap<string, CommandFactory>): HostKeys;
 /**
- * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
- * the host's keys, the frame's keys, the definitions' keys and ProseMirror's base keys; a key the
- * host frees skips the last three, and goes on to the browser.
+ * Whether the host's keymap binds or frees a key given in prosemirror-keymap's notation, matched
+ * as a key press would be: `Shift-Mod-d` is `Mod-Shift-d`.
  */
-export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys): Plugin[];
+export declare function hostOwns(host: HostKeys): (key: string) => boolean;
+/**
+ * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
+ * the host's keys, the features' keys (in their order), the frame's keys, the definitions' keys and
+ * ProseMirror's base keys; a key the host binds or frees skips the last four, and a freed key goes
+ * on to the browser.
+ */
+export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys, features?: readonly Readonly<Record<string, Command>>[]): Plugin[];
 // ports.d.ts
 /** An image the host chose: an address that passes the image check, and its alternative text. */
 export type ImageChoice = {
@@ -601,6 +858,35 @@ export declare const runnerPlugin: (runner: Runner) => Plugin;
 export declare function runCommand(view: EditorView, name: string, command: Command): Outcome;
 /** Runs `command` on the view as one undo step: the history group is closed before and after. */
 export declare function runAlone(view: EditorView, command: Command): boolean;
+// selection-info.d.ts
+import type { Editor } from './editor.ts';
+/** A rectangle in viewport coordinates, as `getBoundingClientRect` gives it, copied. */
+export type SelectionRect = {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly width: number;
+    readonly height: number;
+};
+/** What `selectionInfo` returns. */
+export type SelectionInfo = {
+    readonly empty: boolean;
+    readonly from: number;
+    readonly to: number;
+    /** The selection's box; `null` for an empty selection or a destroyed editor. */
+    readonly rect: SelectionRect | null;
+    /** The names of the marks that are on (see `selectionInfo`), in the schema's order. */
+    readonly marks: readonly string[];
+    /** The `href` of the link that covers the whole selection, otherwise `null`. */
+    readonly link: string | null;
+};
+/**
+ * The state of a selection toolbar, read only: `empty`, `from`, `to`, `rect`, `marks` (for a
+ * caret the stored marks or the marks at the caret; for a range the marks on all its text; none
+ * for a node selection) and `link`. It never dispatches, also during a composition.
+ */
+export declare function selectionInfo(editor: Editor): SelectionInfo;
 // strings.d.ts
 /** What the announcement of a suggestion says; each text is cut to 80 characters. */
 export type SuggestionText = {
@@ -643,6 +929,34 @@ export type Strings = {
     suggestionsApplied: (count: number) => string;
     suggestionsIgnored: (count: number) => string;
     suggestionsStale: (count: number) => string;
+    /** Announced by the block commands (`@belisama/core/block-actions`); positions count from 1. */
+    blockMoved: (position: number, count: number) => string;
+    /** Announced when a move is refused at the first (`up`) or the last (`down`) block. */
+    blockNotMoved: (direction: 'up' | 'down') => string;
+    /** Announced when a block key acts on a block that the host's `movable` protects. */
+    blockProtected: () => string;
+    blockDuplicated: (position: number, count: number) => string;
+    /** `count`: the blocks left. */
+    blockDeleted: (count: number) => string;
+    blockSelected: (position: number, count: number) => string;
+    /** Announced when block mode ends. */
+    blockReleased: () => string;
+    /** The name of a host's block handle (`@belisama/core/block-actions`): "Block 3 of 7: actions". */
+    blockHandle: (position: number, count: number) => string;
+    /** The block actions menu's name when no handle names it: "Actions for block 3 of 7". */
+    blockActionsLabel: (position: number, count: number) => string;
+    /** The labels of the block actions menu's items. */
+    blockMoveUp: string;
+    blockMoveDown: string;
+    blockDuplicate: string;
+    blockDelete: string;
+    blockSelect: string;
+    /** The placeholder of files handed to the host (`@belisama/core/files`), also announced. */
+    filesPending: (count: number) => string;
+    /** Announced when the blocks made from files are inserted. */
+    filesInserted: (count: number) => string;
+    /** Announced for files the feature refuses (type, size, read-only) and blocks the schema refuses. */
+    filesRefused: (count: number) => string;
 };
 /** English defaults; the host supplies its own language. */
 export declare const defaultStrings: Readonly<Strings>;
