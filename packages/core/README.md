@@ -71,11 +71,15 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | Export | Kind | Description |
 |---|---|---|
 | `createEditor(options)` | function | Mounts an editor in `options.mount` and returns an `Editor`. Throws a `DocumentError` for invalid `content` and a `ConfigurationError` when neither `idPrefix` nor the mount element's `id` is given; in both cases the DOM is untouched. |
-| `EditorOptions` | type | `mount`, `content?`, `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `imageProtocols?` (schemes images may use besides `http`, `https`, relative URLs and raster `data:` images, such as `['blob']`; the same four are refused), see [Images](#images), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onUpdate?` (called once for each state the view takes: after each dispatched transaction, selection moves and plugin state included, after `onChange`, and after `setJSON` sets its document, an open slash menu's closing being reported first; not for the initial state nor after `destroy`; for reading the state, as an adapter's toolbar does; a change requested from it is guarded like any other and reported by a nested call), `onSettled?` (called with the final outcome of each change that was queued), `onMenu?` (called with the slash menu's `MenuState` each time it changes, for the renderer; it runs while the view updates and must not change the editor), `onAnnounce?` (announces a text politely; without it, the editor creates its own visually hidden live region after the editable area and removes it on `destroy`), `features?` (the `Feature`s of entry points such as [`suggestions()`](#suggestions-belisamacoresuggestions) and [`dictationFeature()`](#dictation-belisamacoredictation), in order). |
-| `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `run(name, ...args)` (runs a definition's command: `refused` at once when it does not apply, `queued` during a composition; throws a `ConfigurationError` for an unknown name), `can(name, ...args)` (whether `run` would apply now, without changing anything: the enabled state of a toolbar button), `menu` (the [slash menu](#slash-menu): `state()`, `select(id)`, `close()`), `destroy()` (afterwards `run`, `setJSON` and `menu.select` return `refused`, `can` returns `false`, a transaction dispatched to the view is ignored, and `onChange` and `onUpdate` are no longer called; an unknown command name still throws a `ConfigurationError`). |
+| `EditorOptions` | type | `mount`, `content?`, `editable?` (whether the writer may change the document, `true` by default; see [Read-only](#read-only)), `strings?`, `idPrefix?`, `headingLevels?` (allowed heading levels, strictly increasing from 1 to 6; default `[1, 2, 3]`), `linkProtocols?` (schemes links may use besides `http`, `https` and `mailto`, such as `['tel']`; `javascript`, `vbscript`, `data` and `file` are refused with a `ConfigurationError`), `imageProtocols?` (schemes images may use besides `http`, `https`, relative URLs and raster `data:` images, such as `['blob']`; the same four are refused), see [Images](#images), `extensions?` (node and mark definitions added after the built-ins, in order), `nodeViews?` (node views that replace the definitions' own, by node name), `onChange?` (called after each transaction that changes the document, not after `setJSON`), `onUpdate?` (called once for each state the view takes: after each dispatched transaction, selection moves and plugin state included, after `onChange`, and after `setJSON` sets its document, an open slash menu's closing being reported first; not for the initial state nor after `destroy`; for reading the state, as an adapter's toolbar does; a change requested from it is guarded like any other and reported by a nested call), `onSettled?` (called with the final outcome of each change that was queued), `onMenu?` (called with the slash menu's `MenuState` each time it changes, for the renderer; it runs while the view updates and must not change the editor), `onAnnounce?` (announces a text politely; without it, the editor creates its own visually hidden live region after the editable area and removes it on `destroy`), `keymap?` (the host's keys, see [Host keymap](#host-keymap)), `features?` (the `Feature`s of entry points such as [`suggestions()`](#suggestions-belisamacoresuggestions) and [`dictationFeature()`](#dictation-belisamacoredictation), in order). |
+| `Editor` | type | `view` (the ProseMirror view, for advanced hosts), `idPrefix`, `getJSON()` (a deep copy), `setJSON(json)` (returns an `Outcome`), `setEditable(editable)` (makes the document editable or read-only, see [Read-only](#read-only); returns an `Outcome`, `queued` during a composition; throws a `ConfigurationError` for a value that is not a boolean), `focusHeading(pos)` (moves the caret to the start of the heading at `pos`, focuses the editor and announces it, see [Outline](#outline)), `run(name, ...args)` (runs a definition's command: `refused` at once when it does not apply, `queued` during a composition; throws a `ConfigurationError` for an unknown name), `can(name, ...args)` (whether `run` would apply now, without changing anything: the enabled state of a toolbar button), `menu` (the [slash menu](#slash-menu): `state()`, `select(id)`, `close()`), `destroy()` (afterwards `run`, `setJSON`, `setEditable` and `menu.select` return `refused`, `can` returns `false`, a transaction dispatched to the view is ignored, and `onChange` and `onUpdate` are no longer called; an unknown command name still throws a `ConfigurationError`). |
+| `KeyBinding` | type | What the `keymap` option binds a key to: a command name (`'toggleEm'`), a name with its arguments (`['setHeading', 2]`), or `false`. |
 | `Outcome` | type | `'done' \| 'queued' \| 'refused'`: what a programmatic change did. `queued` means that an input-method composition is in progress, or that changes queued during one are being replayed (a change the host asks for from a callback meanwhile): the change runs, in request order, after `compositionend` and after the changes queued before it. |
 | `Settled` | type | `{ name, outcome }`, given to `onSettled` when a queued change has run (`done`) or no longer applies (`refused`). A queued change that throws is settled `refused` and the queue goes on; the first error (of a change or of `onSettled`) is then thrown on its own, in a microtask, never into an unrelated call. |
 | `NodeJSON` | type | The JSON form of a node, as `getJSON` returns it. |
+| `parseHTML(editor, html)` | function | The document that `html` gives in the editor's schema, as canonical JSON for `setJSON`, through the [paste](#paste) cleaning; never throws for markup; throws a `DocumentError` for a value that is not a string. See [HTML import](#html-import). |
+| `outline(state)`, `OutlineEntry` | function, type | The headings of a ProseMirror state, such as `editor.view.state`, in document order, nested ones included: `{ level, text, pos }`; see [Outline](#outline). |
+| `countText(doc)`, `TextCount` | function, type | The words and characters of a ProseMirror document, such as `editor.view.state.doc`: `{ words, characters }`, the same in every runtime; see [Counts](#counts). |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`, `slash?` (slash-menu entries, see `SlashEntry`) and `resources?` (node attributes that hold a URL: `'image'` or `'link'`, see [Images](#images)). |
 | `SlashEntry` | type | `id` (letters, digits, `-` and `_`, unique in the editor), `label` (a literal, or a function of the `Strings`), `keywords?` (also matched by the query), `icon?` (an id the renderer interprets), `command` (a ProseMirror command, run once `/query` is removed). |
 | `MenuState`, `MenuItem` | type | The slash menu's state: `open`, `query`, `from` (the position of `/`, to place the listbox), `items` (each with `id`, `label`, `icon`, `active` and the option's `attributes`: `id`, `class`, `role`, `aria-selected`) and the listbox's `attributes` (`id`, `class`, `role`, `aria-label`). |
@@ -92,8 +96,8 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `runCommand(view, name, command)` | function | Runs a ProseMirror command through the composition guard of the editor that owns `view`, for ports that answer later (an image picker) and node views: `done` as its own undo step, `queued` during a composition (then `onSettled` with `name`), `refused` when it does not apply or when no live belisama editor owns the view. |
 | `ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `EmbedPolicy` | type | The ports that `@belisama/blocks` takes from the host (types only): an image (`src`, `alt`, and optional `caption`, `credit`, `width`, `height`), a picker of one or several images (an empty list when cancelled), a page to embed (`url`, `title?`), its picker (`null` when cancelled), and a policy that gives, for a checked address, an element the host created, with an optional `destroy`. |
 | `DocumentError` | class | A document that the schema or a validator refuses, or a non-document. The message names the node or mark. |
-| `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a malformed or duplicate slash entry, a slash entry on a mark, a label that fails or gives no text, a string of the wrong kind (a text where a function is expected, or the reverse), a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
-| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`. |
+| `ConfigurationError` | class | Invalid options or definitions given to `createEditor`, named in the message: an invalid or duplicate name, a reserved name (`doc`, `text` and every built-in definition's name), a definition not made by `defineNode` or `defineMark`, a missing or unfitting Markdown mapping, a command declared twice, a `keymap` entry with an unknown command name, key name or kind of binding, an `editable` option that is not a boolean, a malformed or duplicate slash entry, a slash entry on a mark, a label that fails or gives no text, a string of the wrong kind (a text where a function is expected, or the reverse), a node view for an unknown node, a specification ProseMirror refuses, or a `toDOM` result outside the restriction above, checked on a sample with default attributes. It is thrown before the DOM is touched. Every later render is checked too: loading or inserting such a node is refused before any change, and any other path throws the error when the node is rendered. |
+| `Strings`, `defaultStrings` | type, constant | Every user-facing text, with English defaults: `editorLabel` (the editable area's accessible name), `placeholder` (see [Placeholder](#placeholder); empty by default), `headingFocused(level, text)` (announced by `focusHeading`), `menuLabel` (the listbox's name), `menuOpened(count)`, `menuResults(count)`, `menuClosed` (announcements; texts with a number are functions, for plural forms), the labels of the built-in slash entries: `slashParagraph`, `slashHeading(level)`, `slashBlockquote`, `slashBulletList`, `slashOrderedList`, `slashHorizontalRule`, and the announcements of [suggestions](#suggestions-belisamacoresuggestions): `suggestionEntered(suggestion)` (a `SuggestionText`), `suggestionsApplied(count)`, `suggestionsIgnored(count)`, `suggestionsStale(count)`. |
 | `SuggestionText` | type | What `strings.suggestionEntered` receives: `label` (or `''`), `deletes` and `inserts` (texts cut to 80 characters, either possibly `''`) and `stale`. |
 | `packageName` | constant | `'@belisama/core'`. |
 
@@ -144,6 +148,32 @@ Run with `editor.run(name, ...args)`. Each returns `done`, `queued` or `refused`
 
 Keys that belong to an input-method composition (`isComposing`, or key code 229) are left to the input method: no binding runs.
 
+### Host keymap
+
+The `keymap` option changes these keys for a host's own conventions, in prosemirror-keymap's notation:
+
+<!-- example-prelude
+declare const mount: HTMLElement
+-->
+```ts
+import { createEditor } from '@belisama/core'
+
+const editor = createEditor({
+  mount,
+  keymap: {
+    'Mod-u': 'toggleEm', // a free key, bound to a command by name
+    'Mod-Shift-h': ['setHeading', 2], // a command with its arguments
+    'Mod-i': false, // core's binding removed: the key goes on to the browser and the host
+  },
+})
+```
+
+- A name is any command `editor.run` knows: the built-in commands above, the definitions' and the features' commands. The host's keys run before core's own and replace them: when the host's command does not apply, core's binding of that key does not run either, and the key goes on to the browser. An open slash menu's keys (arrows, Enter, Tab, Escape), and the `handleKeyDown` of a feature's plugins, still come first.
+- The arguments are given to the command's factory once, when the editor is created; a command whose arguments are invalid does not apply. A key name is checked as prosemirror-keymap reads it: an unknown modifier is refused, an unknown base key is a key that never comes.
+- `false` removes core's binding of that key, frame keys (undo, redo) and ProseMirror's base keys included; the event is not handled, so the browser and the host's own listeners receive it.
+- Like core's keys, they do nothing during a composition and in read-only mode.
+- An unknown command name, a binding of another kind, or a key name prosemirror-keymap refuses (an unknown modifier) is a `ConfigurationError` that names the key, before the DOM is touched.
+
 ### Input rules
 
 Typed at the start of a paragraph: `# ` to `###### ` (allowed levels only) for a heading, `- `, `* ` or `+ ` for a bullet list, `1. ` (any number) for an ordered list, `> ` for a quote, and `---` alone in the paragraph for a horizontal rule. In text: `**text**` or `__text__` for strong, `*text*` or `_text_` for emphasis, and `` `text` `` for inline code; the delimiters are removed and what they enclose keeps its own marks and inline nodes. During a composition, no rule applies.
@@ -163,6 +193,26 @@ A node that holds a link target of its own — an embed's address, a quote's sou
 Pasted HTML is parsed through the schema only: elements and attributes that no rule reads (scripts, styles, frames, images while `core` has no image node, event handlers) disappear, and their text stays. Then each node or mark that fails its validator, or whose render the `toDOM` restriction refuses, is dropped and its text kept: a text block becomes a paragraph, an inline node becomes text. Links with a disallowed address keep their text without the link. Word headings, strong and emphasis are kept; the `<b style="font-weight: normal">` wrapper of Google Docs does not make everything strong.
 
 Isolating nodes stay whole. A paste over a selection that crosses into or out of an isolating node replaces only the part outside it. Blocks pasted into an isolating textblock, such as a caption, become its inline content, one block after another with a space between, keeping the marks it allows. A paste that would split an isolating block, such as a quote whose body cannot hold the pasted blocks, gives their text in place instead.
+
+### HTML import
+
+`parseHTML(editor, html)` reads markup from a host — a draft, a former content system, another editor — as a document of the editor's schema:
+
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+declare const draftHTML: string
+-->
+```ts
+import { parseHTML } from '@belisama/core'
+
+editor.setJSON(parseHTML(editor, draftHTML))
+```
+
+- The markup goes through the same steps as pasted HTML: the schema's parse rules, then the cleaning above (validators, the `toDOM` restriction, the link and image checks), so scripts, styles, frames, event handlers and unsafe addresses never reach the document; what is refused keeps its text. A heading level outside `headingLevels` is mapped as on paste.
+- It is parsed in an inert document of `DOMParser`, which has no browsing context: no script runs, nothing is fetched (measured in Chromium: the same markup parsed in the page's own document requests its images), and the page is not touched. Chromium still reports a Content-Security-Policy violation for each inline handler or style it parses, even inertly, as it does on paste; nothing runs.
+- Under a Trusted Types policy, the page's default policy applies to the string.
+- It returns canonical JSON and changes nothing: the host decides whether to load it (`setJSON`) or to keep it.
 
 ## Markdown: `@belisama/core/markdown`
 
@@ -384,6 +434,7 @@ Every rule is inside `@layer belisama`, so any unlayered rule of the host wins. 
 - `.belisama-editor` (the editable area): never wider than its container; long words and addresses wrap (`overflow-wrap: anywhere`); images and videos shrink to fit. Mobile-first: no width breakpoint and no width above 320 CSS pixels.
 - `.belisama-menu` and `.belisama-menu-option`: the classes that `MenuState.attributes` and `MenuItem.attributes` carry, for a renderer that applies them. Options are at least `--belisama-target-size` high; the active one has the accent colours, and an outline in forced-colors mode.
 - `.belisama-live`: the visually hidden live region.
+- The [placeholder](#placeholder), `.belisama-placeholder`: its `data-placeholder` text before the caret, muted, ignoring the pointer; hidden while the editable area has `data-belisama-composing`.
 - Interim dictated text, `.belisama-dictation-interim`: muted and underlined with dots.
 - Suggestions, never told apart by colour alone: `.belisama-suggestion-deleted` is struck through; `.belisama-suggestion-inserted` and `.belisama-suggestion-inserted-block` have a background and a bottom border, so that they differ from links; `.belisama-suggestion-stale` has dashed lines and muted text; `.belisama-suggestion-current` outlines the current suggestion while the caret is in it. In forced-colors mode the lines and the outline use system colours.
 
@@ -419,6 +470,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-suggestion-inserted-color`, `--belisama-suggestion-inserted-background`, `--belisama-suggestion-inserted-border` | text, inserted-surface, inserted |
 | `--belisama-suggestion-stale-color`, `--belisama-suggestion-current-outline` | muted, focus |
 | `--belisama-dictation-interim-color` | muted |
+| `--belisama-placeholder-color` | muted |
 
 **Light and dark.** The defaults use `light-dark()`, so they follow the page's `color-scheme`. A page that declares `color-scheme: light dark` follows the system; `light` or `dark` forces one.
 
@@ -435,6 +487,92 @@ belisama's look is a contract of CSS custom properties, in three levels:
 Give tokens plain values, or values from your own brand tokens. Do not define a belisama token from another belisama token on `:root` (`--belisama-color-focus: var(--belisama-color-accent)`): a custom property is resolved where it is declared, so a brand set on an inner element would not reach it. The stylesheet follows this rule itself, and FR-Y1's check enforces it. Typography and colours of the edited content are not set by belisama: they belong to the host. Texts and their language come from the strings port, so a brand can also have its own wording. The demo page (`scripts/ci-local.sh demo`) switches between three brands and the light, dark or system scheme; the agent computed the contrast of text, controls, focus, selection and boundaries of every combination at WCAG 2.2 AA or better; the full AA check of the page waits for the maintainer's manual checks.
 
 The package lists `**/*.css` in `sideEffects`, so that bundlers keep the stylesheet when it is imported.
+
+## Outline
+
+`outline(state)` lists the document's headings for a host's table of contents or navigation pane, and `editor.focusHeading(pos)` takes the writer there. Both are headless: the host renders the list, for example as buttons in a `nav`, and renders it again from `onUpdate`.
+
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+declare const list: HTMLElement
+-->
+```ts
+import { outline } from '@belisama/core'
+
+list.replaceChildren(
+  ...outline(editor.view.state).map((entry) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = entry.text
+    button.addEventListener('click', () => editor.focusHeading(entry.pos))
+    return button
+  }),
+)
+```
+
+- Each `OutlineEntry` has `level`, `text` (marks left out; `''` for an empty heading) and `pos`, the position just before the heading node. Headings inside quotes or lists are listed too, in document order.
+- `focusHeading(pos)` puts the caret at the start of the heading's text, scrolls it into view, focuses the editor and announces `strings.headingFocused(level, text)` (`Heading 2: Methods` by default) in the polite live region, or through `onAnnounce`. It returns `refused` when no heading starts at `pos`.
+- It is a selection change: it works in read-only mode, where moving around is reading, and during a composition it is `queued`; it then goes to the same heading, found again by its rank among the headings, even if the composed text moved it.
+
+## Counts
+
+`countText(doc)` counts a document's words and characters, for a host's status line or a length limit:
+
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+declare function show(text: string): void
+-->
+```ts
+import { countText } from '@belisama/core'
+
+const { words, characters } = countText(editor.view.state.doc)
+show(`${words} words, ${characters} characters`)
+```
+
+- **Characters** are what a reader sees as one character: extended grapheme clusters (Unicode UAX #29), so `é` written with a combining accent, a flag or a family emoji is one. Spaces count, as in a press count of characters with spaces; line breaks and the boundaries between blocks do not.
+- **Words** are runs of text between white space (no-break spaces included) that hold a letter or a digit, so `l’été` and `c’est-à-dire` are one word each, and `!` or `—` alone is none. Each Han, Hiragana or Katakana character is one word, as word processors count Chinese and Japanese; so is the prolonged sound mark `ー` (and its half-width form), while a voiced sound mark belongs to the character before it. Words never join across blocks or line breaks.
+- The result does not depend on the runtime: no dictionary segmentation (ICU's depends on its version), and the grapheme rules of Unicode 17 give the same clusters in Bun, Node and Chromium (all 766 cases of `GraphemeBreakTest.txt`, measured). A runtime without `Intl.Segmenter` counts code points.
+- Limit: Thai, Lao, Khmer and Myanmar text, written without spaces between words, counts one word per run.
+- Every textblock counts, nested ones included (a list item, a quote, a figure's caption); an inline leaf node counts its `leafText` if its specification has one, and is otherwise a word boundary.
+
+## Placeholder
+
+`strings.placeholder` is the hint of an empty document, in the host's language; it is empty by default, so that nothing shows unless the host gives one:
+
+<!-- example-prelude
+declare const mount: HTMLElement
+-->
+```ts
+import { createEditor } from '@belisama/core'
+
+const editor = createEditor({ mount, strings: { placeholder: 'Write your article…' } })
+```
+
+While the document is one empty paragraph, that paragraph gets the class `belisama-placeholder` and `data-placeholder`, which the stylesheet draws before the caret, and the editable area gets `aria-placeholder`, which assistive technologies read. It is a decoration: nothing enters the document and nothing is dispatched for it, so `onChange`, `onUpdate` and the history never see it. It never shows next to composed text: from `compositionstart` the editable area carries `data-belisama-composing` until the composition ends, and the stylesheet hides the hint meanwhile.
+
+## Read-only
+
+`createEditor({ editable: false })` or `editor.setEditable(false)` makes the document read-only, for a published article, a review step or a host's lock:
+
+- nothing the writer does changes the document: prosemirror-view leaves keys, typing, paste and drop to the browser, which cannot edit an element that is not `contenteditable`;
+- `run`, `menu.select` and `runCommand` return `refused`, `can` returns `false`, and a transaction that changes the document is dropped, whoever dispatches it (`onChange` and `onUpdate` are not called for it); a selection change still applies, so the reader can move and select;
+- `setJSON` still loads a document, as a viewer needs;
+- the editable area keeps `role="textbox"` and its name, gets `aria-readonly="true"`, and `tabindex="0"`, so that it stays reachable by Tab and its text can be read and copied;
+- `setEditable` waits for a composition to end, like any programmatic change (`queued`, then `onSettled` with the name `setEditable`); switching to read-only closes an open slash menu; `onUpdate` is called once when the state changes.
+
+<!-- example-prelude
+import type { NodeJSON } from '@belisama/core'
+declare const mount: HTMLElement
+declare const savedJSON: NodeJSON
+-->
+```ts
+import { createEditor } from '@belisama/core'
+
+const editor = createEditor({ mount, content: savedJSON, editable: false })
+editor.setEditable(true) // 'done', or 'queued' during a composition
+```
 
 ## Composition and accessibility
 

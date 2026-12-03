@@ -288,6 +288,20 @@
     text-decoration: underline dotted;
   }
 
+  /* The placeholder of an empty document (strings.placeholder): before the caret, never in the way. */
+  .belisama-placeholder::before {
+    content: attr(data-placeholder);
+    color: var(--belisama-placeholder-color, var(--belisama-color-muted));
+    float: inline-start;
+    block-size: 0;
+    pointer-events: none;
+  }
+
+  /* Never next to composed text: hidden from the start of a composition to its end. */
+  [data-belisama-composing] .belisama-placeholder::before {
+    content: none;
+  }
+
   /* The current suggestion, while the caret is in it. */
   .belisama-suggestion-current {
     outline: 2px solid var(--belisama-suggestion-current-outline, var(--belisama-color-focus));

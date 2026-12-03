@@ -34,7 +34,23 @@ export type CompositionGuard = {
     /** Drops the queue and stops listening. */
     destroy(): void;
 };
+/**
+ * Events after which ProseMirror may have left a composition: `compositionend`, and the events
+ * on which prosemirror-view ends one without it (a key, an input or a pointer outside of it).
+ */
+export declare const COMPOSITION_EXITS: string[];
 export declare function guardComposition(view: EditorView, onSettled?: (settled: Settled) => void): CompositionGuard;
+// count.d.ts
+import type { Node } from 'prosemirror-model';
+/** What `countText` returns. */
+export type TextCount = {
+    /** Runs between white space that hold a letter or a digit; each Han, Hiragana or Katakana character is one. */
+    readonly words: number;
+    /** Extended grapheme clusters (Unicode UAX #29), spaces included; block boundaries and line breaks are not counted. */
+    readonly characters: number;
+};
+/** Counts the words and characters of a document's text (see `TextCount`). */
+export declare function countText(doc: Node): TextCount;
 // definitions.d.ts
 import type { InputRule } from 'prosemirror-inputrules';
 import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model';
@@ -213,12 +229,13 @@ export declare function dictationFeature(): Feature;
 export declare function dictation(editor: Editor): DictationController;
 // editor.d.ts
 import type { Schema } from 'prosemirror-model';
-import { EditorState, type Plugin } from 'prosemirror-state';
+import { EditorState, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { type Outcome } from './composition.ts';
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts';
 import { type NodeJSON } from './json.ts';
 import { type MenuState } from './menu.ts';
+import { type KeyBinding } from './plugins.ts';
 import { type Strings } from './strings.ts';
 /** What an editor gives a feature's plugins when it is created. */
 export type FeatureContext = {
@@ -250,6 +267,12 @@ export type EditorOptions = {
     mount: HTMLElement;
     /** Canonical JSON to start from; one empty paragraph when absent. */
     content?: unknown;
+    /**
+     * Whether the writer may change the document; `true` by default. While `false`, nothing that
+     * the writer or a command does changes it (`setJSON` still loads a document), and the textbox
+     * has `aria-readonly="true"` and stays reachable by Tab.
+     */
+    editable?: boolean;
     /** User-facing texts; English defaults for the missing ones. */
     strings?: Partial<Strings>;
     /** Prefix of every id the editor creates; defaults to the mount element's `id`. */
@@ -287,6 +310,12 @@ export type EditorOptions = {
     onAnnounce?: (text: string) => void;
     /** Plugins and commands of entry points, such as `suggestions()`, in this order. */
     features?: readonly Feature[];
+    /**
+     * The host's keys, in prosemirror-keymap's notation (`Mod-u`): a command name, a name with its
+     * arguments (`['setHeading', 2]`), or `false` to remove core's binding of that key and leave it
+     * to the browser and the host. They run before core's keys, after an open slash menu's.
+     */
+    keymap?: Readonly<Record<string, KeyBinding>>;
 };
 export type Editor = {
     /** The ProseMirror view, for advanced hosts. */
@@ -297,6 +326,11 @@ export type Editor = {
     /** Replaces the document; not an undoable step. Throws a `DocumentError` for invalid input. */
     setJSON(json: unknown): Outcome;
     /**
+     * Makes the document editable or read-only (see `EditorOptions.editable`); queued during a
+     * composition. Throws a `ConfigurationError` for a value that is not a boolean.
+     */
+    setEditable(editable: boolean): Outcome;
+    /**
      * Runs a definition's command with `args`. Refused at once when it does not apply now; queued
      * during a composition. Throws a `ConfigurationError` for an unknown command.
      */
@@ -306,6 +340,12 @@ export type Editor = {
      * state of a toolbar button. Throws a `ConfigurationError` for an unknown command.
      */
     can(name: string, ...args: unknown[]): boolean;
+    /**
+     * Moves the caret to the start of the heading at `pos` (an `OutlineEntry`'s), focuses the
+     * editor and announces the heading politely; also in read-only mode. `refused` when no heading
+     * starts at `pos`; queued during a composition, then the same heading by its rank is chosen.
+     */
+    focusHeading(pos: number): Outcome;
     /** The headless slash menu. */
     readonly menu: {
         state(): MenuState;
@@ -315,8 +355,8 @@ export type Editor = {
         close(): void;
     };
     /**
-     * Removes everything the editor added to the mount element. Afterwards `run`, `setJSON` and
-     * `menu.select` are `refused`, `can` is false and a transaction dispatched to the view is ignored.
+     * Removes everything the editor added to the mount element. Afterwards `run`, `setJSON`,
+     * `setEditable` and `menu.select` are `refused`, `can` is false and a transaction dispatched to the view is ignored.
      */
     destroy(): void;
 };
@@ -330,6 +370,14 @@ export declare class DocumentError extends Error {
 export declare class ConfigurationError extends Error {
     name: string;
 }
+// html-import.d.ts
+import type { Editor } from './editor.ts';
+import { type NodeJSON } from './json.ts';
+/**
+ * The document that `html` gives in `editor`'s schema, as canonical JSON for `setJSON`. Never
+ * throws for markup: what the schema or a validator refuses keeps its text, or is dropped.
+ */
+export declare function parseHTML(editor: Editor, html: string): NodeJSON;
 // html.d.ts
 import type { SchemaOptions } from './builtins.ts';
 import type { Definition } from './definitions.ts';
@@ -347,11 +395,15 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 // index.d.ts
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
+export { countText, type TextCount } from './count.ts';
 export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions, type Feature, type FeatureContext, } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
+export { parseHTML } from './html-import.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
+export { type OutlineEntry, outline } from './outline.ts';
+export type { KeyBinding } from './plugins.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
 export { defaultStrings, type Strings, type SuggestionText } from './strings.ts';
@@ -444,21 +496,49 @@ export type Menu = {
     close(view: EditorView): void;
 };
 export declare function slashMenu(options: MenuOptions): Menu;
+// outline.d.ts
+import type { EditorState } from 'prosemirror-state';
+/** One heading of the outline. */
+export type OutlineEntry = {
+    readonly level: number;
+    /** The heading's text, marks left out; `''` for an empty heading. */
+    readonly text: string;
+    /** The position just before the heading node, for `editor.focusHeading`. */
+    readonly pos: number;
+};
+/** Every `heading` node of the document, nested ones included, in document order. */
+export declare function outline(state: EditorState): readonly OutlineEntry[];
 // paste.d.ts
 import { Fragment, type Schema } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 /** Drops what fails a validator or the render check, keeping its text (paste and Markdown import). */
 export declare function clean(fragment: Fragment, schema: Schema): Fragment;
 export declare function cleanPaste(schema: Schema): Plugin;
+// placeholder.d.ts
+import type { Node } from 'prosemirror-model';
+import { Plugin } from 'prosemirror-state';
+/** Whether the document is one empty paragraph: the only state the placeholder shows in. */
+export declare function isEmptyDocument(doc: Node): boolean;
+export declare function placeholderPlugin(text: string): Plugin;
 // plugins.d.ts
 import type { Schema } from 'prosemirror-model';
-import { Plugin } from 'prosemirror-state';
-import type { Definition } from './definitions.ts';
+import { type Command, Plugin } from 'prosemirror-state';
+import type { CommandFactory, Definition } from './definitions.ts';
+/** What a host binds a key to: a command name, a name with its arguments, or `false`. */
+export type KeyBinding = string | readonly [string, ...unknown[]] | false;
+/** The host's keymap, checked: commands made from their names, and the keys it frees. */
+export type HostKeys = {
+    readonly bindings: Readonly<Record<string, Command>>;
+    readonly freed: readonly string[];
+};
+/** Checks the `keymap` option against the editor's commands and prosemirror-keymap's key names. */
+export declare function hostKeys(keymap: Readonly<Record<string, KeyBinding>> | undefined, commands: ReadonlyMap<string, CommandFactory>): HostKeys;
 /**
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
- * the frame's keys, the definitions' keys and ProseMirror's base keys.
+ * the host's keys, the frame's keys, the definitions' keys and ProseMirror's base keys; a key the
+ * host frees skips the last three, and goes on to the browser.
  */
-export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[]): Plugin[];
+export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys): Plugin[];
 // ports.d.ts
 /** An image the host chose: an address that passes the image check, and its alternative text. */
 export type ImageChoice = {
@@ -535,6 +615,11 @@ export type SuggestionText = {
 export type Strings = {
     /** Accessible name of the editable area. */
     editorLabel: string;
+    /**
+     * Shown in an empty document, and given to assistive technologies as `aria-placeholder`; empty
+     * by default, so that nothing shows unless the host gives a text in its language.
+     */
+    placeholder: string;
     /** Accessible name of the slash menu's listbox. */
     menuLabel: string;
     /** Announced when the menu opens. */
@@ -543,6 +628,8 @@ export type Strings = {
     menuResults: (count: number) => string;
     /** Announced when the menu closes. */
     menuClosed: string;
+    /** Announced when `editor.focusHeading` moves the caret to a heading. */
+    headingFocused: (level: number, text: string) => string;
     /** Labels of the built-in slash entries. */
     slashParagraph: string;
     slashHeading: (level: number) => string;

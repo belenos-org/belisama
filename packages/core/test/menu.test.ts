@@ -438,6 +438,8 @@ describe('slash menu', () => {
   it('FR-G2: shows and announces no default string when the host supplies every string', () => {
     const strings: Strings = {
       editorLabel: '[editorlabel]',
+      placeholder: '[placeholder]',
+      headingFocused: (level, title) => `[headingfocused ${level} ${title}]`,
       menuLabel: '[menulabel]',
       menuOpened: (count) => `[menuopened ${count}]`,
       menuResults: (count) => `[menuresults ${count}]`,
@@ -469,7 +471,8 @@ describe('slash menu', () => {
       ...announced,
     )
     const defaults = [
-      ...Object.values(defaultStrings).filter((value) => typeof value === 'string'),
+      // The empty default placeholder shows nothing, and any text contains the empty string.
+      ...Object.values(defaultStrings).filter((value) => typeof value === 'string' && value !== ''),
       defaultStrings.menuOpened(8),
       defaultStrings.menuResults(3),
       defaultStrings.menuResults(1),

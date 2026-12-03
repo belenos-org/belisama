@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: CECILL-C
 // Assembles the editor: state, view, the editable area's accessibility and the public surface.
 import type { Node, Schema } from 'prosemirror-model'
-import { type Command, EditorState, type Plugin } from 'prosemirror-state'
+import { type Command, EditorState, Plugin, TextSelection } from 'prosemirror-state'
 import { EditorView, type NodeViewConstructor } from 'prosemirror-view'
 import { guardComposition, type Outcome } from './composition.ts'
 import type { CommandFactory, Definition, NodeViewFactory } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
 import { documentFromJSON, documentToJSON, type NodeJSON } from './json.ts'
 import { type MenuState, slashMenu } from './menu.ts'
-import { pluginsOf } from './plugins.ts'
+import { outline } from './outline.ts'
+import { isEmptyDocument, placeholderPlugin } from './placeholder.ts'
+import { hostKeys, type KeyBinding, pluginsOf } from './plugins.ts'
 import { register } from './registry.ts'
 import { type Runner, runAlone, runCommand, runnerPlugin } from './runner.ts'
 import { defaultStrings, type Strings } from './strings.ts'
@@ -45,6 +47,12 @@ export type EditorOptions = {
   mount: HTMLElement
   /** Canonical JSON to start from; one empty paragraph when absent. */
   content?: unknown
+  /**
+   * Whether the writer may change the document; `true` by default. While `false`, nothing that
+   * the writer or a command does changes it (`setJSON` still loads a document), and the textbox
+   * has `aria-readonly="true"` and stays reachable by Tab.
+   */
+  editable?: boolean
   /** User-facing texts; English defaults for the missing ones. */
   strings?: Partial<Strings>
   /** Prefix of every id the editor creates; defaults to the mount element's `id`. */
@@ -79,6 +87,12 @@ export type EditorOptions = {
   onAnnounce?: (text: string) => void
   /** Plugins and commands of entry points, such as `suggestions()`, in this order. */
   features?: readonly Feature[]
+  /**
+   * The host's keys, in prosemirror-keymap's notation (`Mod-u`): a command name, a name with its
+   * arguments (`['setHeading', 2]`), or `false` to remove core's binding of that key and leave it
+   * to the browser and the host. They run before core's keys, after an open slash menu's.
+   */
+  keymap?: Readonly<Record<string, KeyBinding>>
 }
 
 export type Editor = {
@@ -90,6 +104,11 @@ export type Editor = {
   /** Replaces the document; not an undoable step. Throws a `DocumentError` for invalid input. */
   setJSON(json: unknown): Outcome
   /**
+   * Makes the document editable or read-only (see `EditorOptions.editable`); queued during a
+   * composition. Throws a `ConfigurationError` for a value that is not a boolean.
+   */
+  setEditable(editable: boolean): Outcome
+  /**
    * Runs a definition's command with `args`. Refused at once when it does not apply now; queued
    * during a composition. Throws a `ConfigurationError` for an unknown command.
    */
@@ -99,6 +118,12 @@ export type Editor = {
    * state of a toolbar button. Throws a `ConfigurationError` for an unknown command.
    */
   can(name: string, ...args: unknown[]): boolean
+  /**
+   * Moves the caret to the start of the heading at `pos` (an `OutlineEntry`'s), focuses the
+   * editor and announces the heading politely; also in read-only mode. `refused` when no heading
+   * starts at `pos`; queued during a composition, then the same heading by its rank is chosen.
+   */
+  focusHeading(pos: number): Outcome
   /** The headless slash menu. */
   readonly menu: {
     state(): MenuState
@@ -108,8 +133,8 @@ export type Editor = {
     close(): void
   }
   /**
-   * Removes everything the editor added to the mount element. Afterwards `run`, `setJSON` and
-   * `menu.select` are `refused`, `can` is false and a transaction dispatched to the view is ignored.
+   * Removes everything the editor added to the mount element. Afterwards `run`, `setJSON`,
+   * `setEditable` and `menu.select` are `refused`, `can` is false and a transaction dispatched to the view is ignored.
    */
   destroy(): void
 }
@@ -119,6 +144,8 @@ export function createEditor(options: EditorOptions): Editor {
   if (idPrefix === '') {
     throw new ConfigurationError('give the mount element an id, or pass the idPrefix option')
   }
+  checkEditable(options.editable, 'editable')
+  let editable = options.editable ?? true
   const strings: Readonly<Strings> = Object.freeze({ ...defaultStrings, ...options.strings })
   for (const [key, value] of Object.entries(defaultStrings)) {
     const given: unknown = strings[key as keyof Strings]
@@ -144,6 +171,7 @@ export function createEditor(options: EditorOptions): Editor {
       owners.set(name, feature)
     }
   }
+  const keys = hostKeys(options.keymap, commands)
   // The live region is made once the content is checked and the view exists (FR-J3).
   let region: HTMLElement | undefined
   const announce = (text: string) => {
@@ -154,7 +182,14 @@ export function createEditor(options: EditorOptions): Editor {
   const runner: Runner = {}
   const context: FeatureContext = { schema, strings, idPrefix, announce }
   const extra = features.flatMap((feature) => feature.plugins?.(context) ?? [])
-  const plugins = [...pluginsOf(schema, definitions, [menu.plugin, ...extra]), runnerPlugin(runner)]
+  // While read-only, a transaction that changes the document is dropped, whatever dispatched it.
+  const readOnly = new Plugin({ filterTransaction: (tr) => editable || !tr.docChanged })
+  const plugins = [
+    readOnly,
+    ...(strings.placeholder === '' ? [] : [placeholderPlugin(strings.placeholder)]),
+    ...pluginsOf(schema, definitions, [menu.plugin, ...extra], keys),
+    runnerPlugin(runner),
+  ]
   const stateFor = (doc?: Node) => EditorState.create({ schema, plugins, ...(doc ? { doc } : {}) })
   const initial = stateFor(
     options.content === undefined ? undefined : documentFromJSON(schema, options.content),
@@ -177,15 +212,22 @@ export function createEditor(options: EditorOptions): Editor {
           }),
       ]),
     ),
-    attributes: {
+    editable: () => editable,
+    attributes: (state) => ({
       class: 'belisama-editor',
       role: 'textbox',
       'aria-multiline': 'true',
       'aria-label': strings.editorLabel,
-    },
+      // An element that is not contenteditable is no tab stop: a read-only textbox stays one.
+      ...(!editable && { 'aria-readonly': 'true', tabindex: '0' }),
+      ...(strings.placeholder !== '' &&
+        isEmptyDocument(state.doc) && { 'aria-placeholder': strings.placeholder }),
+    }),
     dispatchTransaction(transaction) {
       if (destroyed) return
-      view.updateState(view.state.apply(transaction))
+      const { state, transactions } = view.state.applyTransaction(transaction)
+      if (transactions.length === 0) return // dropped by a filter, such as the read-only one
+      view.updateState(state)
       if (transaction.docChanged) options.onChange?.(editor)
       options.onUpdate?.(editor)
     },
@@ -194,7 +236,7 @@ export function createEditor(options: EditorOptions): Editor {
   if (!options.onAnnounce) region = liveRegion(options.mount)
   const guard = guardComposition(view, options.onSettled)
   runner.run = (name, command) => {
-    if (!command(view.state, undefined, view)) return 'refused' // checked again if it waits
+    if (!editable || !command(view.state, undefined, view)) return 'refused' // checked again if it waits
     return guard.run(name, () => runAlone(view, command))
   }
 
@@ -210,21 +252,23 @@ export function createEditor(options: EditorOptions): Editor {
     menu: {
       state: () => menu.state(view),
       select(id) {
-        if (destroyed || !menu.state(view).items.some((item) => item.id === id)) return 'refused'
+        if (destroyed || !editable || !menu.state(view).items.some((item) => item.id === id)) {
+          return 'refused'
+        }
         return guard.run('menu', () => menu.select(view, id)) // the range is mapped meanwhile
       },
       close: () => menu.close(view),
     },
     run(name, ...args) {
       const command = commandOf(name, args)
-      if (destroyed || !command(view.state, undefined, view)) return 'refused' // checked again when a queued change runs
+      if (destroyed || !editable || !command(view.state, undefined, view)) return 'refused' // checked again when a queued change runs
       const outcome = guard.run(name, () => command(view.state, view.dispatch, view))
       if (outcome === 'queued') owners.get(name)?.onQueued?.(name, args, view.state)
       return outcome
     },
     can(name, ...args) {
       const command = commandOf(name, args)
-      return !destroyed && command(view.state, undefined, view)
+      return !destroyed && editable && command(view.state, undefined, view)
     },
     getJSON: () => documentToJSON(view.state.doc),
     setJSON(json) {
@@ -233,6 +277,32 @@ export function createEditor(options: EditorOptions): Editor {
       return guard.run('setJSON', () => {
         menu.close(view) // the new state's plugin views never see the old one: close it first
         view.updateState(stateFor(doc))
+        options.onUpdate?.(editor)
+        return true
+      })
+    },
+    focusHeading(pos) {
+      const rank = outline(view.state).findIndex((entry) => entry.pos === pos)
+      if (destroyed || rank < 0) return 'refused'
+      // A composition may move the heading: it is found again by its rank among the headings.
+      return guard.run('focusHeading', () => {
+        const entry = outline(view.state)[rank]
+        if (!entry) return false
+        const selection = TextSelection.create(view.state.doc, entry.pos + 1)
+        view.dispatch(view.state.tr.setSelection(selection).scrollIntoView())
+        view.focus()
+        announce(strings.headingFocused(entry.level, entry.text))
+        return true
+      })
+    },
+    setEditable(value) {
+      checkEditable(value, 'setEditable')
+      if (destroyed) return 'refused'
+      return guard.run('setEditable', () => {
+        if (value === editable) return true
+        if (!value) menu.close(view)
+        editable = value
+        view.setProps({}) // reads `editable` and the attributes again
         options.onUpdate?.(editor)
         return true
       })
@@ -246,6 +316,12 @@ export function createEditor(options: EditorOptions): Editor {
     },
   }
   return editor
+}
+
+function checkEditable(value: unknown, where: string): void {
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw new ConfigurationError(`${where}: give a boolean, not ${typeof value}`)
+  }
 }
 
 /** A visually hidden polite live region after the editable area (ADR 0003, section 6). */

@@ -62,7 +62,8 @@ describe('createEditor', () => {
     const { view } = open({ strings })
     expect(view.dom.getAttribute('aria-label')).toBe('[editorlabel]')
     for (const value of Object.values(defaultStrings)) {
-      if (typeof value === 'string') expect(mount.outerHTML).not.toContain(value)
+      // The empty default placeholder shows nothing, and any text contains the empty string.
+      if (typeof value === 'string' && value !== '') expect(mount.outerHTML).not.toContain(value)
     }
   })
 

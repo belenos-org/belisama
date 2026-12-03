@@ -3,6 +3,7 @@
 
 export { baseDefinitions, type SchemaOptions } from './builtins.ts'
 export type { Outcome, Settled } from './composition.ts'
+export { countText, type TextCount } from './count.ts'
 export {
   type Attrs,
   type CommandFactory,
@@ -29,8 +30,11 @@ export {
   type FeatureContext,
 } from './editor.ts'
 export { ConfigurationError, DocumentError } from './errors.ts'
+export { parseHTML } from './html-import.ts'
 export type { NodeJSON } from './json.ts'
 export type { MenuItem, MenuState } from './menu.ts'
+export { type OutlineEntry, outline } from './outline.ts'
+export type { KeyBinding } from './plugins.ts'
 export type {
   EmbedChoice,
   EmbedPicker,
