@@ -171,11 +171,15 @@ const JOURNEYS: readonly Journey[] = [
       await need('selectionInfo')
       const bolds = doc(
         p(text('Premier paragraphe en gras', [strong])),
-        p(text('Second paragraphe en gras', [strong])),
+        // A word wider than 'Premier ', so that the range never ends on a space: toggleMark leaves
+        // spaces at a range's ends unmarked, and the toolbar shows marks on all the text.
+        p(text('Deuxième paragraphe en gras', [strong])),
       )
       await mount({ content: bolds }, 'Premier ')
       expect(await page.evaluate('e2e.toolbar.hidden')).toBe(true)
       await keys.press('ArrowDown', ['Shift'])
+      // ProseMirror reads the browser's selection on its next selectionchange event.
+      await page.waitFor('!e2e.view.state.selection.empty')
       const info = await page.evaluate<{ empty: boolean; rect: Box; marks: string[] }>('e2e.info()')
       expect(info.empty).toBe(false)
       expect(info.marks).toEqual(['strong'])
