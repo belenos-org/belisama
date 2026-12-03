@@ -80,6 +80,7 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `parseHTML(editor, html)` | function | The document that `html` gives in the editor's schema, as canonical JSON for `setJSON`, through the [paste](#paste) cleaning; never throws for markup; throws a `DocumentError` for a value that is not a string. See [HTML import](#html-import). |
 | `outline(state)`, `OutlineEntry` | function, type | The headings of a ProseMirror state, such as `editor.view.state`, in document order, nested ones included: `{ level, text, pos }`; see [Outline](#outline). |
 | `countText(doc)`, `TextCount` | function, type | The words and characters of a ProseMirror document, such as `editor.view.state.doc`: `{ words, characters }`, the same in every runtime; see [Counts](#counts). |
+| `selectionInfo(editor)`, `SelectionInfo`, `SelectionRect` | function, type | The state of a selection toolbar, read without dispatching (also during a composition): `{ empty, from, to, rect, marks, link }`; see [Selection toolbar](#selection-toolbar). |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`, `slash?` (slash-menu entries, see `SlashEntry`) and `resources?` (node attributes that hold a URL: `'image'` or `'link'`, see [Images](#images)). |
 | `SlashEntry` | type | `id` (letters, digits, `-` and `_`, unique in the editor), `label` (a literal, or a function of the `Strings`), `keywords?` (also matched by the query), `icon?` (an id the renderer interprets), `command` (a ProseMirror command, run once `/query` is removed). |
 | `MenuState`, `MenuItem` | type | The slash menu's state: `open`, `query`, `from` (the position of `/`, to place the listbox), `items` (each with `id`, `label`, `icon`, `active` and the option's `attributes`: `id`, `class`, `role`, `aria-selected`) and the listbox's `attributes` (`id`, `class`, `role`, `aria-label`). |
@@ -537,6 +538,43 @@ show(`${words} words, ${characters} characters`)
 - The result does not depend on the runtime: no dictionary segmentation (ICU's depends on its version), and the grapheme rules of Unicode 17 give the same clusters in Bun, Node and Chromium (all 766 cases of `GraphemeBreakTest.txt`, measured). A runtime without `Intl.Segmenter` counts code points.
 - Limit: Thai, Lao, Khmer and Myanmar text, written without spaces between words, counts one word per run.
 - Every textblock counts, nested ones included (a list item, a quote, a figure's caption); an inline leaf node counts its `leafText` if its specification has one, and is otherwise a word boundary.
+
+## Selection toolbar
+
+`selectionInfo(editor)` gives what a floating selection toolbar shows: `{ empty, from, to, rect, marks, link }`. It only reads the state and the DOM, so it never dispatches and is safe during a composition (the rectangle may change as the text is composed). Call it from `onUpdate`; since `onUpdate` does not fire on blur, the host hides its toolbar on its own `focusout`:
+
+<!-- example-prelude
+declare const mount: HTMLElement
+declare const toolbar: HTMLElement
+declare function place(element: HTMLElement, left: number, top: number): void
+declare function press(name: string, pressed: boolean): void
+-->
+```ts
+import { createEditor, type Editor, selectionInfo } from '@belisama/core'
+
+const update = (editor: Editor) => {
+  const { rect, marks, link } = selectionInfo(editor)
+  toolbar.hidden = rect === null
+  if (rect === null) return
+  place(toolbar, rect.left, rect.top) // or @floating-ui/dom, the host's choice
+  press('strong', marks.includes('strong'))
+  press('link', link !== null)
+}
+const editor = createEditor({ mount, onUpdate: update })
+
+// onUpdate does not fire on blur: hide the toolbar when the focus leaves the editor and the toolbar.
+mount.addEventListener('focusout', (event) => {
+  const next = event.relatedTarget
+  if (!(next instanceof Node && (mount.contains(next) || toolbar.contains(next))))
+    toolbar.hidden = true
+})
+editor.view.dom.addEventListener('focusin', () => update(editor))
+```
+
+- `marks`: the names of the marks that are on, in the schema's order. For a caret, the stored marks (set by a toggle before typing) or else the marks at the caret; for a range, the marks present on **all** its text, with the same attributes, as a toggle button shows "on"; for a node selection, none.
+- `link`: the `href` of the link that covers the whole selection (for a caret, the link at the caret), otherwise `null`.
+- `rect`: a copy of a viewport rectangle (`left`, `top`, `right`, `bottom`, `width`, `height`). For a text range, the bounding box of a DOM `Range` from `from` to `to`, so a selection over several lines gives its real box; for a node selection, the box of the node's element; `null` for an empty selection and after `destroy`.
+- Focus is not part of it, and positioning is the host's: core neither places nor shows anything.
 
 ## Placeholder
 

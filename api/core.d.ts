@@ -412,6 +412,7 @@ export { type OutlineEntry, outline } from './outline.ts';
 export type { KeyBinding } from './plugins.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
+export { type SelectionInfo, type SelectionRect, selectionInfo } from './selection-info.ts';
 export { defaultStrings, type Strings, type SuggestionText } from './strings.ts';
 /** The npm name of this package. */
 export declare const packageName = "@belisama/core";
@@ -616,6 +617,35 @@ export declare const runnerPlugin: (runner: Runner) => Plugin;
 export declare function runCommand(view: EditorView, name: string, command: Command): Outcome;
 /** Runs `command` on the view as one undo step: the history group is closed before and after. */
 export declare function runAlone(view: EditorView, command: Command): boolean;
+// selection-info.d.ts
+import type { Editor } from './editor.ts';
+/** A rectangle in viewport coordinates, as `getBoundingClientRect` gives it, copied. */
+export type SelectionRect = {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly width: number;
+    readonly height: number;
+};
+/** What `selectionInfo` returns. */
+export type SelectionInfo = {
+    readonly empty: boolean;
+    readonly from: number;
+    readonly to: number;
+    /** The selection's box; `null` for an empty selection or a destroyed editor. */
+    readonly rect: SelectionRect | null;
+    /** The names of the marks that are on (see `selectionInfo`), in the schema's order. */
+    readonly marks: readonly string[];
+    /** The `href` of the link that covers the whole selection, otherwise `null`. */
+    readonly link: string | null;
+};
+/**
+ * The state of a selection toolbar, read only: `empty`, `from`, `to`, `rect`, `marks` (for a
+ * caret the stored marks or the marks at the caret; for a range the marks on all its text; none
+ * for a node selection) and `link`. It never dispatches, also during a composition.
+ */
+export declare function selectionInfo(editor: Editor): SelectionInfo;
 // strings.d.ts
 /** What the announcement of a suggestion says; each text is cut to 80 characters. */
 export type SuggestionText = {
