@@ -171,3 +171,19 @@ An independent reviewer in a fresh context (same model family, read-only; it rea
 | 11 (minor) | `selectionInfo`'s rectangle, marks on a range, blur and node selections | DOM `Range` box, marks on all the text, no focus condition, node rectangle (section 6) |
 | 12 (minor) | No line targets; size map and graph comment | 900 and 300 lines; no new module, so no graph change (section 1) |
 | 13 (nit) | Third naming pattern; stylesheet cannot position the host's element; APG focus return | `blockActionsFeature` and `blockActions(editor)` as for dictation; no stylesheet claim (no drop cursor); the APG departure stated (section 4) |
+
+### Lot 2 implementation judge (2026-12-03)
+
+An independent judge reviewed lot 2's implementation (block mode, actions menu, handle, at commit `092ef40`): **accepted with findings**, 0 blocker, 0 major, 6 minor, 3 nit. Each answer has a test written first and seen failing, except where stated:
+
+| # | Finding | Answer |
+|---|---|---|
+| 1 (minor) | An open actions menu stays open when block mode ends, then acts on another block | The menu's state closes when block mode is off, focus back in the editor as `close()` does; `select` and `keydown` then do nothing (`5f3a9ec`, README `9beb8b4`) |
+| 2 (minor) | `startDrag` throws `RangeError` on a stale handle index | An index past the last block falls back to the block of block mode or the selection (`cbef4c4`) |
+| 3 (minor) | Block mode survives `setEditable(false)` | Read-only ends block mode, announced, and so closes the menu (`6965b86`) |
+| 4 (minor) | Escape is always consumed, so a `<dialog>` never gets it | Already not consumed when refused: in read-only prosemirror-view runs no key handler, and a block always exists; a regression test (it passed at once) and the README and guide tell a host in a dialog to free or rebind Escape (`2eff01c`) |
+| 5 (minor) | The browser's context menu may open over the actions menu | A capturing `contextmenu` listener on the editor's document while the menu is open, removed on close and destroy (`945d681`) |
+| 6 (minor) | Mutations M3, M7, M19, M22 survived | One test each, each seen failing with its mutation planted (M22 for scroll and resize), then restored (`08c54bf`) |
+| 7 (nit) | `aria-keyshortcuts` advertises a key the host freed or rebound | `FeatureContext.hostKey(key)` tells whether the host's `keymap` binds or frees a key, in any modifier order; the item then has no shortcut (`a800969`) |
+| 8 (nit) | Delete or Backspace on a protected block is silent | A block key on a block `movable` rejects announces `Strings.blockProtected()` (`d9aa185`) |
+| 9 (nit) | README Drag bullet and guide's list of what ends block mode | Focus after a drop stays on the handle, the host moves it; the guide lists blur, a selection change made elsewhere and read-only (`eb6ab1f`) |

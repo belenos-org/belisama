@@ -131,6 +131,8 @@ export type BlockMenuController = {
 /** What the block commands give the menu. */
 export type MenuDeps = {
     readonly blockIndex: (state: EditorState) => number;
+    /** Whether block mode is on: the menu stays open only while it is. */
+    readonly mode: (state: EditorState) => boolean;
     readonly select: (index?: unknown) => Command;
     /** Whether the default keys are bound, so that the items show them. */
     readonly keys: boolean;
@@ -449,6 +451,8 @@ export type FeatureContext = {
     /** The editor's `run` and `can`, for a feature that runs commands by name. */
     readonly run: (name: string, ...args: unknown[]) => Outcome;
     readonly can: (name: string, ...args: unknown[]) => boolean;
+    /** Whether the host's `keymap` binds or frees a key, in prosemirror-keymap's notation. */
+    readonly hostKey: (key: string) => boolean;
 };
 /**
  * What an entry point such as `@belisama/core/suggestions` adds to an editor: ProseMirror plugins,
@@ -781,6 +785,11 @@ export declare function featureKeymaps(features: readonly {
 /** Checks the `keymap` option against the editor's commands and prosemirror-keymap's key names. */
 export declare function hostKeys(keymap: Readonly<Record<string, KeyBinding>> | undefined, commands: ReadonlyMap<string, CommandFactory>): HostKeys;
 /**
+ * Whether the host's keymap binds or frees a key given in prosemirror-keymap's notation, matched
+ * as a key press would be: `Shift-Mod-d` is `Mod-Shift-d`.
+ */
+export declare function hostOwns(host: HostKeys): (key: string) => boolean;
+/**
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
  * the host's keys, the features' keys (in their order), the frame's keys, the definitions' keys and
  * ProseMirror's base keys; a key the host binds or frees skips the last four, and a freed key goes
@@ -924,6 +933,8 @@ export type Strings = {
     blockMoved: (position: number, count: number) => string;
     /** Announced when a move is refused at the first (`up`) or the last (`down`) block. */
     blockNotMoved: (direction: 'up' | 'down') => string;
+    /** Announced when a block key acts on a block that the host's `movable` protects. */
+    blockProtected: () => string;
     blockDuplicated: (position: number, count: number) => string;
     /** `count`: the blocks left. */
     blockDeleted: (count: number) => string;
