@@ -448,6 +448,8 @@ Each command that changes the document is **one undo step**, closed on both side
 
 The keys are the feature's [`keymap`](#host-keymap): the host's `keymap` rebinds or frees each of them, and none runs during a composition. On macOS, F-keys need Fn: a host may bind another key to open the menu, such as `'Mod-Alt-m'` through a feature or its own handler calling `blockActions(editor).open()`. Moving a block from the keyboard: Escape, then Mod-Shift-arrows, then any key back to the text; or Shift-F10, then Move up or Move down.
 
+**Escape in a dialog.** While the editor is editable and no slash menu is open, Escape enters or ends block mode and is consumed, so it never reaches an ancestor; in read-only it is not taken. In a `<dialog>` or a modal that closes on Escape, free it (`keymap: { Escape: false }`), and give block mode another key if you want one (`keymap: { Escape: false, 'Mod-Alt-b': 'selectBlock' }`); Shift-F10 and the handle still reach the block actions.
+
 ### Actions menu
 
 A headless [APG menu button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) menu: core gives its state, ids, roles and keys; the host renders it, focuses its active item and forwards its keys. `blockActionsFeature({ onMenu })` calls `onMenu(state)` on every change while the menu is open, and once when it closes.

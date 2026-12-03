@@ -108,6 +108,12 @@ describe('M6-T12-1: Escape enters block mode', () => {
     expect(marked(editor)).toEqual([])
     expect(said).toEqual([])
   })
+
+  it('M6-T12-1: in read-only, Escape is never consumed, so that a dialog around the editor gets it', () => {
+    const { editor } = inBlockMode()
+    editor.setEditable(false)
+    expect(press(editor, ESCAPE)).toBe(false)
+  })
 })
 
 describe('M6-T12-2: block mode ends, and the ending key acts as usual', () => {

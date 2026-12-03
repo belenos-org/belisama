@@ -93,6 +93,8 @@ Escape marks the caret's block without selecting it (**block mode**): the block 
 
 The keys are the feature's keymap: your `keymap` option rebinds or frees each of them, and `keys: false` binds none while the commands stay.
 
+Escape enters or ends block mode whenever the editor is editable, so it does not reach the elements around the editor. Inside a `<dialog>` or a modal that closes on Escape, free it, `keymap: { Escape: false }`, and bind block mode elsewhere if you want it, such as `'Mod-Alt-b': 'selectBlock'`. In read-only, Escape is left alone.
+
 <!-- example-prelude
 declare const mount: HTMLElement
 -->
