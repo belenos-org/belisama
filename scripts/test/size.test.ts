@@ -127,7 +127,7 @@ describe('the suggestions entry (ADR 0005, section 8)', () => {
   })
 
   it('NFR-S3: an entry with its own budget is measured apart, with the modules of . external', () => {
-    expect(OWN_ENTRIES).toEqual(['./suggestions', './dictation'])
+    expect(OWN_ENTRIES).toEqual(['./suggestions', './dictation', './block-actions'])
   })
 })
 
@@ -208,6 +208,32 @@ describe('the dictation entry (ADR 0005, section 8)', () => {
     ).toEqual([
       './dictation: names audio capture or speech recognition APIs: getUserMedia, MediaRecorder, webkitSpeechRecognition',
     ])
+  })
+})
+
+describe('the block-actions entry (ADR 0009, section 1)', () => {
+  it('M6-T11-7: refuses ./block-actions above 10,000 B, and network APIs in it', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './block-actions', gzip: 10_000 }),
+        bundle({ name: './block-actions', gzip: 10_001, code: 'fetch(u)' }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './block-actions: 10001 bytes minified and gzip -9, above the target of 10000',
+      './block-actions: names network APIs: fetch',
+    ])
+  })
+
+  it('M6-T11-7: counts the lines of ./block-actions apart, against its own budget of 900', () => {
+    expect(OWN_ENTRIES).toContain('./block-actions')
+    expect(
+      checkSize({ bundles: [], codeLines: 3_000, entryLines: { './block-actions': 900 } }),
+    ).toEqual([])
+    expect(
+      checkSize({ bundles: [], codeLines: 3_000, entryLines: { './block-actions': 901 } }),
+    ).toEqual(['./block-actions sources: 901 code lines, above the target of 900'])
   })
 })
 

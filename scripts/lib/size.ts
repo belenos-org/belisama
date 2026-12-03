@@ -25,6 +25,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   './suggestions': 15_000,
   /** Measured the same way (NFR-S2). */
   './dictation': 3_000,
+  /** Measured the same way (ADR 0009, section 1). */
+  './block-actions': 10_000,
 }
 /** Code lines of core at the M1 exit (ADR 0002, section 5), for the modules of its existing entries. */
 export const LINE_TARGET = 3_000
@@ -35,6 +37,7 @@ export const LINE_TARGET = 3_000
 export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
   './suggestions': 900,
   './dictation': 200,
+  './block-actions': 900,
 }
 export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 
