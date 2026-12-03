@@ -519,7 +519,7 @@ M5 exits when every criterion above has a green test under both runners, NFR-S1 
 
 ## M6 — block editing (approved)
 
-**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is ready; lot 2 waits for ADR 0009, lot 3's tables for ADR 0010. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
+**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 waits for the acceptance of [ADR 0009](../decisions/0009-block-manipulation.md) (proposed on 2026-12-03 at 08:55, revised at 09:20 after an independent review), lot 3's tables for ADR 0010. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
 
 ### Goal
 
@@ -569,7 +569,7 @@ Close the gaps between belisama and the block editors its users compare it with,
 
 ### ADRs to write
 
-- **ADR 0009, block manipulation:** shortcuts (`Mod-Shift-↑` selects to the start on macOS), the headless handle state in `core`, `prosemirror-dropcursor`, the file port.
+- **ADR 0009, block manipulation:** shortcuts (`Mod-Shift-↑` selects to the start on macOS), the headless handle state in `core`, `prosemirror-dropcursor`, the file port. **[Proposed](../decisions/0009-block-manipulation.md)** on 2026-12-03 at 08:55, revised at 09:20 after an independent review: entries `./block-actions` and `./files`, block mode instead of a node selection, Escape, Mod-Shift-arrows in block mode, Mod-Shift-d, Shift-F10; an APG menu button; a drop indicator of belisama's own instead of `prosemirror-dropcursor`; files inserted at top-level boundaries through a port. Waits for the maintainer.
 - **ADR 0010, new blocks:** code block, task list, tables, their GFM mappings and `prosemirror-tables`.
 
 ### Tasks (lot 1, `core` only, test-first; ready since 2026-12-03, 00:45)

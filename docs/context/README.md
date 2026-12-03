@@ -11,7 +11,9 @@ This folder gives a new working session (human or AI agent) everything it needs 
 7. [environment.md](environment.md) — machine, toolchain, identities, and what needs explicit approval.
 8. `local.md`, if present. It is git-ignored and holds private research notes and local paths. It is never committed.
 
-## Current state (2026-12-03, 07:42 CET)
+## Current state (2026-12-03, 09:20 CET)
+
+- **2026-12-03 (09:20): [ADR 0009](../decisions/0009-block-manipulation.md) proposed and reviewed** (M6 lot 2, block manipulation; [decisions](decisions.md), 09:20): it waits for the maintainer's acceptance and his answer on the default keys; no code of lot 2 before.
 
 - **2026-12-03 (07:42): open work moved into beads** ([decisions](decisions.md), 07:42): epic M3 `belisama-tn4` (M3-T4 to M3-T10), M5-T7 `belisama-xtc`, the manual checks `belisama-dol` (MC-1 to MC-5), M6 lot 2 `belisama-2r4` (ADR 0009 first) and the release decision `belisama-52u`. `bd ready` lists what can start: M3-T4 (the maintainer's first file in `packages/vue/src/`), ADR 0009, and the manual checks.
 
