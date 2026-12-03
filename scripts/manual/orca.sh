@@ -8,6 +8,8 @@
 #
 #   scripts/ci-local.sh demo && scripts/manual/orca.sh chromium   # dist/orca/chromium/transcript.txt
 #   scripts/manual/orca.sh firefox                                # dist/orca/firefox/transcript.txt
+#   scripts/manual/orca.sh chromium blocks     # block mode and its actions menu (M6 lot 2), in
+#                                              # dist/orca/chromium-blocks/transcript.txt
 #
 # Everything runs in a new user and network namespace (no network, loopback only) and on private
 # D-Bus buses: a session bus without service files, so no portal or daemon of the person's desktop
@@ -25,13 +27,17 @@ set -eu
 ROOT=$(cd "$(dirname -- "$0")/../.." && pwd)
 
 if [ "${1:-}" != inside ]; then
-  BROWSER=${1:-chromium}
+  BROWSER=${1:-chromium} SCENARIO=${2:-editor}
   case $BROWSER in
   chromium) browser_tool=chromium-browser ;;
   firefox) browser_tool=firefox ;;
-  *) echo "usage: $0 [chromium|firefox]" >&2; exit 2 ;;
+  *) echo "usage: $0 [chromium|firefox] [editor|blocks]" >&2; exit 2 ;;
   esac
-  OUT="$ROOT/dist/orca/$BROWSER"
+  case $SCENARIO in
+  editor) OUT="$ROOT/dist/orca/$BROWSER" ;;
+  blocks) OUT="$ROOT/dist/orca/$BROWSER-blocks" ;;
+  *) echo "usage: $0 [chromium|firefox] [editor|blocks]" >&2; exit 2 ;;
+  esac
   [ -f "$ROOT/dist/demo/index.html" ] || { echo "orca: no dist/demo: run scripts/ci-local.sh demo" >&2; exit 1; }
   for tool in orca mutter "$browser_tool" setpriv /usr/libexec/at-spi-bus-launcher /usr/libexec/at-spi2-registryd dbus-run-session unshare bun python3; do
     command -v "$tool" >/dev/null || { echo "orca: $tool is missing" >&2; exit 1; }
@@ -46,7 +52,7 @@ if [ "${1:-}" != inside ]; then
 </busconfig>
 EOF
   timeout 600 unshare --user --map-current-user --net --keep-caps \
-    dbus-run-session --config-file="$OUT/session.conf" -- "$0" inside "$BROWSER" "$OUT" >"$OUT/run.log" 2>&1 || {
+    dbus-run-session --config-file="$OUT/session.conf" -- "$0" inside "$BROWSER" "$OUT" "$SCENARIO" >"$OUT/run.log" 2>&1 || {
     echo "orca: the run failed; see $OUT/run.log" >&2
     exit 1
   }
@@ -56,7 +62,7 @@ EOF
 fi
 
 # Inside the namespaces.
-BROWSER=$2 OUT=$3
+BROWSER=$2 OUT=$3 SCENARIO=$4
 ip link set lo up
 unset WAYLAND_DISPLAY DISPLAY
 export XDG_RUNTIME_DIR="$OUT/runtime" XDG_CONFIG_HOME="$OUT/config" XDG_DATA_HOME="$OUT/data" \
@@ -102,7 +108,7 @@ else
     http://127.0.0.1:8000/ >"$OUT/browser.log" 2>&1 &
   sleep 8
 fi
-bun "$ROOT/scripts/manual/orca-drive.ts" "$BROWSER" "$OUT" >"$OUT/drive.log" 2>&1 || echo "orca: the drive failed" >&2
+bun "$ROOT/scripts/manual/orca-drive.ts" "$BROWSER" "$OUT" "$SCENARIO" >"$OUT/drive.log" 2>&1 || echo "orca: the drive failed" >&2
 sleep 4
 # SIGINT lets Orca shut down and flush its debug log; SIGTERM would lose its last seconds.
 kill -INT "$orca_pid"
