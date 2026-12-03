@@ -8,6 +8,7 @@ import {
   classify,
   compositionCommands,
   contentTypeOf,
+  dragStartEvents,
   fileFor,
   keyEvents,
   touchEvents,
@@ -192,6 +193,18 @@ describe('touchEvents', () => {
   })
 })
 
+describe('dragStartEvents', () => {
+  it('presses the mouse on the source, then moves it at the same height with the button held', () => {
+    expect(dragStartEvents({ x: 10, y: 20 })).toEqual([
+      { type: 'mouseMoved', x: 10, y: 20, button: 'none', buttons: 0 },
+      { type: 'mousePressed', x: 10, y: 20, button: 'left', buttons: 1, clickCount: 1 },
+      { type: 'mouseMoved', x: 12, y: 20, button: 'left', buttons: 1 },
+      { type: 'mouseMoved', x: 15, y: 20, button: 'left', buttons: 1 },
+      { type: 'mouseMoved', x: 20, y: 20, button: 'left', buttons: 1 },
+    ])
+  })
+})
+
 describe('keyEvents', () => {
   it('types a character with its text, and releases it', () => {
     expect(keyEvents('a')).toEqual([
@@ -252,6 +265,23 @@ describe('keyEvents', () => {
       code: 'ArrowLeft',
       windowsVirtualKeyCode: 37,
       modifiers: 5,
+    })
+  })
+
+  it('sends the keys of a context menu: Shift-F10 and the ContextMenu key', () => {
+    expect(keyEvents('F10', ['Shift'])[0]).toEqual({
+      type: 'rawKeyDown',
+      key: 'F10',
+      code: 'F10',
+      windowsVirtualKeyCode: 121,
+      modifiers: 8,
+    })
+    expect(keyEvents('ContextMenu')[0]).toEqual({
+      type: 'rawKeyDown',
+      key: 'ContextMenu',
+      code: 'ContextMenu',
+      windowsVirtualKeyCode: 93,
+      modifiers: 0,
     })
   })
 

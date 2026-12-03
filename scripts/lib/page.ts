@@ -134,6 +134,8 @@ const KEYS: Record<string, KeyDefinition> = {
   ArrowUp: { code: 'ArrowUp', keyCode: 38 },
   ArrowRight: { code: 'ArrowRight', keyCode: 39 },
   ArrowDown: { code: 'ArrowDown', keyCode: 40 },
+  F10: { code: 'F10', keyCode: 121 },
+  ContextMenu: { code: 'ContextMenu', keyCode: 93 },
   ' ': { code: 'Space', keyCode: 32, text: ' ' },
 }
 const PUNCTUATION: Record<string, readonly [string, number]> = {
@@ -182,8 +184,44 @@ export function keyEvents(key: string, modifiers: readonly Modifier[] = []): Cdp
   return [down, { type: 'keyUp', ...base, modifiers: bits }]
 }
 
+/** A file a native `paste` or `drop` event carried. */
+export type CarriedFile = { readonly name: string; readonly type: string; readonly size: number }
 /** What one native `paste` event carried, recorded by the page's capture listener. */
-export type Pasted = { readonly types: string[]; readonly html: string; readonly text: string }
+export type Pasted = {
+  readonly types: string[]
+  readonly html: string
+  readonly text: string
+  readonly files: CarriedFile[]
+}
+
+/** A point of the viewport, in CSS pixels. */
+export type Point = { readonly x: number; readonly y: number }
+
+/**
+ * What a drag carries, as Input.dragIntercepted reports it and Input.dispatchDragEvent takes it:
+ * the page's `dataTransfer` items, files as paths on the browser's disk, and the allowed
+ * operations (1 copy, 2 link, 16 move).
+ */
+export type DragData = {
+  readonly items: readonly { readonly mimeType: string; readonly data: string }[]
+  readonly files?: readonly string[]
+  readonly dragOperationsMask: number
+}
+
+/**
+ * The mouse events that start a drag from `from`: a move there, a press, then moves with the
+ * button held, a little further to the right each time (so the pointer stays at the same height),
+ * past the distance at which Chromium starts a drag.
+ */
+export function dragStartEvents(from: Point): CdpParams[] {
+  const at = (dx: number) => ({ x: from.x + dx, y: from.y })
+  const held = { button: 'left', buttons: 1 }
+  return [
+    { type: 'mouseMoved', ...at(0), button: 'none', buttons: 0 },
+    { type: 'mousePressed', ...at(0), ...held, clickCount: 1 },
+    ...[2, 5, 10].map((dx) => ({ type: 'mouseMoved', ...at(dx), ...held })),
+  ]
+}
 
 /** A node of Chromium's accessibility tree (Accessibility.getFullAXTree). */
 export type AXNode = {
@@ -219,8 +257,28 @@ export type Page = {
   press(key: string, modifiers?: readonly Modifier[]): Promise<void>
   /** Taps the centre of the first element matching `selector`, with touch events. */
   tap(selector: string): Promise<void>
-  /** Writes on the clipboard, then runs the browser's native paste command. */
-  paste(data: { readonly html?: string; readonly text?: string }): Promise<void>
+  /**
+   * Writes on the clipboard, then runs the browser's native paste command; `png` is an image's
+   * bytes in base64, which the paste event carries as a file.
+   */
+  paste(data: {
+    readonly html?: string
+    readonly text?: string
+    readonly png?: string
+  }): Promise<void>
+  /**
+   * Starts a drag from `from` with the mouse, intercepted (Input.setInterceptDrags): the page's
+   * `dragstart` runs, and what it put in `dataTransfer` is returned for `dragOver` and `drop`.
+   */
+  startDrag(from: Point): Promise<DragData>
+  /** Drags `data` over `at` (Input.dispatchDragEvent's dragEnter, then dragOver). */
+  dragOver(at: Point, data: DragData): Promise<void>
+  /** Drops `data` at `at`; after `startDrag`, releases the mouse there and ends the interception. */
+  drop(at: Point, data: DragData): Promise<void>
+  /** Moves the mouse to `at`, no button pressed. */
+  hover(at: Point): Promise<void>
+  /** The centre of the first element matching `selector`, in the viewport. */
+  centre(selector: string): Promise<Point>
   /** What each native `paste` event of the page carried, in order. */
   pasted(): Promise<Pasted[]>
   viewport(
@@ -246,6 +304,7 @@ const INIT_SCRIPT = `(() => {
       types: [...(data ? data.types : [])],
       html: data ? data.getData('text/html') : '',
       text: data ? data.getData('text/plain') : '',
+      files: [...(data ? data.files : [])].map(({ name, type, size }) => ({ name, type, size })),
     })
   }, true)
   addEventListener('securitypolicyviolation', (event) => {
@@ -436,6 +495,22 @@ export async function newPage(
 
   const pasted = () => evaluate<Pasted[]>('window.__belisamaPastes')
 
+  const centre = async (selector: string): Promise<Point> => {
+    const point = await evaluate<Point | null>(`(() => {
+      const element = document.querySelector(${JSON.stringify(selector)})
+      if (element === null) return null
+      const box = element.getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    })()`)
+    if (point === null) throw new Error(`no element matches ${selector}`)
+    return point
+  }
+
+  /** Whether the mouse holds a drag that `startDrag` started. */
+  let dragging = false
+  const dragEvent = (type: string, at: Point, data: DragData) =>
+    send('Input.dispatchDragEvent', { type, x: at.x, y: at.y, data })
+
   const page: Page = {
     browser,
     foreign,
@@ -464,25 +539,24 @@ export async function newPage(
     },
     press,
     async tap(selector) {
-      const point = await evaluate<{ x: number; y: number } | null>(`(() => {
-        const element = document.querySelector(${JSON.stringify(selector)})
-        if (element === null) return null
-        const box = element.getBoundingClientRect()
-        return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-      })()`)
-      if (point === null) throw new Error(`tap: no element matches ${selector}`)
+      const point = await centre(selector)
       for (const params of touchEvents(point.x, point.y)) {
         await send('Input.dispatchTouchEvent', params)
       }
     },
-    async paste({ html, text }) {
+    async paste({ html, text, png }) {
       const items = {
         ...(html !== undefined && { 'text/html': html }),
         ...(text !== undefined && { 'text/plain': text }),
       }
-      await evaluate(`navigator.clipboard.write([new ClipboardItem(Object.fromEntries(
-        Object.entries(${JSON.stringify(items)}).map(([type, value]) => [type, new Blob([value], { type })])
-      ))])`)
+      const image =
+        png === undefined
+          ? ''
+          : `['image/png', new Blob([Uint8Array.from(atob(${JSON.stringify(png)}), (c) => c.charCodeAt(0))], { type: 'image/png' })],`
+      await evaluate(`navigator.clipboard.write([new ClipboardItem(Object.fromEntries([
+        ${image}
+        ...Object.entries(${JSON.stringify(items)}).map(([type, value]) => [type, new Blob([value], { type })]),
+      ]))])`)
       const before = (await pasted()).length
       const [down, up] = keyEvents('v', ['Control'])
       await send('Input.dispatchKeyEvent', { ...down, commands: ['paste'] })
@@ -490,6 +564,44 @@ export async function newPage(
       await waitFor(`window.__belisamaPastes.length > ${before}`)
     },
     pasted,
+    async startDrag(from) {
+      await send('Input.setInterceptDrags', { enabled: true })
+      const intercepted = browser.waitForEvent('Input.dragIntercepted', { sessionId })
+      dragging = true
+      try {
+        for (const params of dragStartEvents(from)) await send('Input.dispatchMouseEvent', params)
+        return (await intercepted).params.data as DragData
+      } catch (error) {
+        void intercepted.catch(() => {})
+        throw error
+      }
+    },
+    async dragOver(at, data) {
+      await dragEvent('dragEnter', at, data)
+      await dragEvent('dragOver', at, data)
+    },
+    async drop(at, data) {
+      await dragEvent('drop', at, data)
+      if (!dragging) return
+      dragging = false
+      await send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        ...at,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      })
+      await send('Input.setInterceptDrags', { enabled: false })
+    },
+    async hover(at) {
+      await send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        ...at,
+        button: 'none',
+        buttons: 0,
+      })
+    },
+    centre,
     async viewport(width, height, { mobile = false, touch = false } = {}) {
       await send('Emulation.setDeviceMetricsOverride', {
         width,

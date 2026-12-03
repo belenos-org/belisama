@@ -11,14 +11,7 @@
 // delivers the part removes its marker from `PENDING`; a marker left behind fails, since the
 // journey then no longer fails as expected.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import {
-  type AXNode,
-  type CompositionStep,
-  type Modifier,
-  newPage,
-  type Page,
-  takeProblems,
-} from '../scripts/lib/page.ts'
+import { type AXNode, newPage, type Page, takeProblems } from '../scripts/lib/page.ts'
 import {
   commit,
   doc,
@@ -34,6 +27,7 @@ import {
   text,
   ul,
 } from './support/editor.ts'
+import { type Keys, keysOf } from './support/journeys.ts'
 
 /** The tasks of M6's first lot whose journeys are expected to fail until they are done. */
 const PENDING = new Set<string>([])
@@ -66,37 +60,6 @@ afterAll(async () => {
   )
   await page?.close()
 })
-
-/** The writer's keys: each key press, each typed character, each input-method step and commit. */
-type Keys = {
-  count: number
-  type(text: string): Promise<void>
-  press(key: string, modifiers?: readonly Modifier[]): Promise<void>
-  compose(steps: readonly CompositionStep[], committed?: string): Promise<void>
-  paste(data: { readonly html?: string; readonly text?: string }): Promise<void>
-}
-function keysOf(target: Page): Keys {
-  const keys: Keys = {
-    count: 0,
-    async type(value) {
-      keys.count += [...value].length
-      await target.type(value)
-    },
-    async press(key, modifiers) {
-      keys.count++
-      await target.press(key, modifiers)
-    },
-    async compose(steps, committed) {
-      keys.count += steps.length + (committed === undefined ? 0 : 1)
-      await target.compose(steps, committed)
-    },
-    async paste(data) {
-      keys.count++
-      await target.paste(data)
-    },
-  }
-  return keys
-}
 
 /** Fails, naming it, when core lacks a part of M6's first lot that the journey needs. */
 async function need(...parts: string[]): Promise<void> {
