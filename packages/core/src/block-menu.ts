@@ -37,7 +37,7 @@ export type BlockMenuState = {
   /** The index of the active item, the one the host focuses. */
   readonly active: number
   readonly items: readonly BlockMenuItemState[]
-  /** `role`, `id`, and `aria-labelledby` (the handle's id) or `aria-label`, for the host to set. */
+  /** `role`, `id`, `aria-labelledby` (the handle's id, with a handle) and `aria-label`. */
   readonly attributes: Readonly<Record<string, string>>
 }
 
@@ -171,9 +171,9 @@ function stateOf(view: EditorView): BlockMenuState {
     attributes: {
       role: 'menu',
       id,
-      ...(deps.handle
-        ? { 'aria-labelledby': `${context.idPrefix}-block-handle` }
-        : { 'aria-label': context.strings.blockActionsLabel(index + 1, count) }),
+      // aria-labelledby wins; aria-label names the menu when the handle is not in the page.
+      ...(deps.handle && { 'aria-labelledby': `${context.idPrefix}-block-handle` }),
+      'aria-label': context.strings.blockActionsLabel(index + 1, count),
     },
   }
 }

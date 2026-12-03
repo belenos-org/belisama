@@ -196,7 +196,7 @@ describe('M6-T13-2: the state and its attributes', () => {
     ])
   })
 
-  it('M6-T13-2: aria-labelledby names the menu by the handle when the host renders one', () => {
+  it('M6-T13-2: aria-labelledby names the menu by the handle when the host renders one, aria-label as a fallback', () => {
     const onHandle = () => undefined
     const options = { onHandle, onMenu: () => undefined }
     const { actions } = editorWith(options)
@@ -205,6 +205,7 @@ describe('M6-T13-2: the state and its attributes', () => {
       role: 'menu',
       id: 'article-block-menu',
       'aria-labelledby': 'article-block-handle',
+      'aria-label': defaultStrings.blockActionsLabel(1, 4),
     })
   })
 

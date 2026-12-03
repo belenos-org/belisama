@@ -52,7 +52,7 @@ export type BlockMenuState = {
     /** The index of the active item, the one the host focuses. */
     readonly active: number;
     readonly items: readonly BlockMenuItemState[];
-    /** `role`, `id`, and `aria-labelledby` (the handle's id) or `aria-label`, for the host to set. */
+    /** `role`, `id`, `aria-labelledby` (the handle's id, with a handle) and `aria-label`. */
     readonly attributes: Readonly<Record<string, string>>;
 };
 export type BlockMenuOptions = {
