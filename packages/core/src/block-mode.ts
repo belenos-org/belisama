@@ -58,7 +58,9 @@ export function blockModePlugin(
     },
     view: () => ({
       update(view, previous) {
-        if (view.state !== previous && RELEASED.getState(view.state)) {
+        // setEditable(false) updates the view without a transaction: read-only ends block mode.
+        if (!view.editable && on(key, view.state)) release(key)(view.state, view.dispatch)
+        else if (view.state !== previous && RELEASED.getState(view.state)) {
           context.announce(context.strings.blockReleased())
         }
       },

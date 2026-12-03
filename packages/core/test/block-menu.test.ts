@@ -455,3 +455,18 @@ describe('M6 lot 2 judge: the menu follows block mode', () => {
     expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
   })
 })
+
+describe('M6 lot 2 judge: read-only ends block mode', () => {
+  it('M6-T12-2: setEditable(false) ends block mode, announced, and closes the menu', () => {
+    const { editor, actions, said } = editorWith()
+    actions.open(2)
+    said.length = 0
+    expect(editor.setEditable(false)).toBe('done')
+    expect(marked(editor)).toEqual([])
+    expect(actions.state().open).toBe(false)
+    expect(said).toEqual([defaultStrings.blockReleased()])
+    editor.setEditable(true)
+    expect(marked(editor)).toEqual([])
+    expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
+  })
+})

@@ -510,6 +510,7 @@ describe('M6-T14-5: read-only', () => {
     expect(marked(editor)).toEqual([])
     dropAt(editor, lower(2))
     expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie', 'Delta'])
-    expect(said).toEqual(['Block 1 of 4 selected'])
+    // Read-only ends the block mode that startDrag entered.
+    expect(said).toEqual(['Block 1 of 4 selected', 'Block released'])
   })
 })
