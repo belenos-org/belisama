@@ -120,3 +120,4 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 | | MC-5 A | | | | | |
 | | MC-5 B | | | | | |
 | | MC-5 C | | | | | |
+| 2026-12-03 | MC-7 (partial): the block handle by mouse in the demo | not stated | desktop window | mouse | pass | Reported by the maintainer at 19:06 ("pour la poignée c'est fonctionnel"); browser not stated; recorded by the agent |

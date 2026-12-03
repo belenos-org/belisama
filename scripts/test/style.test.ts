@@ -83,6 +83,49 @@ describe('FR-Y1: the stylesheet', () => {
     )
   })
 
+  it('M6-T19-4: the handle’s block has a dashed outline from a token, apart from block mode’s, kept in forced colours', () => {
+    const rule =
+      /\n\s*\.belisama-editor \.belisama-block-targeted \{([^}]*)\}/
+        .exec(STYLESHEET)?.[1]
+        ?.replace(/\s+/g, ' ') ?? ''
+    expect(rule).toContain(
+      'outline: 2px dashed var(--belisama-block-targeted-outline, var(--belisama-color-accent));',
+    )
+    // Block mode's solid outline comes later, so that it wins on a block that has both.
+    expect(STYLESHEET.indexOf('.belisama-block-targeted {')).toBeLessThan(
+      STYLESHEET.indexOf('.belisama-block-selected {'),
+    )
+    const forced = /@media \(forced-colors: active\) \{([\s\S]*?)\n {2}\}/g
+    expect([...STYLESHEET.matchAll(forced)].map((match) => match[1]).join('')).toMatch(
+      /\.belisama-block-targeted \{\s*outline-color: Highlight;/,
+    )
+  })
+
+  it('M6-T19-4: the outline’s colour is at least 3:1 on the surface, light and dark', () => {
+    const pair = (token: string) =>
+      new RegExp(`${token}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`)
+        .exec(STYLESHEET)
+        ?.slice(1) ?? []
+    const luminance = (hex: string) => {
+      const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+        const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const ratio = (a: string, b: string) => {
+      const [x = 0, y = 0] = [luminance(a), luminance(b)].sort((m, n) => n - m)
+      return (x + 0.05) / (y + 0.05)
+    }
+    const accent = pair('--belisama-color-accent')
+    const surface = pair('--belisama-color-surface')
+    expect(accent).toHaveLength(2)
+    expect(surface).toHaveLength(2)
+    for (const scheme of [0, 1]) {
+      expect(ratio(accent[scheme] as string, surface[scheme] as string)).toBeGreaterThanOrEqual(3)
+    }
+  })
+
   it('FR-SU23: suggestions read component tokens from semantic ones, and not by colour alone', () => {
     const rule = (selector: string) =>
       (

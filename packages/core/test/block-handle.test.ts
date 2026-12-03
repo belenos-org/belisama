@@ -541,3 +541,136 @@ describe('M6-T14-5: read-only', () => {
     expect(said).toEqual(['Block 1 of 4 selected', 'Block released'])
   })
 })
+
+/** The indices of the blocks that preview marks. */
+const targeted = (editor: Editor) => {
+  const out: number[] = []
+  editor.view.state.doc.forEach((_node, pos, index) => {
+    const dom = editor.view.nodeDOM(pos) as HTMLElement
+    if (dom.classList.contains('belisama-block-targeted')) out.push(index)
+  })
+  return out
+}
+const compose = (editor: Editor, type: 'compositionstart' | 'compositionend') =>
+  editor.view.dom.dispatchEvent(
+    new testWindow.CompositionEvent(type, { bubbles: true }) as unknown as Event,
+  )
+
+describe('M6-T19-1: preview marks the handle’s block', () => {
+  it('M6-T19-1: preview(true) marks the handle’s block through view state; preview(false) unmarks it', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Bravo', 1)
+    flush()
+    const before = editor.view.state.doc
+    const actions = blockActions(editor)
+    actions.preview(true)
+    expect(targeted(editor)).toEqual([1])
+    expect(editor.view.state.doc).toBe(before)
+    expect(editor.getJSON()).toEqual(four())
+    actions.preview(false)
+    expect(targeted(editor)).toEqual([])
+    expect(editor.run('undo')).toBe('refused') // neither added an undo step
+  })
+
+  it('M6-T19-1: marks nothing before the handle has a block, then its block', () => {
+    const { editor, flush } = harness(four())
+    blockActions(editor).preview(true)
+    expect(targeted(editor)).toEqual([])
+    flush()
+    expect(targeted(editor)).toEqual([0])
+  })
+})
+
+describe('M6-T19-2: the mark follows the handle', () => {
+  it('M6-T19-2: to another block, and with its block when it moves', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Bravo', 1)
+    flush()
+    blockActions(editor).preview(true)
+    pointer(300, TOP + 2 * STEP + 10) // over Charlie
+    flush()
+    expect(targeted(editor)).toEqual([2])
+    pointer(0, 0) // outside: the selection's block
+    flush()
+    expect(targeted(editor)).toEqual([1])
+    expect(editor.run('moveBlockDown')).toBe('done')
+    flush()
+    expect(texts(editor)).toEqual(['Alpha', 'Charlie', 'Bravo', 'Delta'])
+    expect(targeted(editor)).toEqual([2])
+  })
+
+  it('M6-T19-2: the mark moves with its block at once, before the next frame', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Bravo', 1)
+    flush()
+    blockActions(editor).preview(true)
+    expect(editor.run('moveBlockDown')).toBe('done')
+    expect(texts(editor)).toEqual(['Alpha', 'Charlie', 'Bravo', 'Delta'])
+    expect(targeted(editor)).toEqual([2]) // on Bravo, not on Charlie at Bravo's old place
+    expect(editor.run('moveBlockUp')).toBe('done')
+    expect(targeted(editor)).toEqual([1])
+    select(editor, 'Bravo', 3)
+    editor.view.dispatch(editor.view.state.tr.insertText('!')) // typing in it keeps the mark
+    expect(targeted(editor)).toEqual([1])
+    flush()
+    expect(targeted(editor)).toEqual([1])
+  })
+
+  it('M6-T19-2: deleting the previewed last block marks no other block until the handle moves', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Delta', 1)
+    flush()
+    blockActions(editor).preview(true)
+    expect(targeted(editor)).toEqual([3])
+    expect(editor.run('deleteBlock')).toBe('done')
+    expect(texts(editor)).toEqual(['Alpha', 'Bravo', 'Charlie'])
+    expect(targeted(editor)).toEqual([])
+    flush()
+    expect(targeted(editor)).toEqual([2]) // the handle's block now: the selection's
+  })
+
+  it('M6-T19-2: removed when the handle state is null, in read-only; not back with editing', () => {
+    const { editor, states, flush } = harness(four())
+    flush()
+    blockActions(editor).preview(true)
+    expect(targeted(editor)).toEqual([0])
+    editor.setEditable(false)
+    flush()
+    expect(states.at(-1)).toBe(null)
+    expect(targeted(editor)).toEqual([])
+    editor.setEditable(true)
+    flush()
+    expect(targeted(editor)).toEqual([]) // the host asks again when its handle is hovered again
+  })
+
+  it('M6-T19-2: removed on destroy, and preview after it does nothing', () => {
+    const { editor, flush } = harness(four())
+    flush()
+    const actions = blockActions(editor)
+    actions.preview(true)
+    expect(document.querySelectorAll('.belisama-block-targeted')).toHaveLength(1)
+    editor.destroy()
+    expect(document.querySelectorAll('.belisama-block-targeted')).toHaveLength(0)
+    expect(() => actions.preview(true)).not.toThrow()
+  })
+})
+
+describe('M6-T19-3: composition', () => {
+  // The proof of the handle's compositionend listener: a composition that changes nothing leaves
+  // ProseMirror's view undamaged, so its endComposition (prosemirror-view 1.44.0) updates nothing.
+  it('M6-T19-3: nothing is dispatched during a composition; the request applies after compositionend', () => {
+    const { editor, flush } = harness(four())
+    select(editor, 'Bravo', 1)
+    flush()
+    compose(editor, 'compositionstart')
+    expect(editor.view.composing).toBe(true)
+    const state = editor.view.state
+    blockActions(editor).preview(true)
+    flush()
+    expect(editor.view.state).toBe(state)
+    expect(targeted(editor)).toEqual([])
+    compose(editor, 'compositionend')
+    flush()
+    expect(targeted(editor)).toEqual([1])
+  })
+})

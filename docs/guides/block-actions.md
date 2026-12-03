@@ -68,6 +68,11 @@ handle.addEventListener('click', () => {
 // Dragging is an enhancement: core moves the block where it is dropped.
 handle.addEventListener('dragstart', (event) => actions.startDrag(event))
 handle.addEventListener('dragend', () => actions.endDrag())
+// Hovering or focusing the handle outlines the block it moves (class belisama-block-targeted).
+handle.addEventListener('pointerenter', () => actions.preview(true))
+handle.addEventListener('focus', () => actions.preview(true))
+handle.addEventListener('pointerleave', () => actions.preview(false))
+handle.addEventListener('blur', () => actions.preview(false))
 // The menu's keys: arrows, Home, End, Enter, Space, Escape and Tab.
 menu.addEventListener('keydown', (event) => {
   if (actions.keydown(event)) event.preventDefault()
