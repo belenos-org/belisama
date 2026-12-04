@@ -200,7 +200,7 @@ On `main`, local, not pushed:
 
 ## What remains for the maintainer
 
-1. **MC-4** (M5-T8), below.
+1. ~~**MC-4** (M5-T8), below~~ — passed, reported by the maintainer on 2026-12-04 at 16:33; recorded in [manual-checks.md](manual-checks.md#evidence).
 2. **M5-T7, the Vue suggestion controls**, his code, on `suggestionsOf` and the commands, once `@belisama/vue` exists (M3). Agents may review and test them.
 3. **The first release of `@belisama/ai`**: a later decision of his (it is private at `0.0.0`). It comes with or after the minor version of `core` that ships `./suggestions` and `./dictation` (see *Known limits*), through ADR 0006's workflow and his explicit "yes".
 4. ~~**Acceptance of this report**~~ — accepted on 2026-12-02 at 15:40; his veto on any decision above.
