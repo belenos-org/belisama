@@ -172,7 +172,9 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 | 2026-12-02 | MC-1 step 5, MC-2 and MC-4 A with a screen reader; MC-5 A | Chromium 157, Firefox 160 | — | Orca 50.3 | deferred | Orca did not work on the workstation (23:40); listening checks moved to the backlog by the maintainer: [#2](https://github.com/belenos-org/belisama/issues/2). What Orca says is recorded without a screen (sections above) |
 | | MC-1 step 2 (keyboard only; covered by the pre-check) | | | | | |
 | 2026-12-02 | MC-1 AZERTY heading keys (Ctrl+Alt+&, é, " give headings 1 to 3) | Chromium 157 | desktop window | French AZERTY | pass | Reported by the maintainer at 23:19 ("validé"); recorded by the agent |
-| | MC-2 | | | | | |
+| 2026-12-04 | MC-1 step 5 (screen reader: the editor and the toolbar by ear) | Chromium, started after Orca | desktop window | Orca 50.3 | pass | Reported by the maintainer at 14:41 ("MC1: ok"); recorded by the agent |
+| 2026-12-04 | MC-2 (slash menu): `/`, *Heading 1*, Enter in an empty line; `/ti` in an empty line | Chromium, started after Orca | desktop window | Orca 50.3 | pass | Reported by the maintainer at 14:41 |
+| 2026-12-04 | MC-2: `/`, *Heading 1*, Enter in a line that is already a heading 1; `/ti` at the start of the heading *Mon titre* | Chromium, started after Orca | desktop window | Orca 50.3 | fail, fixed | Reported at 14:41: nothing happened and `/ti` stayed. Cause: choosing the type a block already has ran `setBlockType`, which refuses a no-op, so the menu did nothing (reproduced in a unit test: a paragraph *Mon titre* became a heading, a heading 1 stayed `/tiMon titre`). Fixed test-first on 2026-12-04: the entry removes `/query` and closes the menu, the block unchanged. To check again |
 | | MC-3 steps 1–6 | | | | | |
 | | MC-4 A | | | | | |
 | 2026-12-02 | MC-4 B step 1 (Alt+Shift+Page Down, Page Up, Enter, Backspace: each runs its command and nothing else), without a screen reader | Chromium 157 | desktop window | French AZERTY | pass | Reported by the maintainer at 23:19 ("validé"); recorded by the agent |

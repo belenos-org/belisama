@@ -58,6 +58,21 @@ const onMark =
 const setTextblock = (type: NodeType, attrs?: Record<string, unknown>): Command =>
   outsideIsolating(setBlockType(type, attrs))
 
+/**
+ * For a slash entry: `command`, or done with no change when the selected textblocks already have
+ * this type and these attributes, so that choosing it only removes `/query` (MC-2, 2026-12-04).
+ */
+const orAlready =
+  (name: string, attrs: Record<string, unknown> | undefined, command: Command): Command =>
+  (state, dispatch, view) => {
+    const type = state.schema.nodes[name]
+    const { $from, $to } = state.selection
+    if (!type || !$from.parent.hasMarkup(type, attrs) || !$to.parent.hasMarkup(type, attrs))
+      return command(state, dispatch, view)
+    dispatch?.(state.tr)
+    return true
+  }
+
 /** The closest ancestor of the selection whose type is one of `names`, with its position. */
 function ancestor(state: EditorState, names: readonly string[]) {
   const { $from } = state.selection
@@ -80,7 +95,11 @@ const paragraph = defineNode({
       label: (strings) => strings.slashParagraph,
       keywords: ['paragraph', 'text'],
       icon: 'paragraph',
-      command: onNode('paragraph', (type) => setBlockType(type)),
+      command: orAlready(
+        'paragraph',
+        undefined,
+        onNode('paragraph', (type) => setBlockType(type)),
+      ),
     },
   ],
 })
@@ -138,7 +157,7 @@ function heading(levels: readonly number[]): NodeDefinition {
       label: (strings) => strings.slashHeading(level),
       keywords: ['heading', 'title', `h${level}`],
       icon: `heading-${level}`,
-      command: setHeading(level),
+      command: orAlready('heading', { level }, setHeading(level)),
     })),
     inputRules: (type) =>
       levels.map((level) =>

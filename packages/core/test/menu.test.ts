@@ -630,3 +630,36 @@ describe('slash entries at registration', () => {
     }
   })
 })
+
+describe('choosing the type a block already has (MC-2 finding, 2026-12-04)', () => {
+  it('MC-2: Heading 1 on a heading 1 removes /query and closes the menu, the heading unchanged', () => {
+    const { editor } = menuEditor(doc(h(1, 'Mon titre')))
+    type(editor, '/ti')
+    expect(activeId(editor)).toBe('heading-1')
+    press(editor, { key: 'Enter' })
+    expect(editor.menu.state().open).toBe(false)
+    expect(editor.getJSON()).toEqual(doc(h(1, 'Mon titre')))
+  })
+
+  it('MC-2: Paragraph on a paragraph removes /query and closes the menu; one undo brings it back', () => {
+    const { editor } = menuEditor(doc(p('Texte')))
+    type(editor, '/para')
+    press(editor, { key: 'Enter' })
+    expect(editor.menu.state().open).toBe(false)
+    expect(editor.getJSON()).toEqual(doc(p('Texte')))
+    undo(editor.view.state, editor.view.dispatch)
+    expect(editor.getJSON()).toEqual(doc(p('/paraTexte')))
+  })
+
+  it('MC-2: Heading 2 on a heading 1 still sets level 2', () => {
+    const { editor } = menuEditor(doc(h(1, 'Mon titre')))
+    type(editor, '/h2')
+    press(editor, { key: 'Enter' })
+    expect(editor.getJSON()).toEqual(doc(h(2, 'Mon titre')))
+  })
+
+  it('MC-2: the setHeading command keeps its meaning: refused on a heading of that level', () => {
+    const { editor } = menuEditor(doc(h(1, 'Mon titre')))
+    expect(editor.can('setHeading', 1)).toBe(false)
+  })
+})
