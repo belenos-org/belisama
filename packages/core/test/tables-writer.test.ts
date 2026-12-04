@@ -210,7 +210,7 @@ const GOLDEN: readonly (readonly [string, NodeJSON, string])[] = [
       ),
       quote(table([[[text('h')]], [[text('> x')]]])),
     ),
-    '* item\n\n  | a |\n  | --- |\n  | \\- 1 |\n\n1. one\n\n   | b | c |\n   | --- | --- |\n   | 2 | ! |\n\n> | h |\n> | --- |\n> | \\\\> x |',
+    '* item\n\n  | a |\n  | --- |\n  | \\- 1 |\n\n1. one\n\n   | b | c |\n   | --- | --- |\n   | 2 | ! |\n\n> | h |\n> | --- |\n> | \\> x |',
   ],
   [
     'nested lists and quotes, two tables in a row',
