@@ -7,8 +7,10 @@ export type BlocksOptions = {
     readonly pickImages?: ImagePicker;
     readonly pickEmbed?: EmbedPicker;
     readonly embedPolicy?: EmbedPolicy;
+    /** Tab and Shift-Tab indent in code blocks (see `codeBlock`); off by default. */
+    readonly indentWithTab?: boolean;
 };
-/** The definitions of the figure, the gallery, the quote with attribution and the embed. */
+/** The definitions of the figure, the gallery, the quote with attribution, the embed and the code block. */
 export declare function blocks(options?: BlocksOptions): NodeDefinition[];
 // ask.d.ts
 import type { Command } from 'prosemirror-state';
@@ -18,6 +20,33 @@ import type { Command } from 'prosemirror-state';
  * to the editor in every case.
  */
 export declare const askHost: <T>(request: () => T | Promise<T>, insert: (answer: T) => Command | null, name: string) => Command;
+// code-block.d.ts
+import { type NodeDefinition, type Validator } from '@belisama/core';
+import { type Command } from 'prosemirror-state';
+import { type BlockStrings } from './strings.ts';
+export type CodeBlockOptions = {
+    /** The slash entry's label and the group's name; English defaults. */
+    readonly strings?: Partial<BlockStrings>;
+    /**
+     * The host's rule for the language, run after the block's own pattern: it receives
+     * `{ language }`. JSON and suggestions it refuses are refused; foreign formats get `''`.
+     */
+    readonly validate?: Validator;
+    /** Tab and Shift-Tab indent and outdent in a code block; off by default (WCAG 2.1.2). */
+    readonly indentWithTab?: boolean;
+};
+/**
+ * Turns the selected textblocks into one code block, their lines joined by newlines; the
+ * language is checked and becomes `''` when invalid. Refused where a code block cannot go and in
+ * isolating textblocks such as captions. One undo step.
+ */
+export declare const setCodeBlock: (language?: unknown) => Command;
+/** Sets the language of the code block holding the selection; an invalid one becomes `''`. */
+export declare const setCodeLanguage: (language: unknown) => Command;
+/** Turns the code block holding the selection into paragraphs, one per line; one undo step. */
+export declare const codeToParagraphs: () => Command;
+/** The code block's node definition (ADR 0010, section 3). */
+export declare function codeBlock(options?: CodeBlockOptions): NodeDefinition;
 // embed.d.ts
 import { type EmbedPicker, type EmbedPolicy, type NodeDefinition, type Validator } from '@belisama/core';
 import { type Command } from 'prosemirror-state';
@@ -84,6 +113,7 @@ export declare function gallery(options?: GalleryOptions): NodeDefinition;
 /** The npm name of this package. */
 export declare const packageName = "@belisama/blocks";
 export { type BlocksOptions, blocks } from './all.ts';
+export { type CodeBlockOptions, codeBlock, codeToParagraphs, setCodeBlock, setCodeLanguage, } from './code-block.ts';
 export { type EmbedOptions, embed, insertEmbed, setEmbed } from './embed.ts';
 export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts';
 export { type GalleryOptions, gallery, insertGallery } from './gallery.ts';
@@ -125,6 +155,10 @@ export type BlockStrings = {
     slashQuote: string;
     /** Label of the slash entry that asks the embed picker for a page. */
     slashEmbed: string;
+    /** Label of the slash entry that turns the paragraph into a code block. */
+    slashCodeBlock: string;
+    /** Accessible name of a code block's group, from its language (`''` when it has none). */
+    codeBlock: (language: string) => string;
 };
 export declare const defaultBlockStrings: Readonly<BlockStrings>;
 /** The host's strings over the defaults. */

@@ -484,11 +484,16 @@ describe('FR-B2, FR-B3, FR-B5', () => {
 
   it('FR-B3: no default string of blocks appears when the host gives them all', () => {
     const strings: BlockStrings = Object.fromEntries(
-      Object.entries(defaultBlockStrings).map(([key], index) => [key, `[s${index}]`]),
-    ) as BlockStrings
+      Object.entries(defaultBlockStrings).map(([key, value], index) => [
+        key,
+        typeof value === 'function' ? () => `[s${index}]` : `[s${index}]`,
+      ]),
+    ) as unknown as BlockStrings
     const editor = open(doc(fig(CAT), p('')), withFigure({ strings, pickImages: async () => [] }))
     const shown = editor.view.dom.parentElement?.textContent ?? ''
-    for (const value of Object.values(defaultBlockStrings)) expect(shown).not.toContain(value)
+    for (const value of Object.values(defaultBlockStrings)) {
+      if (typeof value === 'string') expect(shown).not.toContain(value)
+    }
     caretIn(editor, 'paragraph', 0)
     type(editor, '/')
     const labels = editor.menu.state().items.map((item) => item.label)
