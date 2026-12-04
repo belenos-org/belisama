@@ -252,6 +252,9 @@ export function checkStylesheet(
           violations.push(`${token} is used without a default and never declared`)
       }
       for (const match of declaration.matchAll(/var\(\s*(--belisama-[\w-]+)\s*,\s*([^)]*)/gi)) {
+        // A token core declares may repeat core's own value, for a sheet loaded without core's.
+        const declared = base?.get(match[1] ?? '')
+        if (declared?.every((value) => value === match[2]?.trim())) continue
         if (!/^var\(\s*--belisama-/i.test(match[2] ?? '')) {
           violations.push(
             `${match[1]} falls back to a plain value: a component token falls back to a semantic token`,

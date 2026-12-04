@@ -365,6 +365,17 @@ describe('FR-Y1: the stylesheet', () => {
         '--belisama-nowhere is used without a default and never declared',
       )
     })
+    it("FR-B4: a token core declares may fall back to core's own value, and to no other", () => {
+      const at = (fallback: string) =>
+        BLOCKS.replace(
+          '.belisama-figure img {',
+          `.belisama-code { white-space: var(--belisama-code-wrap, ${fallback}); } .belisama-figure img {`,
+        )
+      expect(checkStylesheet(at('pre-wrap'), [], options)).toEqual([])
+      expect(checkStylesheet(at('pre'), [], options).join('\n')).toContain(
+        '--belisama-code-wrap falls back to a plain value',
+      )
+    })
     it('FR-B4: still applies the width, breakpoint, layer and target rules', () => {
       for (const [css, expected] of [
         [BLOCKS.replace('max-width: 100%', 'width: 640px'), 'may exceed'],
