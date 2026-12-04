@@ -107,7 +107,37 @@ editor.run('setCodeBlock', 'ts')
 - **Paste and HTML.** A pasted `pre` becomes a code block with its newlines and spaces, its `br` and line-level elements (`div`, `p`) as newlines and everything else as plain text, highlighting spans included; its language comes from `data-language`, else from a `language-*` class on the `pre` or its `code`. Inside a code block, ProseMirror pastes plain text only, CRLF as LF. VS Code's own clipboard format (`vscode-editor-data`) is a later task.
 - **Accessibility.** `pre` and `code` may not be named, so the node view wraps the `pre` in `div.belisama-code-view[role=group]`, named by `codeBlock(language)` (*Code* or *Code, ts* by default; a host may map language ids to names), and renames it when the language changes. The HTML renderer writes the `pre` alone.
 - **Styles.** Lines wrap by default (`white-space: var(--belisama-code-wrap)`, core's token, `pre-wrap` by default, and `overflow-wrap: anywhere`), so a narrow screen never scrolls sideways. `--belisama-code-wrap: pre` keeps lines whole and scrolls the block; in read-only mode the node view then makes the `pre` a tab stop (`tabindex="0"`), so that a keyboard can scroll it. It reads the block's computed `white-space` (`pre` or `nowrap`) when the view is created, updated, or the editor's editable state changes; a token changed at another moment is seen at the next of these. A host that shows `./html` output with that token adds `tabindex="0"` to its `pre` itself. Component tokens: `--belisama-code-background` (default `--belisama-color-raised`), `--belisama-code-color`, `--belisama-code-border` and `--belisama-code-radius`, each falling back to core's semantic token.
-- **Highlighting** is not part of this block: the host's highlighter port is a later task (ADR 0010, section 3).
+- **Highlighting** is not part of this block: see *Code highlighting*.
+
+## Code highlighting
+
+Highlighting is the host's (ADR 0010, section 3). `codeHighlight(highlighter)` is a feature, for `createEditor({ features })`, that colours code blocks with the host's highlighter: belisama brings no highlighter, grammar or theme.
+
+```ts
+import { createEditor } from '@belisama/core'
+import { codeBlock, codeHighlight, type Highlighter } from '@belisama/blocks'
+
+// A tiny highlighter: each keyword of a short list gets the class `tok-keyword`.
+const keywords: Highlighter = (text) =>
+  [...text.matchAll(/\b(?:const|let|function|return)\b/g)].map((match) => ({
+    from: match.index,
+    to: match.index + match[0].length,
+    className: 'tok-keyword',
+  }))
+
+const editor = createEditor({
+  mount: document.querySelector('#article')!,
+  extensions: [codeBlock()],
+  features: [codeHighlight(keywords)],
+})
+// Later, once a grammar has loaded:
+editor.run('refreshHighlight')
+```
+
+- **The port.** `Highlighter` is `(text, language) => ReadonlyArray<HighlightSpan>`, synchronous; a `HighlightSpan` is `{ from, to, className }`, offsets in the code block's text. An adapter for lowlight, refractor or Shiki is a few lines of host code that turns their trees or tokens into spans; none of them is a dependency of belisama.
+- **What belisama does with the spans.** They become inline decorations (`span` elements with that `class`, never a `style`); the document is not changed. A class name must match `^[A-Za-z0-9_-]+( [A-Za-z0-9_-]+)*$` (several names separated by single spaces), otherwise the span is dropped. Offsets are clamped to the text, and empty or inverted spans are dropped. A highlighter that throws or returns something other than an array gives no highlighting for that block, and editing goes on. The theme is the host's stylesheet.
+- **When.** Every code block is highlighted when the editor is created and when `setJSON` loads a document; after that, only the code blocks a transaction changed (their text or language) are highlighted again. During a composition the highlighting is kept as it was, mapped through the changes, and the changed blocks are highlighted after `compositionend` (or at the next change once the composition is over).
+- **`refreshHighlight`.** `editor.run('refreshHighlight')` highlights every block again, for a host whose grammars load asynchronously; it does not change the document and adds no undo step. Like every command, it is queued during a composition and refused in read-only mode, where `editor.setJSON(editor.getJSON())` highlights every block again.
 
 ## API surface
 
@@ -136,6 +166,8 @@ editor.run('setCodeBlock', 'ts')
 | `setCodeBlock(language?)` | function | A command that turns the selected textblocks into one code block; an invalid language becomes `''`; refused in captions and where a code block cannot go. |
 | `setCodeLanguage(language)` | function | A command that sets the language of the code block holding the selection; an invalid one becomes `''`. |
 | `codeToParagraphs()` | function | A command that turns the code block holding the selection into paragraphs, one per line. |
+| `codeHighlight(highlighter)` | function | A feature, for `features`, that renders the host highlighter's spans in code blocks as inline decorations. Command `refreshHighlight`. |
+| `Highlighter`, `HighlightSpan` | type | `(text, language) => ReadonlyArray<HighlightSpan>`, synchronous; `{ from, to, className }`, offsets in the block's text. |
 | `BlockStrings`, `defaultBlockStrings` | type, constant | The strings of the blocks (`figureAlt`, `figureRequired`, `figureAltRequired`, `figureCredit`, `galleryLabel`, `slashImage`, `slashGallery`, `slashQuote`, `slashEmbed`, `slashCodeBlock`, and the function `codeBlock(language)`) and their English defaults; each factory takes a partial set. |
 
 The port types (`ImageChoice`, `ImagePicker`, `EmbedChoice`, `EmbedPicker`, `EmbedPolicy`) are exported by `@belisama/core`.
