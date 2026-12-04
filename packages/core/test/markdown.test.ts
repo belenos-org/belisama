@@ -69,6 +69,29 @@ describe('Markdown', () => {
     expect(other.getJSON()).toEqual(EVERYTHING)
   })
 
+  it('FR-M1: a `!` before a link, across blocks, breaks, code and marks, never makes an image (belisama-d2c)', () => {
+    const to = link('https://e.example')
+    const BANGS = doc(
+      p('Ends with a bang!'),
+      p(text('l', to), ' starts with a link'),
+      p('line!', br, text('m', to)),
+      p(text('code!', code), text('n', to)),
+      p(text('strong!', strong), text('o', to)),
+      p('glued!', text('q', to)),
+      quote(p('quoted!')),
+      ul(li(p('item!')), li(p(text('r', to)))),
+      h(2, 'Heading!'),
+      p(text('s', to)),
+    )
+    const editor = open(BANGS)
+    const markdown = getMarkdown(editor)
+    expect(markdown).not.toMatch(/(^|[^\\])!\[/)
+    expect(markdown).toContain('glued\\![q](https://e.example)')
+    const other = open()
+    expect(setMarkdown(other, markdown)).toBe('done')
+    expect(other.getJSON()).toEqual(BANGS)
+  })
+
   it('FR-M1: maps heading levels above the configured maximum to the deepest allowed level', () => {
     const editor = open(undefined, { headingLevels: [1, 3] })
     setMarkdown(editor, '# One\n\n## Two\n\n#### Four\n')

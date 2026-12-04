@@ -2,11 +2,19 @@
 // Usage: bun scripts/build-demo.ts — build the packages first. Builds the offline demo page into
 // dist/demo/ (M1-T2; moved to demo/ at M2-T9, a host of core and blocks through their public
 // entries): checks its Content-Security-Policy, bundles demo/main.ts, and copies the page, core's
-// stylesheet, blocks' stylesheet (as blocks.css) and the demo's own. Needs the `bun` CLI; no network.
+// stylesheet, blocks' stylesheet (as blocks.css) and the demo's own, with an unlinked source map
+// of the bundle (demo.js.map) for scripts/perf.ts. Needs the `bun` CLI; no network.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
-import { checkDemoPage } from './lib/demo.ts'
+import { checkDemoPage, stripDebugId } from './lib/demo.ts'
 
 const DEMO = 'demo'
 const OUT = 'dist/demo'
@@ -24,10 +32,15 @@ execFileSync(
     '--minify',
     '--target=browser',
     '--format=iife',
-    `--outfile=${join(OUT, 'demo.js')}`,
+    `--outdir=${OUT}`,
+    '--entry-naming=demo.[ext]',
+    // For the cost attribution (scripts/perf.ts --profile, --coverage): a map beside the bundle,
+    // which the page does not link, so the bundle's bytes stay those of a build without it.
+    '--sourcemap=external',
   ],
   { stdio: 'ignore' },
 )
+writeFileSync(join(OUT, 'demo.js'), stripDebugId(readFileSync(join(OUT, 'demo.js'), 'utf8')))
 copyFileSync(join(DEMO, 'index.html'), join(OUT, 'index.html'))
 const styles = (
   [

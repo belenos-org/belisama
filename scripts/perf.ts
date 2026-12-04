@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
 // Usage: node scripts/perf.ts [--runs N] [--pages demo,core,...] [--profiles mobile,desktop] [--json]
+//          [--trace] [--profile] [--coverage]
 // The load and interaction baseline (beads belisama-epe; docs/reports/performance.md), run by
 // `scripts/ci-local.sh perf` in the end-to-end image, offline. It measures, it does not gate:
 // timings depend on the host. A local HTTP server (node:http, gzip like a production static host)
@@ -8,15 +9,45 @@
 // (scripts/lib/perf.ts), loads a page, waits for a 5 s quiet window, reads the load metrics, then
 // plays scripted interactions with real CDP input events and reads their Event Timing entries.
 // The pure computations live in scripts/lib/perf.ts; the page records raw entries only.
+// With --trace, --profile or --coverage, it attributes the costs instead (beads belisama-bpg;
+// pure part in scripts/lib/attribution.ts): a Chromium trace of the typing with the Event Timing
+// phases of its longest key, CPU profiles of the load and of the typing mapped through the
+// bundles' unlinked source maps, or the bytes of each bundle by package and how many ran at load.
 import { readFileSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import {
+  type Breakdown,
+  type ByteShare,
+  byteBreakdown,
+  CATEGORIES,
+  type CpuProfile,
+  decodeMappings,
+  executedMask,
+  type FrameInfo,
+  generatedSpans,
+  inclusiveTime,
+  interactionPhases,
+  mainThread,
+  originalAt,
+  type Phases,
+  type ProfileTimes,
+  packageOf,
+  profileTimes,
+  type Span,
+  segmentsAt,
+  spanOf,
+  type TimedEventEntry,
+  type TraceEvent,
+  traceBreakdown,
+} from './lib/attribution.ts'
 import { type Browser, type CdpEvent, launch } from './lib/cdp.ts'
 import { clickEvents, contentTypeOf, keyEvents, touchEvents } from './lib/page.ts'
 import {
+  type Attribution,
   cumulativeLayoutShift,
   type EventEntry,
   formatBytes,
@@ -108,7 +139,8 @@ const OBSERVERS = `(() => {
     hadRecentInput: e.hadRecentInput }))
   watch('longtask', (e) => s.tasks.push({ startTime: e.startTime, duration: e.duration }))
   watch('event', (e) => s.events.push({ name: e.name, interactionId: e.interactionId,
-    duration: e.duration, startTime: e.startTime }), { durationThreshold: 16 })
+    duration: e.duration, startTime: e.startTime, processingStart: e.processingStart,
+    processingEnd: e.processingEnd }), { durationThreshold: 16 })
   watch('paint', (e) => s.paints.push({ name: e.name, startTime: e.startTime }))
   Object.defineProperty(window, '__perf', { value: s })
 })()`
@@ -132,7 +164,7 @@ type Recorded = {
   readonly lcp: readonly { startTime: number; size: number; element: string }[]
   readonly shifts: readonly LayoutShift[]
   readonly tasks: readonly LongTask[]
-  readonly events: readonly EventEntry[]
+  readonly events: readonly (EventEntry & TimedEventEntry)[]
   readonly paints: readonly { name: string; startTime: number }[]
 }
 type Navigation = {
@@ -164,6 +196,7 @@ const caretAt = (selector: string) => `(() => {
 })()`
 
 const LAST_PARAGRAPH = '.ProseMirror > p:last-of-type'
+const WORD = 'word '
 const BODY_CELL = '.ProseMirror table td p'
 const TASK_BOX = '.ProseMirror li[data-checked] > .belisama-task > input'
 
@@ -176,6 +209,14 @@ async function press(session: Session, key: string): Promise<void> {
   for (const params of keyEvents(key)) await session.send('Input.dispatchKeyEvent', params)
 }
 
+/** Types the scripted word where the caret is, and checks that it arrived. */
+async function typeWord(session: Session): Promise<boolean> {
+  for (const key of WORD) await press(session, key)
+  return session.evaluate<boolean>(
+    `document.querySelector(${JSON.stringify(LAST_PARAGRAPH)}).textContent.includes('word')`,
+  )
+}
+
 /**
  * Plays one scripted interaction; false when the page has nothing to play it on (no table, no
  * task) or when it did not have its effect (the menu did not open, the box did not change).
@@ -184,10 +225,7 @@ async function play(session: Session, name: InteractionName, touch: boolean): Pr
   switch (name) {
     case 'type': {
       if (!(await session.evaluate<boolean>(caretAt(LAST_PARAGRAPH)))) return false
-      for (const key of 'word ') await press(session, key)
-      return session.evaluate<boolean>(
-        `document.querySelector(${JSON.stringify(LAST_PARAGRAPH)}).textContent.includes('word')`,
-      )
+      return typeWord(session)
     }
     case 'slash': {
       // After `type`: the caret follows a space, where `/` opens the menu.
@@ -234,6 +272,169 @@ async function play(session: Session, name: InteractionName, touch: boolean): Pr
   }
 }
 
+// ─── the attribution (beads belisama-bpg) ───────────────────────────────────────────────────────
+
+/** The CPU profiler's sampling interval, in microseconds (V8's default is 1000). */
+const SAMPLING = 100
+/** The trace of the typing: the DevTools timeline (tasks, events, style, layout, paint) and V8. */
+const TRACE_CATEGORIES = [
+  'devtools.timeline',
+  'disabled-by-default-devtools.timeline',
+  'v8.execute',
+  'v8',
+]
+
+type ScriptCoverage = {
+  readonly url: string
+  readonly functions: readonly {
+    readonly ranges: readonly { startOffset: number; endOffset: number; count: number }[]
+  }[]
+}
+type Times = {
+  readonly total: number
+  readonly self: Record<string, number>
+  readonly inclusiveByGroup: Record<string, number>
+  readonly inclusiveByLabel: Record<string, number>
+}
+/**
+ * One key of the typing on the main thread (trace): its time by category, its busy total, the
+ * time of its microtasks (where ProseMirror reads the DOM change and dispatches), and its span
+ * from the key down to the end of its last task (the frame included).
+ */
+type KeyCost = Breakdown & { busy: number; microtasks: number; span: number }
+const KEY_COSTS = ['span', 'busy', 'microtasks', ...CATEGORIES] as const
+
+function keyCost(events: readonly TraceEvent[]): KeyCost {
+  const breakdown = traceBreakdown(events)
+  return {
+    ...breakdown,
+    busy: CATEGORIES.reduce((sum, c) => sum + breakdown[c], 0),
+    microtasks: inclusiveTime(events, 'RunMicrotasks'),
+    span: spanOf(events),
+  }
+}
+
+type AttributionRun = {
+  /** --trace: the phases of the longest key, and the main thread's time by category. */
+  phases?: Phases | undefined
+  keys?: number
+  heaviest?: KeyCost | undefined
+  mean?: KeyCost
+  /** --profile: the load, and the typing per key, in milliseconds. */
+  load?: Times
+  typing?: Times
+  /** --coverage: the bytes of the page's bundle by package, and those that ran at load. */
+  bytes?: ByteShare[]
+  /** --coverage: the whole bundle gzipped (level 9). */
+  gzip?: number
+}
+
+/** A served bundle with its unlinked source map (scripts/build-demo.ts, build-perf.ts). */
+type Bundle = {
+  readonly code: string
+  readonly spans: readonly Span[]
+  readonly lines: ReturnType<typeof decodeMappings>
+  readonly sources: readonly string[]
+  readonly text: (source: number) => readonly string[]
+  readonly groupOf: (source: number) => string
+}
+const bundles = new Map<string, Bundle | undefined>()
+
+function bundleFor(url: string): Bundle | undefined {
+  const path = /^http:\/\/127\.0\.0\.1:\d+\/(.+\.js)$/.exec(url)?.[1]
+  if (path === undefined) return undefined
+  if (!bundles.has(path)) {
+    let bundle: Bundle | undefined
+    try {
+      const code = readFileSync(resolve(ROOT, path), 'utf8')
+      const map = JSON.parse(readFileSync(resolve(ROOT, `${path}.map`), 'utf8')) as {
+        sources: string[]
+        sourcesContent?: (string | null)[]
+        mappings: string
+      }
+      const lines = decodeMappings(map.mappings)
+      const texts = new Map<number, string[]>()
+      bundle = {
+        code,
+        lines,
+        spans: generatedSpans(code, lines),
+        sources: map.sources,
+        text: (source) => {
+          if (!texts.has(source))
+            texts.set(source, (map.sourcesContent?.[source] ?? '').split('\n'))
+          return texts.get(source) as string[]
+        },
+        groupOf: (source) => packageOf(map.sources[source]),
+      }
+    } catch {
+      bundle = undefined
+    }
+    bundles.set(path, bundle)
+  }
+  return bundles.get(path)
+}
+
+/** A profile node's group (package) and label (package, original line and its start). */
+function describeFrame(node: CpuProfile['nodes'][number]): FrameInfo {
+  const { functionName, url, lineNumber, columnNumber } = node.callFrame
+  if (url === '') {
+    const special = functionName.startsWith('(')
+    return {
+      group: special ? functionName : '(native)',
+      label: special ? functionName : `(native) ${functionName || 'anonymous'}`,
+    }
+  }
+  const bundle = bundleFor(url)
+  const at = bundle && originalAt(bundle.lines, lineNumber, columnNumber)
+  if (bundle === undefined) return { group: url, label: `${url}:${lineNumber + 1}` }
+  // The bundle's own function (an IIFE) runs the top level of every module.
+  if (at === undefined) return { group: '(bundle top level)', label: '(bundle top level)' }
+  const group = bundle.groupOf(at.source)
+  const line = (bundle.text(at.source)[at.line] ?? '').trim().slice(0, 60)
+  return { group, label: `${group}:${at.line + 1} ${line}` }
+}
+
+/** The times as records, divided by `per` (the keys typed, for the typing). */
+function timesOf(times: ProfileTimes, per = 1): Times {
+  const record = (map: Map<string, number>) =>
+    Object.fromEntries([...map].map(([key, ms]) => [key, ms / per]))
+  return {
+    total: times.total / per,
+    self: record(times.self),
+    inclusiveByGroup: record(times.inclusiveByGroup),
+    inclusiveByLabel: record(times.inclusiveByLabel),
+  }
+}
+
+const isKeyDown = (event: TraceEvent) =>
+  event.name === 'EventDispatch' &&
+  (event.args?.data as { type?: string } | undefined)?.type === 'keydown'
+
+/** The trace events of the page while `act` runs. */
+async function traced(
+  browser: Browser,
+  session: Session,
+  sessionId: string,
+  act: () => Promise<void>,
+): Promise<TraceEvent[]> {
+  const events: TraceEvent[] = []
+  const stop = browser.on((event) => {
+    if (event.sessionId === sessionId && event.method === 'Tracing.dataCollected') {
+      events.push(...(event.params.value as TraceEvent[]))
+    }
+  })
+  await session.send('Tracing.start', {
+    traceConfig: { includedCategories: TRACE_CATEGORIES },
+    transferMode: 'ReportEvents',
+  })
+  await act()
+  const complete = browser.waitForEvent('Tracing.tracingComplete', { sessionId, timeout: 60_000 })
+  await session.send('Tracing.end')
+  await complete
+  stop()
+  return events
+}
+
 // ─── one run ────────────────────────────────────────────────────────────────────────────────────
 
 type Run = {
@@ -257,6 +458,8 @@ type Run = {
   /** The longest interaction of each scripted step; undefined when the step was not played. */
   readonly interactions: Partial<Record<InteractionName, number>>
   readonly problems: readonly string[]
+  /** What an attribution run (--trace, --profile, --coverage) found. */
+  readonly attribution?: AttributionRun
 }
 
 async function attach(browser: Browser): Promise<{ session: Session; sessionId: string }> {
@@ -285,7 +488,7 @@ async function attach(browser: Browser): Promise<{ session: Session; sessionId: 
   return { session: { send, evaluate }, sessionId }
 }
 
-async function measure(url: string, profile: Profile): Promise<Run> {
+async function measure(url: string, profile: Profile, mode?: Attribution): Promise<Run> {
   const browser = await launch({ timeout: 60_000 })
   try {
     const { session, sessionId } = await attach(browser)
@@ -332,12 +535,33 @@ async function measure(url: string, profile: Profile): Promise<Run> {
     })
     await send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await send('Page.addScriptToEvaluateOnNewDocument', { source: OBSERVERS })
+    const attribution: AttributionRun = {}
+    if (mode === 'profile' || mode === 'coverage') await send('Profiler.enable')
+    if (mode === 'profile') {
+      await send('Profiler.setSamplingInterval', { interval: SAMPLING })
+      await send('Profiler.start')
+    } else if (mode === 'coverage') {
+      await send('Profiler.startPreciseCoverage', { callCount: true, detailed: true })
+    }
 
     const loaded = browser.waitForEvent('Page.loadEventFired', { sessionId, timeout: 60_000 })
     const { errorText } = await send<{ errorText?: string }>('Page.navigate', { url })
     if (errorText !== undefined) throw new Error(`cannot open ${url}: ${errorText}`)
     await loaded
     const settled = await evaluate<string>(SETTLE)
+    if (mode === 'profile') {
+      const { profile: load } = await send<{ profile: CpuProfile }>('Profiler.stop')
+      attribution.load = timesOf(profileTimes(load, describeFrame))
+    } else if (mode === 'coverage') {
+      const { result } = await send<{ result: ScriptCoverage[] }>('Profiler.takePreciseCoverage')
+      attribution.bytes = result.flatMap((script) => {
+        const bundle = bundleFor(script.url)
+        if (bundle === undefined) return []
+        attribution.gzip = gzipSync(bundle.code, { level: 9 }).length
+        const mask = executedMask(bundle.code.length, script.functions)
+        return byteBreakdown(bundle.code, bundle.spans, (i) => bundle.groupOf(i), mask)
+      })
+    }
     const { metrics } = await send<{ metrics: { name: string; value: number }[] }>(
       'Performance.getMetrics',
     )
@@ -348,9 +572,38 @@ async function measure(url: string, profile: Profile): Promise<Run> {
     const atLoad = await evaluate<Recorded>('__perf')
 
     const windows: { name: InteractionName; from: number; to: number }[] = []
-    for (const name of INTERACTIONS) {
+    // An attribution run plays the typing only, instrumented, with the caret placed beforehand.
+    for (const name of mode === 'trace' || mode === 'profile'
+      ? (['type'] as const)
+      : INTERACTIONS) {
+      const instrumented = mode === 'trace' || mode === 'profile'
+      if (instrumented && !(await evaluate<boolean>(caretAt(LAST_PARAGRAPH)))) {
+        problems.push(`${name}: not played`)
+        continue
+      }
       const from = await evaluate<number>('performance.now()')
-      const played = await play(session, name, profile.touch)
+      let played = false
+      if (mode === 'trace') {
+        const events = await traced(browser, session, sessionId, async () => {
+          played = await typeWord(session)
+        })
+        const segments = segmentsAt(events, mainThread(events), isKeyDown).map(keyCost)
+        attribution.keys = segments.length
+        attribution.heaviest = segments.reduce<KeyCost | undefined>(
+          (a, b) => (a === undefined || b.busy > a.busy ? b : a),
+          undefined,
+        )
+        attribution.mean = Object.fromEntries(
+          KEY_COSTS.map((c) => [c, segments.reduce((sum, b) => sum + b[c], 0) / segments.length]),
+        ) as KeyCost
+      } else if (mode === 'profile') {
+        await send('Profiler.start')
+        played = await typeWord(session)
+        const { profile: typing } = await send<{ profile: CpuProfile }>('Profiler.stop')
+        attribution.typing = timesOf(profileTimes(typing, describeFrame), WORD.length)
+      } else {
+        played = await play(session, name, profile.touch)
+      }
       const to = await evaluate<number>('performance.now()')
       if (played) windows.push({ name, from, to })
       else problems.push(`${name}: not played`)
@@ -393,6 +646,20 @@ async function measure(url: string, profile: Profile): Promise<Run> {
       settled,
       interactions,
       problems,
+      ...(mode === 'trace' && {
+        attribution: {
+          ...attribution,
+          phases: interactionPhases(
+            atEnd.events.filter((e) =>
+              windows.some((w) => e.startTime >= w.from && e.startTime <= w.to),
+            ),
+          ).reduce<Phases | undefined>(
+            (a, b) => (a === undefined || b.duration > a.duration ? b : a),
+            undefined,
+          ),
+        },
+      }),
+      ...((mode === 'profile' || mode === 'coverage') && { attribution }),
     }
   } finally {
     await browser.close()
@@ -499,9 +766,192 @@ function interactionTable(rows: readonly Row[]): string {
   )
 }
 
+// ─── the attribution report ─────────────────────────────────────────────────────────────────────
+
+const attributed = (runs: readonly Run[], pick: (a: AttributionRun) => number | undefined) =>
+  summarise(runs.map((r) => (r.attribution === undefined ? undefined : pick(r.attribution))))
+const ms = (summary: Summary | undefined) => formatSummary(summary, formatTenths)
+const formatTenths = (value: number) => `${value.toFixed(1)} ms`
+/** A label inside a Markdown table cell. */
+const cell = (text: string) => `\`${text.replaceAll('`', "'").replaceAll('|', '\\|')}\``
+
+function traceReport(rows: readonly Row[]): string {
+  const phases = markdownTable(
+    ['Page', 'Profile', 'Longest key', 'Input delay', 'Processing', 'Presentation'],
+    rows.map(({ page, profile, runs }) => [
+      page,
+      profile,
+      ms(attributed(runs, (a) => a.phases?.duration)),
+      ms(attributed(runs, (a) => a.phases?.inputDelay)),
+      ms(attributed(runs, (a) => a.phases?.processing)),
+      ms(attributed(runs, (a) => a.phases?.presentation)),
+    ]),
+  )
+  const breakdown = (which: 'heaviest' | 'mean') =>
+    markdownTable(
+      ['Page', 'Profile', ...KEY_COSTS],
+      rows.map(({ page, profile, runs }) => [
+        page,
+        profile,
+        ...KEY_COSTS.map((c) => ms(attributed(runs, (a) => a[which]?.[c]))),
+      ]),
+    )
+  return [
+    '### Event Timing phases of the longest key\n',
+    phases,
+    '\n### Main thread, the heaviest key (trace, exclusive time by category)\n',
+    breakdown('heaviest'),
+    '\n### Main thread, mean per key\n',
+    breakdown('mean'),
+  ].join('\n')
+}
+
+/** The keys of the records, by decreasing median, the first `count`. */
+function topKeys(
+  runs: readonly Run[],
+  pick: (a: AttributionRun) => Record<string, number> | undefined,
+  count: number,
+): string[] {
+  const keys = new Set(
+    runs.flatMap((r) => Object.keys((r.attribution && pick(r.attribution)) ?? {})),
+  )
+  const middle = (key: string) => attributed(runs, (a) => pick(a)?.[key] ?? 0)?.median ?? 0
+  return [...keys].sort((a, b) => middle(b) - middle(a)).slice(0, count)
+}
+
+function profileReport(rows: readonly Row[]): string {
+  return rows
+    .map(({ page, profile, runs }) => {
+      const groups = topKeys(runs, (a) => a.typing?.self, 14)
+      const loadGroups = topKeys(runs, (a) => a.load?.self, 14)
+      const value = (
+        pick: (a: AttributionRun) => Record<string, number> | undefined,
+        key: string,
+      ) => ms(attributed(runs, (a) => pick(a)?.[key] ?? 0))
+      return [
+        `### ${page}, ${profile}: the typing, per key (CPU profile, ${SAMPLING} µs sampling)\n`,
+        `Sampled per key, idle left out: ${ms(attributed(runs, (a) => (a.typing ? a.typing.total - (a.typing.self['(idle)'] ?? 0) : undefined)))}.\n`,
+        markdownTable(
+          ['Group', 'Self', 'On the stack'],
+          groups.map((g) => [
+            cell(g),
+            value((a) => a.typing?.self, g),
+            value((a) => a.typing?.inclusiveByGroup, g),
+          ]),
+        ),
+        '',
+        markdownTable(
+          ['Function (original line)', 'On the stack'],
+          topKeys(runs, (a) => a.typing?.inclusiveByLabel, 25).map((l) => [
+            cell(l),
+            value((a) => a.typing?.inclusiveByLabel, l),
+          ]),
+        ),
+        `\n### ${page}, ${profile}: the load (CPU profile until the quiet window)\n`,
+        `Sampled, idle left out: ${ms(attributed(runs, (a) => (a.load ? a.load.total - (a.load.self['(idle)'] ?? 0) : undefined)))}.\n`,
+        markdownTable(
+          ['Group', 'Self', 'On the stack'],
+          loadGroups.map((g) => [
+            cell(g),
+            value((a) => a.load?.self, g),
+            value((a) => a.load?.inclusiveByGroup, g),
+          ]),
+        ),
+        '',
+        markdownTable(
+          ['Function (original line)', 'On the stack'],
+          topKeys(runs, (a) => a.load?.inclusiveByLabel, 25).map((l) => [
+            cell(l),
+            value((a) => a.load?.inclusiveByLabel, l),
+          ]),
+        ),
+      ].join('\n')
+    })
+    .join('\n\n')
+}
+
+function coverageReport(rows: readonly Row[]): string {
+  return rows
+    .map(({ page, profile, runs }) => {
+      const shares = runs[0]?.attribution?.bytes ?? []
+      const sum = (pick: (s: ByteShare) => number) => shares.reduce((t, s) => t + pick(s), 0)
+      const percent = (part: number, whole: number) =>
+        whole === 0 ? '—' : `${Math.round((100 * part) / whole)} %`
+      const line = (name: string, s: Omit<ByteShare, 'group'>) => [
+        name,
+        formatBytes(s.bytes),
+        formatBytes(s.gzipAlone),
+        formatBytes(s.gzipMarginal),
+        `${formatBytes(s.executed ?? 0)} (${percent(s.executed ?? 0, s.bytes)})`,
+      ]
+      return [
+        `### ${page}, ${profile}: bytes by package and coverage at load\n`,
+        markdownTable(
+          ['Group', 'Minified', 'gzip alone', 'gzip marginal', 'Ran at load'],
+          [
+            ...shares.filter((s) => s.bytes >= 256).map((s) => line(cell(s.group), s)),
+            line('whole bundle', {
+              bytes: sum((s) => s.bytes),
+              gzipAlone: runs[0]?.attribution?.gzip ?? 0,
+              gzipMarginal: sum((s) => s.gzipMarginal),
+              executed: sum((s) => s.executed ?? 0),
+            }),
+          ],
+        ),
+      ].join('\n')
+    })
+    .join('\n\n')
+}
+
+async function attribute(
+  options: ReturnType<typeof parseArguments>,
+  origin: string,
+): Promise<void> {
+  for (const mode of options.attribution) {
+    const rows: Row[] = []
+    // Bytes and coverage do not depend on the run: one run is enough.
+    const count = mode === 'coverage' ? 1 : options.runs
+    for (const page of options.pages as PageName[]) {
+      for (const profile of options.profiles) {
+        const runs: Run[] = []
+        for (let i = 0; i < count; i++) {
+          const run = await measure(`${origin}/${PAGES[page]}`, PROFILES[profile], mode)
+          runs.push(run)
+          console.error(
+            `perf --${mode}: ${page} ${profile} run ${i + 1}/${count}: INP ${formatLatency(run.inp)}${run.problems.length ? ` (${run.problems.join('; ')})` : ''}`,
+          )
+        }
+        rows.push({ page, profile, runs })
+      }
+    }
+    const title = {
+      trace: 'Trace of the typing',
+      profile: 'CPU profiles',
+      coverage: 'Bytes and coverage',
+    }
+    console.log(`\n## ${title[mode]} (median, min–max of ${count} run(s))\n`)
+    console.log(
+      mode === 'trace'
+        ? traceReport(rows)
+        : mode === 'profile'
+          ? profileReport(rows)
+          : coverageReport(rows),
+    )
+    if (options.json) console.log(`\n${JSON.stringify(rows)}`)
+  }
+}
+
 async function main(): Promise<void> {
   const options = parseArguments(process.argv.slice(2), Object.keys(PAGES))
   const { origin, server } = await serve(ROOT)
+  if (options.attribution.length > 0) {
+    try {
+      await attribute(options, origin)
+    } finally {
+      server.close()
+    }
+    return
+  }
   const rows: Row[] = []
   try {
     for (const page of options.pages as PageName[]) {

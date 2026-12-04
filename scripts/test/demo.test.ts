@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkDemoPage } from '../lib/demo.ts'
+import { checkDemoPage, stripDebugId } from '../lib/demo.ts'
 
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
@@ -74,5 +74,13 @@ describe('checkDemoPage', () => {
   it('accepts the demo page (demo/index.html)', () => {
     const html = readFileSync(resolve(import.meta.dirname, '../../demo/index.html'), 'utf8')
     expect(checkDemoPage(html)).toEqual([])
+  })
+})
+
+describe('stripDebugId (beads belisama-bpg)', () => {
+  it('removes the debug id comment that Bun adds with an external source map, nothing else', () => {
+    const code = '(()=>{a();})();\n'
+    expect(stripDebugId(`${code}\n//# debugId=4CB4B302638D3E4864756E2164756E21\n`)).toBe(code)
+    expect(stripDebugId(code)).toBe(code)
   })
 })

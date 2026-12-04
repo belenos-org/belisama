@@ -68,9 +68,31 @@ async function open(
   })()`)
 }
 
+/** The output panels, in the page's order. */
+const PANELS = { JSON: 0, Markdown: 1, HTML: 2 } as const
+
+/**
+ * The text of an output panel. The demo builds a panel only while it is open and refreshes it
+ * after a pause in the typing, marking it `aria-busy` until then (beads belisama-i43): this opens
+ * the panel, as a person does, and waits until it has caught up with the document.
+ */
+async function panel(name: keyof typeof PANELS): Promise<string> {
+  const index = PANELS[name]
+  await page.evaluate(`document.querySelectorAll('.outputs details')[${index}].open = true`)
+  const text = await until(
+    `the ${name} panel to catch up`,
+    () =>
+      page.evaluate<string | null>(`(() => {
+        const pre = document.querySelectorAll('.outputs pre')[${index}]
+        return pre.hasAttribute('aria-busy') ? null : pre.textContent
+      })()`),
+    (value) => value !== null,
+  )
+  return text ?? ''
+}
+
 /** The document, as the demo's JSON panel shows it. */
-const json = () =>
-  page.evaluate<Json>("JSON.parse(document.querySelector('.outputs pre').textContent)")
+const json = async (): Promise<Json> => JSON.parse(await panel('JSON')) as Json
 
 type Block = { path: string[]; node: Json; text: string }
 /** Every textblock of a document, with the types of its ancestors and its text. */
@@ -163,6 +185,37 @@ async function caretAfter(value: string, which: 'first' | 'last' = 'first'): Pro
   })`)
   expect(found, `the editor's text holds "${value}"`).toBe(true)
 }
+
+/** How long ProseMirror treats a caret at the document's start as the focus's doing, in ms. */
+const FOCUS_WINDOW = 200
+
+/**
+ * Moves the focus out of the editor and back, so that a check starts from a known focus, then
+ * lets that focus age as a person's would before the next key. For 200 ms after the editor gains
+ * focus, ProseMirror takes a collapsed caret at the start of the document for the browser resetting
+ * the selection on focus, and puts its own selection back (prosemirror-view, `DOMObserver.flush`):
+ * a Ctrl+Home sent by CDP within that window is undone.
+ */
+async function refocusEditor(): Promise<void> {
+  await page.evaluate(`(() => {
+    const editor = document.querySelector('.belisama-editor')
+    editor.blur()
+    editor.focus()
+    return new Promise((done) => setTimeout(done, ${FOCUS_WINDOW + 50}))
+  })()`)
+}
+
+/** Whether the selection is a caret at the end of the text of the element `selector` matches. */
+const caretAtEndOf = (selector: string) =>
+  page.evaluate<boolean>(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)})
+    const selection = getSelection()
+    if (!selection.isCollapsed || !element.contains(selection.anchorNode)) return false
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    range.setStart(selection.anchorNode, selection.anchorOffset)
+    return range.toString() === ''
+  })()`)
 
 /**
  * Ends a composition with `committed`, then waits until the editor has read it. ProseMirror ends
@@ -743,8 +796,12 @@ describe('MC-1.3: compositions through Chromium’s input-method path (CDP, not 
   })
 
   it('MC-1.3: ´ then é in a heading, ^ then ê in a list item give each composed character once', async () => {
+    await refocusEditor()
     await key('Home', ['Control'])
     await key('End')
+    expect(await caretAtEndOf('.belisama-editor h1'), 'the caret at the end of the heading').toBe(
+      true,
+    )
     await page.compose(['´', 'é'])
     await commit('é')
     let block = await until(
@@ -1801,15 +1858,11 @@ describe('M6-T28: code block, task list and table in the demo (1280 × 800)', ()
     expect(await attribute('.belisama-editor .belisama-table th:last-child', 'data-align')).toBe(
       'right',
     )
-    const markdown = await page.evaluate<string>(
-      "document.querySelectorAll('.outputs pre')[1].textContent",
-    )
+    const markdown = await panel('Markdown')
     expect(markdown).toContain('```ts\n// Greets')
     expect(markdown).toMatch(/^\* \[x\] /m)
     expect(markdown).toMatch(/^\| :-- \| :-: \| --: \|$/m)
-    const html = await page.evaluate<string>(
-      "document.querySelectorAll('.outputs pre')[2].textContent",
-    )
+    const html = await panel('HTML')
     expect(html).toMatch(/<pre [^>]*data-language="ts"/)
     expect(html).toContain('<li data-checked="true">')
     expect(html).toContain('<th scope="col" data-align="right">')
@@ -1916,5 +1969,59 @@ describe('M6-T28: code block and table at 320 × 640 with touch', () => {
     expect(table.overflow).toBe('auto')
     expect(table.right).toBeLessThanOrEqual(320)
     expect(page.errors).toEqual([])
+  })
+})
+
+// ─── belisama-i43: the demo's outputs and sample pictures, lightened ──────────────────────────
+
+describe('belisama-i43: output panels built while open, and light sample pictures', () => {
+  type PanelState = { open: boolean; busy: boolean; length: number }
+  const panels = () =>
+    page.evaluate<
+      PanelState[]
+    >(`[...document.querySelectorAll('.outputs details')].map((details) => {
+      const pre = details.querySelector('pre')
+      return { open: details.open, busy: pre.getAttribute('aria-busy') === 'true', length: pre.textContent.length }
+    })`)
+  const unbuilt: PanelState = { open: false, busy: true, length: 0 }
+
+  it('belisama-i43-6: no panel is built at load; the JSON panel is built when opened and follows the typing; a closed panel stays unbuilt', async () => {
+    await open()
+    expect(await panels()).toEqual([unbuilt, unbuilt, unbuilt])
+    expect(allText(await json())).toContain('belisama demo\n')
+    await caretAfter('A quote.')
+    await page.type(' Typed')
+    expect(blockWith(await json(), 'A quote. Typed')?.path.at(-1)).toBe('blockquote')
+    const [shown, ...closed] = await panels()
+    expect(shown).toMatchObject({ open: true, busy: false })
+    expect(closed).toEqual([unbuilt, unbuilt])
+    expect(await panel('Markdown')).toContain('> A quote. Typed')
+    expect(page.errors).toEqual([])
+  })
+
+  it('belisama-i43-7: the three sample pictures are 480 × 300 JPEG data: URLs of under 20 kB each, shown in the figure and the gallery', async () => {
+    const figures: Json[] = []
+    const walk = (node: Json) => {
+      if (node.type === 'figure') figures.push(node)
+      for (const child of node.content ?? []) walk(child)
+    }
+    walk(await json())
+    expect(figures.map((figure) => blockWith(figure, '')?.text)).toEqual(['Sea', 'Forest', 'Dunes'])
+    console.info(
+      `belisama-i43 picture sizes: ${figures.map(({ attrs }) => String(attrs?.src).length).join(', ')} characters`,
+    )
+    for (const { attrs } of figures) {
+      expect(String(attrs?.src)).toMatch(/^data:image\/jpeg;base64,/)
+      expect(String(attrs?.src).length).toBeLessThan(20_000)
+      expect([attrs?.width, attrs?.height]).toEqual([480, 300])
+    }
+    const decoded = await page.evaluate<number[][]>(
+      "Promise.all([...document.querySelectorAll('.belisama-editor img')].map((img) => img.decode().then(() => [img.naturalWidth, img.naturalHeight])))",
+    )
+    expect(decoded).toEqual([
+      [480, 300],
+      [480, 300],
+      [480, 300],
+    ])
   })
 })

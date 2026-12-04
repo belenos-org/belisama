@@ -190,6 +190,7 @@ describe('profiles and arguments', () => {
       pages: ['demo', 'core'],
       profiles: ['mobile', 'desktop'],
       json: false,
+      attribution: [],
     })
   })
 
@@ -199,7 +200,15 @@ describe('profiles and arguments', () => {
         ['--runs', '3', '--pages', 'core', '--profiles=desktop', '--json'],
         ['demo', 'core'],
       ),
-    ).toEqual({ runs: 3, pages: ['core'], profiles: ['desktop'], json: true })
+    ).toEqual({ runs: 3, pages: ['core'], profiles: ['desktop'], json: true, attribution: [] })
+  })
+
+  it('reads the attribution flags --trace, --profile and --coverage (beads belisama-bpg)', () => {
+    expect(parseArguments(['--coverage', '--trace', '--profile'], ['demo']).attribution).toEqual([
+      'trace',
+      'profile',
+      'coverage',
+    ])
   })
 
   it('refuses an unknown page, profile or option, and a run count below 1', () => {

@@ -288,7 +288,8 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
   const serializer = new MarkdownSerializer(nodes, marks, {
     // `<` and `&` would start raw HTML or an entity. At the start of a text, which may follow a
     // hard break and so start a line, a list, heading, quote or setext marker would start a block.
-    escapeExtraCharacters: /[<>&]|(?<=^\s*)[-+*#>=]|(?<=^\s*\d{1,9})[.)]/g,
+    // A `>` that prosemirror-markdown already escaped at the start of a line is escaped once.
+    escapeExtraCharacters: /[<&]|(?<!^\\)>|(?<=^\s*)[-+*#=]|(?<=^\s*\d{1,9})[.)]/g,
   })
 
   /** One parse; `null` when a fenced block did not land where its node may go. */

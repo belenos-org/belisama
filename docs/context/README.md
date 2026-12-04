@@ -11,8 +11,9 @@ This folder gives a new working session (human or AI agent) everything it needs 
 7. [environment.md](environment.md) — machine, toolchain, identities, and what needs explicit approval.
 8. `local.md`, if present. It is git-ignored and holds private research notes and local paths. It is never committed.
 
-## Current state (2026-12-04, 10:45 CET)
+## Current state (2026-12-04, 14:30 CET)
 
+- **2026-12-04 (14:30): performance baseline and attribution** ([report](../reports/performance.md), non-gating stage `scripts/ci-local.sh perf`): all pages "good" against Core Web Vitals; the demo's typing cost and `./tables`' quadratic Markdown writer fixed; two Markdown export bugs fixed (link after `!` in a cell written as an image; leading `>` escaped twice). Open for the maintainer: MC-8, MC-1 to MC-5, M3-T4, the release decision, and whether the demo loads `./markdown` on demand.
 - **2026-12-04 (10:45): M6 lot 3 implemented and accepted by the independent judge** (M6-T20 to M6-T29: code block and highlighting port in `blocks`, `./tasks`, GFM tables in `./tables` on `prosemirror-tables` 1.8.5); findings fixed; `./tables` line budget raised to 760 by the maintainer, who asks for load metrics (TTFB, Core Web Vitals) to be measured before any optimisation. Left: MC-8 (the maintainer's), then the lot's closure.
 - **2026-12-04 (07:42): ADR 0010 accepted** with its default keys; M6 lot 2 closed (M6-T18 moved under M3); the cause of Orca's silence posted on issue #2. Lot 3 (M6-T20 to M6-T30, beads epic `belisama-n0q`) started: code block and tasks first, then tables.
 - **2026-12-03 (23:30): [ADR 0010](../decisions/0010-new-blocks.md) proposed** (M6 lot 3: code block, task list, GFM tables with `prosemirror-tables`), independently reviewed, findings answered; acceptance and default keys are the maintainer's. In parallel, the maintainer runs MC-1 to MC-5 with Orca (Chromium started after Orca). Beads: epic `belisama-n0q`, decision `belisama-n0q.1`.
