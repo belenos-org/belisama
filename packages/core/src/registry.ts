@@ -220,10 +220,13 @@ function checkMarkdown(definition: Definition) {
   }
   if (typeof markdown === 'object' && markdown !== null) {
     if ('parse' in markdown && 'serialize' in markdown) {
-      const { rewrite } = markdown as { rewrite?: unknown }
+      const { rewrite, enable } = markdown as { rewrite?: unknown; enable?: unknown }
       if (rewrite !== undefined && typeof rewrite !== 'function') {
         throw refuse(name, 'the rewrite of a custom Markdown mapping must be a function')
       }
+      const known = (rule: unknown) => rule === 'table' || rule === 'strikethrough'
+      if (enable !== undefined && !(Array.isArray(enable) && enable.every(known)))
+        throw refuse(name, 'a custom Markdown mapping may enable only "table" and "strikethrough"')
       return
     }
     if ('commonmark' in markdown) {
