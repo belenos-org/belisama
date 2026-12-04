@@ -1,6 +1,6 @@
 # ADR 0010 — New blocks: code block, task list and tables, with their GFM mappings (M6, lot 3)
 
-- **Status:** **proposed** on 2026-12-03 at 23:30 CET by the agent (beads `belisama-n0q.1`), for the maintainer's acceptance. First draft at 22:52; revised at 23:30 after an independent review (accept with findings: 0 blocker, 10 major, 10 minor, 1 nit; all answered, see [Review](#review)). See [Questions for the maintainer](#questions-for-the-maintainer).
+- **Status:** **accepted by the maintainer on 2026-12-04 at 07:42** ("Q1. accepté"), the default keys of sections 3, 4 and 6 approved at the same time ("Q2. ok"). Proposed on 2026-12-03 at 23:30 CET by the agent (beads `belisama-n0q.1`). First draft at 22:52; revised at 23:30 after an independent review (accept with findings: 0 blocker, 10 major, 10 minor, 1 nit; all answered, see [Review](#review)). See [Questions for the maintainer](#questions-for-the-maintainer).
 - **Decider:** Jonathan Mercier (maintainer)
 - **Applies to:** `@belisama/core` (one attribute of a built-in node, small mechanisms in the main entry (section 2), one option of `./markdown`, two new entry points `./tasks` and `./tables`, one new dependency `prosemirror-tables`), `@belisama/blocks` (a code block and its highlighting port), the size, dependency and licence checks; `@belisama/vue` only as a consumer.
 - **Amends:** [ADR 0002](0002-editing-foundation.md) section 2 (the modules of `core`); [ADR 0003](0003-core-design.md) section 4 point 4 (an invalid `belisama:` fence) and section 3 (a definition may check a whole node); the M1 requirements listed in section 9; `dependency-graph.json`.
@@ -155,6 +155,8 @@ What the research found, and what binds the decision:
 - Later, each with a decision: strikethrough; VS Code's clipboard language; merged cells and widths if a host asks.
 
 ## Questions for the maintainer
+
+*Answered on 2026-12-04 at 07:42: question 1 "accepté" (points 1.1 to 1.3 as written), question 2 "ok".*
 
 1. **Accept this ADR?** Three points in it are yours rather than an expert's:
    1. every editor's schema changes: `list_item` gains `checked` (FR-S1), with the canonical JSON unchanged for documents without tasks;
