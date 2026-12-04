@@ -17,8 +17,8 @@
 # `all`) builds the demo page (demo/) into dist/demo/ for the manual checks. `perf` (offline, not
 # part of `all`: it measures and never gates, its timings depend on the host) builds the demo and
 # the minimal hosts of perf/, then runs the load and interaction baseline (scripts/perf.ts) in the
-# end-to-end image; its options follow the stage's name (`perf --runs 3 --pages demo,core`). The M0 spikes and their
-# `spikes` stage were removed at M1-T12 (D-11); Git history keeps them.
+# end-to-end image; its options follow the stage's name (`perf --runs 3 --pages demo,core`).
+# The M0 spikes and their `spikes` stage were removed at M1-T12 (D-11); Git history keeps them.
 # Set CONTAINER=docker to use docker instead of podman.
 
 set -eu

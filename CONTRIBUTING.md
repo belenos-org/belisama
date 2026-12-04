@@ -25,7 +25,7 @@ Thank you for helping. Read [AGENTS.md](AGENTS.md) first: it is the engineering 
    scripts/ci-local.sh all
    ```
 
-   It runs, in pinned containers and offline after install: the DCO check, format and lint (Biome), type-checking, the licence (with the `@tiptap-pro` and registry rules), SPDX, dependency-graph, network-API and workflow checks, `bun test`, Vitest on Node with coverage, and the end-to-end tests in headless Chromium (`e2e`; `install` builds their image once, from `scripts/e2e.Containerfile`). Each stage can be run alone: `dco`, `install`, `check`, `test-bun`, `test-node`, `e2e`.
+   It runs, in pinned containers and offline after install: the DCO check, format and lint (Biome), type-checking, the licence (with the `@tiptap-pro` and registry rules), SPDX, dependency-graph, network-API and workflow checks, `bun test`, Vitest on Node with coverage, and the end-to-end tests in headless Chromium (`e2e`; `install` builds their image once, from `scripts/e2e.Containerfile`). Each stage can be run alone: `dco`, `install`, `check`, `test-bun`, `test-node`, `e2e`. `perf` is not part of `all`: it measures load and interaction times against a local server, without gating ([performance report](docs/reports/performance.md)).
 5. **Write commits that are small and focused.** Use an imperative English subject, and add the `Signed-off-by` line.
 
 ## The Vue adapter
