@@ -269,16 +269,16 @@ describe('the files entry (ADR 0009, section 7)', () => {
 })
 
 describe('the tasks entry (ADR 0010, section 1)', () => {
-  it('M6-T25-13: refuses ./tasks above 3,000 B, and network APIs in it', () => {
+  it('M6-T25-13: refuses ./tasks above 2,200 B, and network APIs in it', () => {
     const report: SizeReport = {
       bundles: [
-        bundle({ name: './tasks', gzip: 3_000 }),
-        bundle({ name: './tasks', gzip: 3_001, code: 'navigator.sendBeacon(u)' }),
+        bundle({ name: './tasks', gzip: 2_200 }),
+        bundle({ name: './tasks', gzip: 2_201, code: 'navigator.sendBeacon(u)' }),
       ],
       codeLines: 10,
     }
     expect(checkSize(report)).toEqual([
-      './tasks: 3001 bytes minified and gzip -9, above the target of 3000',
+      './tasks: 2201 bytes minified and gzip -9, above the target of 2200',
       './tasks: names network APIs: sendBeacon',
     ])
   })

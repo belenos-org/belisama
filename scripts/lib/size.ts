@@ -32,8 +32,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   './block-actions': 6_100,
   /** Measured the same way (ADR 0009, section 7): 2,258 B on 2026-12-03, plus 20 %. */
   './files': 2_800,
-  /** Measured the same way (ADR 0010, section 1): a ceiling set before measurement. */
-  './tasks': 3_000,
+  /** Measured the same way (ADR 0010, section 1): 1,823 B on 2026-12-04 at lot 3's exit, plus 20 %. */
+  './tasks': 2_200,
   /**
    * With prosemirror-tables, measured the same way (ADR 0010, section 1): a ceiling set before
    * measurement, lowered at lot 3's exit.
@@ -53,7 +53,7 @@ export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
   './block-actions': 900,
   /** 240 lines on 2026-12-03, plus 20 %, rounded up to the next 10. */
   './files': 290,
-  /** ADR 0010, section 1: a ceiling set before measurement, lowered at lot 3's exit. */
+  /** 202 lines on 2026-12-04, plus 20 % (243), rounded up to the next 10 (ADR 0010, section 1). */
   './tasks': 250,
   /** ADR 0010, section 1: a ceiling set before measurement, lowered at lot 3's exit. */
   './tables': 600,
