@@ -104,6 +104,28 @@ const setMarkdown = (markdown: string) =>
   page.evaluate<string>(`e2e.setMarkdown(${JSON.stringify(markdown)})`)
 
 const role = (node: AXNode) => String(node.role?.value ?? '')
+const name = (node: AXNode) => String(node.name?.value ?? '')
+const property = (node: AXNode, key: string) =>
+  node.properties?.find((candidate) => candidate.name === key)?.value.value
+/** The nodes of the accessibility tree with this role, ignored ones left out. */
+const withRole = async (wanted: string) =>
+  (await page.axTree()).filter((node) => !node.ignored && role(node) === wanted)
+/** Each checkbox of the tree as its name, its checked state and whether it is disabled. */
+const axCheckboxes = async () =>
+  (await withRole('checkbox')).map((box) => [
+    name(box),
+    property(box, 'checked'),
+    property(box, 'disabled') ?? false,
+  ])
+/** How many nodes of the tree have each role of a table. */
+const tableRoles = async () =>
+  Object.fromEntries(
+    await Promise.all(
+      ['table', 'row', 'columnheader', 'cell'].map(
+        async (wanted) => [wanted, (await withRole(wanted)).length] as const,
+      ),
+    ),
+  )
 
 /**
  * Chromium reports a violation of the page's Content-Security-Policy each time markup holding an
@@ -221,6 +243,8 @@ const JOURNEYS: readonly Journey[] = [
       await keys.type('Milk')
       expect(await json(page)).toEqual(doc(ul(task(false, p('Milk')))))
       expect(await checkboxes()).toMatchObject([{ checked: false, disabled: false }])
+      // Assistive technologies get a checkbox, named by the task's text, with its state.
+      expect(await axCheckboxes()).toEqual([['Done: Milk', 'false', false]])
       await mount({ content: doc(ul(li(p('Eggs')))) })
       // Ctrl+Shift+9 as a US layout reports it: the key "(" on the digit 9.
       await keys.press('(', ['Control', 'Shift'])
@@ -277,6 +301,10 @@ const JOURNEYS: readonly Journey[] = [
       await settle(page)
       expect(await json(page)).toEqual(content)
       expect((await checkboxes()).map((box) => box.checked)).toEqual([false, true])
+      expect(await axCheckboxes()).toEqual([
+        ['Done: Milk', 'false', true],
+        ['Done: Eggs', 'true', true],
+      ])
       // With `onReadOnlyToggle`, the checkbox is enabled and a tab stop; belisama only reports.
       await mount({ content, readOnlyHook: true })
       expect(await page.evaluate('e2e.editor.setEditable(false)')).toBe('done')
@@ -318,6 +346,14 @@ const JOURNEYS: readonly Journey[] = [
       expect(inserted.cells[0]?.every((one) => one.type === 'table_header')).toBe(true)
       expect(inserted.cells.flat().every((one) => one.text === '')).toBe(true)
       expect(await cell()).toEqual({ row: 0, column: 0 })
+      // A table for assistive technologies: rows, column headers and cells.
+      const width = inserted.cells[0]?.length ?? 0
+      expect(await tableRoles()).toEqual({
+        table: 1,
+        row: inserted.rows.length,
+        columnheader: width,
+        cell: width * (inserted.rows.length - 1),
+      })
       await keys.type('Name')
       expect((await texts())?.[0]?.[0]).toBe('Name')
       expect(await page.evaluate('e2e.getJSON().content[0]')).toEqual(p('Intro'))
@@ -481,6 +517,37 @@ describe('M6-T20: lot 3 journeys, keyboard first', () => {
       expect(keys.count).toBeLessThanOrEqual(journey.budget)
     })
   }
+})
+
+describe('M6-T29: after the lot 3 judge', () => {
+  it('Backspace inside a code block deletes one character; the block stays', async () => {
+    await mount({ content: doc(p('Intro'), codeBlock('js', 'let a\nb')) }, 'let')
+    await page.press('Backspace')
+    expect(await json(page)).toEqual(doc(p('Intro'), codeBlock('js', 'le a\nb')))
+    await caret()
+    await page.press('Backspace')
+    expect(await json(page)).toEqual(doc(p('Intro'), codeBlock('js', 'le a\n')))
+  })
+
+  it('read-only, a table is a named, focusable region holding the roles of a table', async () => {
+    await mount({ markdown: TABLE_MD })
+    expect(await withRole('region')).toEqual([])
+    expect(await page.evaluate('e2e.editor.setEditable(false)')).toBe('done')
+    const regions = await withRole('region')
+    expect(regions.map(name)).toEqual(['Table, 2 rows, 2 columns'])
+    expect(property(regions[0] as AXNode, 'focusable')).toBe(true)
+    expect(await tableRoles()).toEqual({ table: 1, row: 2, columnheader: 2, cell: 2 })
+    expect((await withRole('columnheader')).map(name)).toEqual(['Name', 'Role'])
+    // The keyboard reaches it: from the button before the editor, Tab stops on the read-only
+    // editor, then on the region.
+    await page.evaluate("document.getElementById('before').focus()")
+    await page.press('Tab')
+    expect(await focused()).toBe('editor')
+    await page.press('Tab')
+    expect(await page.evaluate("document.activeElement.matches('.belisama-table')")).toBe(true)
+    expect(await page.evaluate('e2e.editor.setEditable(true)')).toBe('done')
+    expect(await withRole('region')).toEqual([])
+  })
 })
 
 describe('M6-T27: a composition started over a cell selection (ADR 0010, sections 6 and 8)', () => {

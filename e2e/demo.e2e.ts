@@ -364,31 +364,43 @@ describe('MC-2: brand and colour scheme', () => {
     text: number
     option: number
     focus: number
+    /** Lot 3 (M6-T29): a code block's text and its least contrasted token, on its background. */
+    code: number
+    token: number
+    /** A table's header text on --belisama-table-header-background. */
+    header: number
+    /** The outline of a selected cell on the cell's background (non-text, 3:1). */
+    selectedCell: number
     brand: string | null
     scheme: string
   }
-  /** WCAG contrast ratios of the editor's text, the active menu option and the focus ring. */
+  /**
+   * WCAG contrast ratios of the editor's text, the active menu option, the focus ring, a code
+   * block's text, a table's header text and the outline of the selected cells.
+   */
   const contrasts = () =>
     page.evaluate<Contrast>(`(() => {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 1
       const context = canvas.getContext('2d', { willReadFrequently: true })
-      const rgb = (css) => {
-        context.clearRect(0, 0, 1, 1)
+      /** A colour as painted over \`under\` (black by default), so that its alpha counts. */
+      const rgb = (css, under = '#000') => {
+        context.fillStyle = under
+        context.fillRect(0, 0, 1, 1)
         context.fillStyle = '#000'
         context.fillStyle = css
         context.fillRect(0, 0, 1, 1)
         return [...context.getImageData(0, 0, 1, 1).data]
       }
-      const luminance = (css) => {
-        const [r, g, b] = rgb(css).slice(0, 3).map((value) => {
+      const luminance = (css, under) => {
+        const [r, g, b] = rgb(css, under).slice(0, 3).map((value) => {
           const c = value / 255
           return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
         })
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
       }
       const ratio = (a, b) => {
-        const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m)
+        const [x, y] = [luminance(a, b), luminance(b)].sort((m, n) => n - m)
         return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100
       }
       const token = (name) => {
@@ -400,11 +412,23 @@ describe('MC-2: brand and colour scheme', () => {
         return value
       }
       const editor = getComputedStyle(document.querySelector('.belisama-editor'))
-      const option = getComputedStyle(document.querySelector('.belisama-menu-option[aria-selected=true]'))
+      const active = document.querySelector('.belisama-menu-option[aria-selected=true]')
+      const option = active && getComputedStyle(active)
+      const code = getComputedStyle(document.querySelector('.belisama-code'))
+      const tokens = [...document.querySelectorAll('.belisama-code span[class]')]
+      const header = getComputedStyle(document.querySelector('.belisama-table th'))
+      /** A cell's background: its own, painted over the editor's. */
+      const background = (cell) =>
+        'rgb(' + rgb(getComputedStyle(cell).backgroundColor, editor.backgroundColor).slice(0, 3) + ')'
+      const selected = [...document.querySelectorAll('.belisama-table .selectedCell')]
       return {
         text: ratio(editor.color, editor.backgroundColor),
-        option: ratio(option.color, option.backgroundColor),
+        option: option ? ratio(option.color, option.backgroundColor) : 0,
         focus: ratio(token('--belisama-color-focus'), token('--belisama-color-surface')),
+        code: ratio(code.color, code.backgroundColor),
+        token: Math.min(...tokens.map((span) => ratio(getComputedStyle(span).color, code.backgroundColor))),
+        header: ratio(header.color, header.backgroundColor),
+        selectedCell: selected.length === 0 ? 0 : Math.min(...selected.map((cell) => ratio(getComputedStyle(cell).outlineColor, background(cell)))),
         brand: document.documentElement.dataset.brand ?? null,
         scheme: document.documentElement.style.colorScheme,
       }
@@ -421,13 +445,18 @@ describe('MC-2: brand and colour scheme', () => {
         await page.evaluate("document.getElementById('scheme').focus()")
         await key('Home')
         for (let step = 0; step < schemeSteps; step++) await key('ArrowDown')
+        // Two selected cells, a header cell and a body cell, from the end of the last header cell.
+        await caretAfter('In this page')
+        await key('ArrowDown', ['Shift'])
+        await page.waitFor("document.querySelectorAll('.selectedCell').length === 2")
+        const { selectedCell } = await contrasts()
         await caretAfter('belisama demo')
         await page.press('End')
         await page.type(' /')
         await page.waitFor(
           "document.querySelector('.belisama-menu-option[aria-selected=true]') !== null",
         )
-        const measured = await contrasts()
+        const measured = { ...(await contrasts()), selectedCell }
         results.push(measured)
         seen.add(
           await page.evaluate<string>(
@@ -453,9 +482,38 @@ describe('MC-2: brand and colour scheme', () => {
       expect(result.text, where).toBeGreaterThanOrEqual(4.5)
       expect(result.option, where).toBeGreaterThanOrEqual(4.5)
       expect(result.focus, where).toBeGreaterThanOrEqual(3)
+      expect(result.code, where).toBeGreaterThanOrEqual(4.5)
+      expect(result.token, where).toBeGreaterThanOrEqual(4.5)
+      expect(result.header, where).toBeGreaterThanOrEqual(4.5)
+      expect(result.selectedCell, where).toBeGreaterThanOrEqual(3)
     }
     console.info(`MC-2 contrasts: ${JSON.stringify(results)}`)
     expect(allText(await json())).toContain('belisama demo\n')
+  })
+
+  it('MC-2: in forced colours, code, table headers and the selected cells keep their contrast', async () => {
+    const forced = (value: string) =>
+      page.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'forced-colors', value }],
+      })
+    await forced('active')
+    try {
+      expect(await page.evaluate("matchMedia('(forced-colors: active)').matches")).toBe(true)
+      await caretAfter('In this page')
+      await key('ArrowDown', ['Shift'])
+      await page.waitFor("document.querySelectorAll('.selectedCell').length === 2")
+      const measured = await contrasts()
+      const where = JSON.stringify(measured)
+      expect(measured.text, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.code, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.token, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.header, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.selectedCell, where).toBeGreaterThanOrEqual(3)
+      console.info(`MC-2 forced colours: ${where}`)
+    } finally {
+      await forced('none')
+      await caretAfter('belisama demo')
+    }
   })
 })
 

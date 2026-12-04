@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: CECILL-C -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- The output of @belisama/core/html shown read-only by a host (ADR 0010, sections 4 and 6): nothing leaves the page. -->
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <!-- No icon: Chromium would request /favicon.ico. -->
+    <link rel="icon" href="data:,">
+    <title>belisama HTML output</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main id="article"></main>
+    <button id="after" type="button">After</button>
+    <script src="./html-output.js"></script>
+  </body>
+</html>
