@@ -140,7 +140,7 @@
     overflow-x: auto;
     font-family: ui-monospace, monospace;
     tab-size: 4;
-    white-space: var(--belisama-code-wrap);
+    white-space: var(--belisama-code-wrap, pre-wrap);
     overflow-wrap: anywhere;
     color: var(--belisama-code-color, var(--belisama-color-text));
     background: var(--belisama-code-background, var(--belisama-color-raised));

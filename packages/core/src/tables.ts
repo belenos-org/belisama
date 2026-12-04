@@ -526,14 +526,16 @@ export function tables(options: TablesOptions = {}): Tables {
   /**
    * A change of the selected rectangle that `make` gives (`false` when it does not apply), with its
    * announcement: one undo step that leaves the table valid; refused otherwise, announced when it
-   * would have acted.
+   * would have acted. With `same`, a change that changes nothing is done, silently.
    */
   const change =
     (
       make: (state: EditorState, rect: TableRect) => false | [Transaction | undefined, string?],
+      same = false,
     ): Command =>
     (state, dispatch, view) => {
       const [tr, said] = (isInTable(state) && make(state, selectedRect(state))) || []
+      if (same && tr && !tr.docChanged) return true
       if (!tr?.docChanged || !fits(tr)) {
         if (dispatch && isInTable(state)) say(state, strings.tableRefused)
         return false
@@ -567,8 +569,8 @@ export function tables(options: TablesOptions = {}): Tables {
         r.right - r.left < r.map.width && [upstream(deleteColumn, s), strings.tableColumnDeleted],
     ),
   }
-  /** Sets `align` on every cell of the selected columns. */
-  const setColumnAlign = (align: unknown): Command =>
+  /** Sets `align` on every cell of the selected columns; done when they have it, unless `strict`. */
+  const setColumnAlign = (align: unknown, strict = false): Command =>
     change((state, { map, table, tableStart, left, right }) => {
       const tr = state.tr
       map.map.forEach((at, index) => {
@@ -578,7 +580,7 @@ export function tables(options: TablesOptions = {}): Tables {
         }
       })
       return ALIGNS.includes(align) && [tr]
-    })
+    }, !strict)
   /** Deletes the table; one alone in its parent leaves an empty paragraph. */
   const deleteTable = (): Command => (state, dispatch, view) => {
     if (!isInTable(state)) return false
@@ -646,7 +648,7 @@ export function tables(options: TablesOptions = {}): Tables {
     ...edits,
     deleteTable: deleteTable(),
     ...Object.fromEntries(
-      Object.entries(ALIGN_NAMES).map(([name, align]) => [name, setColumnAlign(align)]),
+      Object.entries(ALIGN_NAMES).map(([name, align]) => [name, setColumnAlign(align, true)]),
     ),
   }).map(([name, command]) => ({
     id: `table${capital(name)}`,
@@ -763,7 +765,7 @@ export function tables(options: TablesOptions = {}): Tables {
           Object.entries(edits).map(([name, command]) => [name, () => command]),
         ),
         deleteTable,
-        setColumnAlign,
+        setColumnAlign: (align: unknown) => setColumnAlign(align),
         goToCell,
       },
       keymap: {

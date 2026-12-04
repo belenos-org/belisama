@@ -480,6 +480,12 @@ describe('FR-CB5: keys inside a code block', () => {
     const empty = at(doc(cb('js')), 0)
     press(empty, { key: 'Backspace' })
     expect(empty.getJSON()).toEqual(doc(p('')))
+    // Elsewhere the key is not handled: the browser deletes one character (lot 3's end-to-end test).
+    for (const offset of [1, 2, 'end'] as const) {
+      const inside = at(doc(p('x'), cb('js', 'a\nb')), offset)
+      expect(press(inside, { key: 'Backspace' }), String(offset)).toBe(false)
+      expect(inside.getJSON()).toEqual(doc(p('x'), cb('js', 'a\nb')))
+    }
   })
 
   it('Tab is not handled: the focus moves on (WCAG 2.1.2)', () => {

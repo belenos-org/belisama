@@ -652,7 +652,7 @@ editor.run('setColumnAlign', 'right') // 'done': every cell of the column, heade
 | `deleteRow()` | Deletes the selected rows, announced (`tableRowDeleted`); refused when the selection touches the header row or holds every body row. |
 | `deleteColumn()` | Deletes the selected columns, announced (`tableColumnDeleted`); refused when they are all the columns. |
 | `deleteTable()` | Deletes the table around the selection; a table alone in its parent leaves an empty paragraph. |
-| `setColumnAlign(align)` | Sets `align` (`'left'`, `'center'`, `'right'` or `null`) on every cell of the selected columns, header included; refused for another value or when nothing changes. |
+| `setColumnAlign(align)` | Sets `align` (`'left'`, `'center'`, `'right'` or `null`) on every cell of the selected columns, header included; refused for another value. When the columns already have that alignment it is done, silently, without a transaction. Its slash entries are listed only where they would change something. |
 | `goToCell(direction)` | Moves to the next (`1`) or previous (`-1`) cell, selecting its text; refused past the last or first cell. |
 
 Every command that changes a table is one undo step and leaves a valid table (its check, the schema and prosemirror-tables' `TableMap`), or is refused; a refusal is announced (`tableRefused`) when a key or the slash menu runs it, not by `editor.can` or a refused `editor.run`. Each one is a slash entry listed in a table only, and only when it applies (`id` `tableAddRowBefore`, `tableAddRowAfter`, `tableAddColumnBefore`, `tableAddColumnAfter`, `tableDeleteRow`, `tableDeleteColumn`, `tableDeleteTable`, `tableAlignLeft`, `tableAlignCenter`, `tableAlignRight`, `tableAlignNone`).

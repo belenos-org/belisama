@@ -148,6 +148,8 @@ describe('task items in Markdown', () => {
     roundTrip('- [X] c', doc(ul(task(true, p('c')))), '* [x] c')
     roundTrip('1. [x] d', doc(ol(task(true, p('d')))), '1. [x] d')
     roundTrip('- [x] *e*', doc(ul(task(true, p(text('e', em))))), '* [x] *e*')
+    // GFM: a whitespace character between the brackets, a tab included, is an unchecked box.
+    roundTrip('- [\t] f', doc(ul(task(false, p('f')))), '* [ ] f')
   })
 
   it('FR-M1: nested, mixed and quoted task lists', () => {

@@ -240,6 +240,21 @@ describe('M6-T27-1: the rebuilt table plugin', () => {
     expect(shiftDown()).not.toBe(null)
   })
 
+  it('ignores a key down an input method flags (isComposing, keyCode 229) before view.composing is set', () => {
+    for (const flag of [{ isComposing: true }, { keyCode: 229 }]) {
+      const { editor } = withTables(doc(p('Intro'), TALL))
+      const { view } = editor
+      select(editor, 'Name', 4)
+      expect(view.composing).toBe(false)
+      // Without the flag, Shift-ArrowRight at a cell's end selects cells (the control).
+      expect(keydown(editor, { key: 'ArrowRight', shiftKey: true, ...flag })).toBe(false)
+      expect(view.state.selection, JSON.stringify(flag)).toBeInstanceOf(TextSelection)
+      expect(view.state.selection.from).toBe(find(editor, 'Name') + 4)
+      expect(keydown(editor, { key: 'ArrowRight', shiftKey: true })).toBe(true)
+      expect(view.state.selection).toBeInstanceOf(CellSelection)
+    }
+  })
+
   it('leaves a key the host binds or frees to the host', () => {
     const { editor } = withTables(
       doc(p('Intro'), TALL),
@@ -551,6 +566,13 @@ describe('M6-T27-3: commands', () => {
     for (const align of ['justify', 3, undefined]) {
       expect(editor.run('setColumnAlign', align), String(align)).toBe('refused')
     }
+    // The alignment the columns already have: done, silently, with no transaction.
+    const { editor: same, said } = withTables(doc(p('Intro'), TALL))
+    selectCells(same, 'Role', 'Math')
+    expect(same.run('setColumnAlign', null)).toBe('done')
+    same.view.dispatch = () => expect.unreachable('no transaction for the same alignment')
+    expect(same.run('setColumnAlign', null)).toBe('done')
+    expect(said).toEqual([])
     undo(editor)
     expect(aligns(editor)[0]).toEqual(['right', 'center'])
     valid(editor)

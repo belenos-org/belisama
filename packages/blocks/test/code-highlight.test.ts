@@ -69,6 +69,22 @@ describe('FR-CB7: highlighting is the host’s', () => {
     expect(spans(editor)).toEqual(['a b:a', 'tail:f'])
   })
 
+  it('clamps spans to their block: the paragraphs around it are never decorated', () => {
+    const content = doc(p('before'), cb('ts', 'abc'), p('after'))
+    const editor = open(content, {
+      extensions: [codeBlock()],
+      features: [
+        codeHighlight(() => [
+          { from: -5, to: 1, className: 'head' },
+          { from: 2, to: 9, className: 'tail' },
+        ]),
+      ],
+    })
+    expect(spans(editor)).toEqual(['head:a', 'tail:c'])
+    expect(editor.view.dom.querySelectorAll('p span, p .head, p .tail')).toHaveLength(0)
+    expect(editor.getJSON()).toEqual(content)
+  })
+
   it('a highlighter that throws or returns no array gives no decorations, and editing goes on', () => {
     for (const broken of [
       () => {
