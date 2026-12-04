@@ -14,7 +14,13 @@ import type {
 type EditorState = Editor['view']['state']
 
 import { button, gripHandle, kbd, toggleButton } from './atoms.ts'
-import { blockMenuItem, formField, menuOption, toolbarGroup } from './molecules.ts'
+import {
+  blockMenuItem,
+  formField,
+  menuOption,
+  toolbarGroup,
+  updateMenuOption,
+} from './molecules.ts'
 
 type Control = {
   readonly element: HTMLButtonElement
@@ -316,35 +322,73 @@ export function codeLanguageField(getEditor: () => Editor | undefined): CodeLang
   }
 }
 
-/** Renders the headless slash menu under the `/`, or above it, inside the viewport. */
+/**
+ * Renders the headless slash menu under the `/`, or above it, inside the viewport. The panel, the
+ * listbox and the options stay the same elements while the menu stays open: a key updates them in
+ * place (options keyed by item id; only those that enter or leave the list are added or removed),
+ * and only opening the menu makes new ones. A screen reader that follows `aria-activedescendant`
+ * then hears the next option alone, not the list's name and size again as for a new list
+ * (docs/reports/manual-checks.md, "MC-2 by ear: the menu's speech").
+ */
 export function slashMenu(layer: HTMLElement, getEditor: () => Editor | undefined) {
-  return (state: MenuState): void => {
-    layer.replaceChildren()
-    const editor = getEditor()
-    if (!state.open || !editor || state.from === null) return
-    const panel = document.createElement('div')
-    panel.className = 'menu-panel'
-    // The listbox is always rendered, even empty, since the editable area references it.
-    const listbox = document.createElement('ul')
-    for (const [name, value] of Object.entries(state.attributes)) listbox.setAttribute(name, value)
-    for (const item of state.items) {
-      const option = menuOption(item)
-      option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
-      option.addEventListener('click', () => getEditor()?.menu.select(item.id))
-      listbox.append(option)
-    }
-    panel.append(listbox)
-    if (state.items.length === 0) {
-      const empty = document.createElement('p')
-      empty.className = 'menu-empty'
-      empty.textContent = 'No result'
-      panel.append(empty)
-    }
+  let panel: HTMLElement | null = null
+  let listbox = document.createElement('ul')
+  const options = new Map<string, HTMLElement>()
+  const empty = document.createElement('p')
+  empty.className = 'menu-empty'
+  empty.textContent = 'No result'
+
+  /** A new panel and listbox, on each opening. */
+  const build = (): HTMLElement => {
+    options.clear()
+    listbox = document.createElement('ul')
     const hint = document.createElement('p')
     hint.className = 'menu-hint'
     hint.append(kbd('↑'), kbd('↓'), ' move ', kbd('Enter'), ' insert ', kbd('Esc'), ' close')
-    panel.append(hint)
-    layer.append(panel)
+    const element = document.createElement('div')
+    element.className = 'menu-panel'
+    // The listbox is always rendered, even empty, since the editable area references it.
+    element.append(listbox, hint)
+    layer.replaceChildren(element)
+    return element
+  }
+
+  return (state: MenuState): void => {
+    const editor = getEditor()
+    if (!state.open || !editor || state.from === null) {
+      if (panel) layer.replaceChildren()
+      panel = null
+      return
+    }
+    panel ??= build()
+    for (const [name, value] of Object.entries(state.attributes)) {
+      if (listbox.getAttribute(name) !== value) listbox.setAttribute(name, value)
+    }
+    const ids = new Set(state.items.map((item) => item.id))
+    for (const [id, option] of options) {
+      if (ids.has(id)) continue
+      option.remove()
+      options.delete(id)
+    }
+    let previous: Element | null = null
+    for (const item of state.items) {
+      let option = options.get(item.id)
+      if (option) updateMenuOption(option, item)
+      else {
+        option = menuOption(item)
+        option.addEventListener('mousedown', (event) => event.preventDefault()) // focus stays
+        option.addEventListener('click', () => getEditor()?.menu.select(item.id))
+        options.set(item.id, option)
+      }
+      const next: Element | null = previous
+        ? previous.nextElementSibling
+        : listbox.firstElementChild
+      if (next !== option) listbox.insertBefore(option, next)
+      previous = option
+    }
+    if (state.items.length === 0) {
+      if (!empty.isConnected) listbox.after(empty)
+    } else empty.remove()
 
     const caret = editor.view.coordsAtPos(state.from)
     const { offsetWidth: width, offsetHeight: height } = layer
@@ -352,7 +396,7 @@ export function slashMenu(layer: HTMLElement, getEditor: () => Editor | undefine
     const top = below ? caret.bottom + 4 : caret.top - 4 - height
     layer.style.top = `${top + window.scrollY}px`
     layer.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - width - 8)) + window.scrollX}px`
-    layer.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+    listbox.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }
 }
 
