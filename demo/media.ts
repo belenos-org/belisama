@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: CECILL-C
 // The demo's host side of the blocks' ports (ADR 0004, section 1): a fake image picker and a fake
 // embed picker, both native modal dialogs, and an embed policy that shows a placeholder. Images
-// are drawn on a canvas and given as data: URLs; nothing is uploaded or fetched. Since M6-T16, a
-// fake file port for core's files entry (ADR 0009, section 7), which reads each dropped or pasted
+// are drawn on a canvas and given as JPEG data: URLs; nothing is uploaded or fetched. Since
+// M6-T16, a fake file port for core's files entry (ADR 0009, section 7), which reads each dropped or pasted
 // picture into a data: URL in the page.
 import type {
   EmbedChoice,
@@ -15,22 +15,33 @@ import type {
 import type { FilesContext } from '@belisama/core/files'
 import { button } from './atoms.ts'
 
-/** A sample picture: a coloured panel with its name, as a PNG data: URL. */
+/**
+ * The sample pictures' size and JPEG quality (beads belisama-i43, option 2 of
+ * docs/reports/performance.md, "Attribution"). As 640 × 400 PNGs they weighed 360–400 kB each,
+ * and every output of the document copied them; as 480 × 300 JPEGs at quality 0.7 they weigh
+ * about 10 kB each and still survive JSON and Markdown export and import, which a `blob:` URL
+ * would not (and the page's Content-Security-Policy allows only `data:` images).
+ */
+const WIDTH = 480
+const HEIGHT = 300
+const QUALITY = 0.7
+
+/** A sample picture: a coloured panel with its name, as a JPEG data: URL. */
 function picture(name: string, from: string, to: string): string {
   const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 400
+  canvas.width = WIDTH
+  canvas.height = HEIGHT
   const context = canvas.getContext('2d')
-  if (!context) return 'data:image/png;base64,'
-  const gradient = context.createLinearGradient(0, 0, 640, 400)
+  if (!context) return 'data:image/jpeg;base64,'
+  const gradient = context.createLinearGradient(0, 0, WIDTH, HEIGHT)
   gradient.addColorStop(0, from)
   gradient.addColorStop(1, to)
   context.fillStyle = gradient
-  context.fillRect(0, 0, 640, 400)
+  context.fillRect(0, 0, WIDTH, HEIGHT)
   context.fillStyle = '#ffffff'
-  context.font = 'bold 48px sans-serif'
-  context.fillText(name, 40, 360)
-  return canvas.toDataURL('image/png')
+  context.font = 'bold 36px sans-serif'
+  context.fillText(name, 30, HEIGHT - 30)
+  return canvas.toDataURL('image/jpeg', QUALITY)
 }
 
 export type Sample = ImageChoice & { readonly name: string }
@@ -47,8 +58,8 @@ export function samples(): Sample[] {
     alt,
     caption: name,
     credit: 'Demo picture',
-    width: 640,
-    height: 400,
+    width: WIDTH,
+    height: HEIGHT,
   }))
 }
 
