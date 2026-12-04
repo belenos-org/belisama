@@ -21,7 +21,12 @@
     },
     "@belisama/blocks": {
       "belisama": ["@belisama/core"],
-      "external": ["prosemirror-model", "prosemirror-state", "prosemirror-view"]
+      "external": [
+        "prosemirror-inputrules",
+        "prosemirror-model",
+        "prosemirror-state",
+        "prosemirror-view"
+      ]
     },
     "@belisama/vue": {
       "belisama": ["@belisama/core"],

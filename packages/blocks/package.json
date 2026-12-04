@@ -1,7 +1,7 @@
 {
   "name": "@belisama/blocks",
   "version": "0.1.0",
-  "description": "Generic blocks of the belisama editor: figure, gallery, quote with attribution and embed.",
+  "description": "Generic blocks of the belisama editor: figure, gallery, quote with attribution, embed and code block.",
   "type": "module",
   "license": "CECILL-C",
   "author": "Jonathan Mercier",
@@ -36,6 +36,7 @@
     "@belisama/core": "workspace:^"
   },
   "dependencies": {
+    "prosemirror-inputrules": "^1.7.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4"
   }

@@ -35,6 +35,7 @@
       "name": "@belisama/blocks",
       "version": "0.1.0",
       "dependencies": {
+        "prosemirror-inputrules": "^1.7.0",
         "prosemirror-model": "^1.25.13",
         "prosemirror-state": "^1.4.4",
       },

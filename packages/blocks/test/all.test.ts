@@ -8,21 +8,32 @@ import { closeAll, doc, open, p, type } from './support/editing.ts'
 afterEach(closeAll)
 
 describe('blocks()', () => {
-  it('FR-B3: registers the four blocks, with the strings and pickers given once', () => {
+  it('FR-B3: registers the five blocks, with the strings and pickers given once', () => {
     const strings = Object.fromEntries(
-      Object.keys(defaultBlockStrings).map((key, index) => [key, `[s${index}]`]),
-    ) as BlockStrings
+      Object.entries(defaultBlockStrings).map(([key, value], index) => [
+        key,
+        typeof value === 'function' ? () => `[s${index}]` : `[s${index}]`,
+      ]),
+    ) as unknown as BlockStrings
     const editor = open(doc(p('')), {
       extensions: blocks({ strings, pickImages: async () => [], pickEmbed: async () => null }),
     })
     const nodes = Object.keys(editor.view.state.schema.nodes)
-    for (const name of ['figure', 'gallery', 'quote', 'quote_body', 'quote_attribution', 'embed']) {
+    for (const name of [
+      'figure',
+      'gallery',
+      'quote',
+      'quote_body',
+      'quote_attribution',
+      'embed',
+      'code_block',
+    ]) {
       expect(nodes).toContain(name)
     }
     type(editor, '/')
     const items = editor.menu.state().items
     const ids = items.map((item) => item.id)
-    for (const id of ['image', 'gallery', 'quote', 'embed']) expect(ids).toContain(id)
+    for (const id of ['image', 'gallery', 'quote', 'embed', 'code-block']) expect(ids).toContain(id)
     const labels = items.map((item) => item.label)
     for (const value of Object.values(defaultBlockStrings)) expect(labels).not.toContain(value)
   })

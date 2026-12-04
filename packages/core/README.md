@@ -671,7 +671,7 @@ Every rule is inside `@layer belisama`, so any unlayered rule of the host wins. 
 belisama's look is a contract of CSS custom properties, in three levels:
 
 1. **Brand tokens**: the host's own palette and fonts. belisama never reads them.
-2. **Semantic tokens** (`--belisama-color-*`, `--belisama-radius`, `--belisama-space`, `--belisama-shadow`, `--belisama-target-size`, `--belisama-task-box`): declared on `:root` with plain, accessible defaults. A host sets them from its brand tokens.
+2. **Semantic tokens** (`--belisama-color-*`, `--belisama-radius`, `--belisama-space`, `--belisama-shadow`, `--belisama-target-size`, `--belisama-task-box`, `--belisama-code-wrap`): declared on `:root` with plain, accessible defaults. A host sets them from its brand tokens.
 3. **Component tokens** (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`): not declared. Rules read them with the semantic token as default, so a host can tune one component without touching the rest.
 
 | Semantic token | Default (light, dark) | Used for |
@@ -690,6 +690,7 @@ belisama's look is a contract of CSS custom properties, in three levels:
 | `--belisama-radius`, `--belisama-space`, `--belisama-shadow` | `0.375rem`, `0.25rem`, a soft two-layer shadow | Corners, the spacing unit, popups |
 | `--belisama-target-size` | `44px` | Minimum size of controls (WCAG 2.2 SC 2.5.5 level); a host may lower it to `24px`, the AA minimum of SC 2.5.8, under its own responsibility |
 | `--belisama-task-box` | `1em` | The size of a [task item](#task-items)'s checkbox, which hangs before the text where the list marker would be, without changing the line height |
+| `--belisama-code-wrap` | `pre-wrap` | How the lines of a code block (`@belisama/blocks`) wrap; `pre` keeps them whole and scrolls the block instead |
 
 | Component token | Default |
 |---|---|

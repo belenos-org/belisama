@@ -58,6 +58,8 @@
     --belisama-target-size: 44px;
     /* The checkbox of a task item (ADR 0010, section 4): the size of the text. */
     --belisama-task-box: 1em;
+    /* Code blocks of @belisama/blocks (ADR 0010, section 3): lines wrap; `pre` scrolls instead. */
+    --belisama-code-wrap: pre-wrap;
   }
 
   /* Browsers without light-dark() (before Chrome 123, Firefox 120 and Safari 17.5) keep the light

@@ -21,10 +21,6 @@ import { type Keys, keysOf } from './support/journeys.ts'
 
 /** The journeys of lot 3 that are expected to fail until their task is done, with that task. */
 const PENDING = new Map<string, string>([
-  ['C1', 'M6-T23'],
-  ['C2', 'M6-T23'],
-  ['C3', 'M6-T23'],
-  ['C4', 'M6-T23'],
   ['T1', 'M6-T27'],
   ['T2', 'M6-T27'],
   ['T3', 'M6-T27'],
