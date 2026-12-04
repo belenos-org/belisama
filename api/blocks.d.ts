@@ -47,6 +47,21 @@ export declare const setCodeLanguage: (language: unknown) => Command;
 export declare const codeToParagraphs: () => Command;
 /** The code block's node definition (ADR 0010, section 3). */
 export declare function codeBlock(options?: CodeBlockOptions): NodeDefinition;
+// code-highlight.d.ts
+import type { Feature } from '@belisama/core';
+/** A span of a code block's text, `from` and `to` relative to it, and the classes to give it. */
+export type HighlightSpan = {
+    readonly from: number;
+    readonly to: number;
+    readonly className: string;
+};
+/** The host's highlighter: synchronous, given a code block's text and language. */
+export type Highlighter = (text: string, language: string) => ReadonlyArray<HighlightSpan>;
+/**
+ * The feature that highlights code blocks with the host's `highlighter`, for
+ * `createEditor({ features })`. Command `refreshHighlight`.
+ */
+export declare function codeHighlight(highlighter: Highlighter): Feature;
 // embed.d.ts
 import { type EmbedPicker, type EmbedPolicy, type NodeDefinition, type Validator } from '@belisama/core';
 import { type Command } from 'prosemirror-state';
@@ -114,6 +129,7 @@ export declare function gallery(options?: GalleryOptions): NodeDefinition;
 export declare const packageName = "@belisama/blocks";
 export { type BlocksOptions, blocks } from './all.ts';
 export { type CodeBlockOptions, codeBlock, codeToParagraphs, setCodeBlock, setCodeLanguage, } from './code-block.ts';
+export { codeHighlight, type Highlighter, type HighlightSpan } from './code-highlight.ts';
 export { type EmbedOptions, embed, insertEmbed, setEmbed } from './embed.ts';
 export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts';
 export { type GalleryOptions, gallery, insertGallery } from './gallery.ts';
