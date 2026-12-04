@@ -1,4 +1,4 @@
-# Manual checks MC-1 to MC-5 — one session
+# Manual checks MC-1 to MC-5 and MC-8 — one session
 
 Written by the agent on 2026-12-02 at 15:55 CET, when the maintainer started the manual checks ("go MC-1 à MC-5"). Each check keeps its own checklist and milestone; this page only orders them into **one session** that switches browser, viewport and screen reader as few times as possible, writes out **MC-5**, which had no steps yet, and gives **one evidence form**.
 
@@ -99,6 +99,65 @@ Run it in Firefox, on a freshly loaded page, with the AZERTY layout. Parts B and
 2. Paste the same from LibreOffice Writer and from a web page with a `javascript:` link if you have one at hand.
    - Expected: the structure is kept; no script, no event handler; the `javascript:` link is removed, its text kept.
 
+## MC-8
+
+MC-8 checks lot 3 of M6 ([ADR 0010](../decisions/0010-new-blocks.md), section 8): the code block, task lists and tables, by keyboard alone and by ear. Run it in Chromium (started after Orca), then repeat the starred steps in Firefox, on a freshly loaded demo, with the French AZERTY layout. The demo has a code block, a task list and a table near the end of the article. On AZERTY the backtick is a dead key (AltGr+7 then Space gives one `` ` ``), and Ctrl+Shift+9 is Ctrl+Shift with the `ç` key.
+
+**A. Code block**
+
+1. \* In an empty paragraph, type three backticks (AltGr+7 then Space, three times), then `js`, then Space.
+   - Expected: a code block with the language js; Orca says *Code, js* when the caret is in it.
+2. Type `let a = 1`, Enter, `b()`.
+   - Expected: two lines in the same block, no new paragraph, no character lost or doubled by the dead key.
+3. Ctrl+Enter.
+   - Expected: a new paragraph after the block, the caret in it.
+4. Put the caret at the end of the block and press Enter three times.
+   - Expected: the third Enter leaves the block; the two empty lines are not kept.
+5. \* In the block, press Tab.
+   - Expected: the focus leaves the editor for the next control (no indentation, no trap).
+6. In the block, Shift+Tab until the demo's *Language* field, type `ts`, Enter.
+   - Expected: the focus is back in the block, and Orca now says *Code, ts*.
+7. At the very start of the block, Backspace; then Ctrl+Z.
+   - Expected: the block becomes one paragraph per line; Ctrl+Z restores it in one step.
+
+**B. Task list**
+
+1. \* In a list item, type `[ ] ` (with the space) at its start.
+   - Expected: a checkbox appears; Orca says a checkbox, not checked.
+2. \* Ctrl+Enter, then Ctrl+Z.
+   - Expected: *Task done* is said and the box is ticked; Ctrl+Z unticks it in one step.
+3. On a plain list item, Ctrl+Shift+9 (the `ç` key); press it again.
+   - Expected: the item becomes a task, then a plain item again.
+4. \* Click the checkbox with the mouse.
+   - Expected: it toggles; the caret does not jump.
+5. \* With Orca's browse mode (Orca+A), read the task list with Down.
+   - Expected: each task is said as *Done: ‹its text›*, checkbox, checked or not checked; Firefox says it too.
+6. From the editor, press Tab.
+   - Expected: the focus leaves the editor; the checkboxes are not Tab stops.
+
+**C. Table**
+
+1. \* In an empty paragraph, type `/table`, Enter.
+   - Expected: a table with a header row and body rows; the caret in the first header cell; Orca says the table and the column header.
+2. \* Type a word, Tab, type, Tab… to the last cell, then Tab once more.
+   - Expected: Tab moves cell by cell; in the last cell it adds a row and Orca says *Row ‹n› added*.
+3. Shift+Tab back to the first cell, then Shift+Tab once more.
+   - Expected: the focus leaves the editor backwards.
+4. In a cell, Enter.
+   - Expected: the caret goes to the cell below (from the last row, a new row is added).
+5. \* In the last row, Down; in the first row, Up.
+   - Expected: the caret leaves the table, below or above it.
+6. In a cell, Ctrl+Enter.
+   - Expected: a new paragraph after the table, the caret in it.
+7. \* In a cell, Escape then Tab.
+   - Expected: the focus leaves the editor.
+8. In a cell, type `/`.
+   - Expected: the menu lists only the table's entries (*Add row below*, *Add column after*, *Delete row*, *Align center*…); choose *Align center*: the column is centred.
+9. \* In focus mode, use Orca's table keys (Alt+Shift+arrows).
+   - Expected: Orca moves cell by cell and says the column header and the position; belisama does nothing with these keys.
+10. In Chrome DevTools device mode at 360 × 800: scroll the page.
+    - Expected: the page does not scroll sideways; a wide table scrolls inside its frame.
+
 ## Evidence
 
 Fill one row per check and part; "notes" holds any finding (it is fixed in `core`, `blocks`, `ai` or the demo first, test-first, then the step is run again). A message to the agent with the same information is enough: the agent records it here.
@@ -130,3 +189,6 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 | 2026-12-03 | MC-7: dragging a block from the handle | not stated | desktop window | mouse | pass | Reported by the maintainer at 21:28 ("Glisser depuis la poignée: ok"); recorded by the agent |
 | 2026-12-03 | MC-7: the actions menu by ear | not stated | desktop window | Orca | not heard | Reported by the maintainer at 21:40 ("j'entends rien"). The headless Orca run of 21:45 (`scripts/manual/orca.sh chromium blocks` and `firefox blocks`, commit `8c85b77`) shows Orca saying the menu correctly in Chromium 157 and Firefox 160: *Block 1 of 13: actions, menu, Move up, grisé, <Control><Shift>ArrowUp*, each item with its shortcut, then *Moved to position 2 of 13* and *Block released*. On the workstation at 21:42 no Orca process was running, speech-dispatcher with espeak-ng answered, and the default output was the monitor's HDMI sink: an audio-output problem, not a belisama one. To run again by ear once speech is heard |
 | 2026-12-03 | MC-7: the actions menu by ear (Escape, Shift-F10, arrows, Enter on Move down) | Chromium, restarted after Orca | desktop window | Orca | pass | Reported by the maintainer at 22:23 ("je confirme ça fonctionne") after restarting Chromium once Orca was running (see *Chromium and Orca* in Setup); recorded by the agent. MC-7 complete |
+| | MC-8 A (code block) | Chromium; Firefox for the starred steps | desktop window | French AZERTY; Orca | | |
+| | MC-8 B (task list) | Chromium; Firefox for the starred steps | desktop window | French AZERTY; Orca | | |
+| | MC-8 C (table) | Chromium; Firefox for the starred steps | desktop window, 360 × 800 for step 10 | French AZERTY; Orca | | |
