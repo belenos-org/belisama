@@ -6,6 +6,8 @@
 // taps, compositions (CDP's input-method path, not an operating-system IME) and the page's own
 // controls. What a machine cannot do stays in the maintainer's session: screen-reader speech,
 // operating-system dead keys and IMEs, AZERTY, real paste from office suites, Firefox, touch feel.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type AXNode, type Modifier, newPage, type Page, WAIT_BOUND } from '../scripts/lib/page.ts'
@@ -2097,3 +2099,179 @@ describe('belisama-i43: output panels built while open, and light sample picture
     ])
   })
 })
+
+describe('demo: Markdown on demand (maintainer, 2026-12-04 15:40, option A)', () => {
+  /** The scripts of dist/demo/ whose source map holds markdown-it: the Markdown output's code. */
+  const markdownChunks = () =>
+    readdirSync(ROOT)
+      .filter((file) => file.endsWith('.js'))
+      .filter((file) => {
+        const map = JSON.parse(readFileSync(join(ROOT, `${file}.map`), 'utf8')) as {
+          sources: string[]
+        }
+        return map.sources.some((source) => source.includes('/markdown-it/'))
+      })
+  /** The scripts the page has requested so far, by file name. */
+  const scripts = () =>
+    page.evaluate<string[]>(
+      "performance.getEntriesByType('resource').map((entry) => new URL(entry.name).pathname.split('/').pop()).filter((name) => name.endsWith('.js'))",
+    )
+  /**
+   * Arms a probe on the Markdown panel (what the live region says, and each state of the panel),
+   * then clicks its summary as a person does.
+   */
+  async function openMarkdown(): Promise<void> {
+    await page.evaluate(`(() => {
+      const details = document.querySelectorAll('.outputs details')[${PANELS.Markdown}]
+      details.scrollIntoView({ block: 'center' })
+      const pre = details.querySelector('pre')
+      const region = document.querySelector('.belisama-live')
+      const probe = { said: [], states: [], clicked: undefined, shown: undefined }
+      window.__markdown = probe
+      details.addEventListener('click', (event) => { probe.clicked = event.timeStamp }, { capture: true, once: true })
+      new MutationObserver(() => probe.said.push(region.textContent))
+        .observe(region, { childList: true, characterData: true, subtree: true })
+      new MutationObserver(() => {
+        const busy = pre.getAttribute('aria-busy') === 'true'
+        probe.states.push({ busy, text: pre.textContent.slice(0, 80) })
+        if (!busy && pre.textContent !== '' && probe.shown === undefined) probe.shown = performance.now()
+      }).observe(pre, { attributes: true, childList: true, characterData: true, subtree: true })
+    })()`)
+    await page.click(await page.centre('.outputs details:nth-of-type(2) summary'))
+  }
+  type Probe = {
+    said: string[]
+    states: { busy: boolean; text: string }[]
+    clicked: number
+    shown: number | undefined
+  }
+  const probe = () => page.evaluate<Probe>('window.__markdown')
+  const shownText = () =>
+    until(
+      'the Markdown panel to show its content',
+      () =>
+        page.evaluate<string | null>(`(() => {
+          const pre = document.querySelectorAll('.outputs pre')[${PANELS.Markdown}]
+          return window.__markdown.shown === undefined ? null : pre.textContent
+        })()`),
+      (value) => value !== null,
+    )
+
+  it('demo-lazy-md-5: the Markdown code is a chunk of its own, requested neither at start-up nor by the JSON and HTML panels', async () => {
+    const chunks = markdownChunks()
+    expect(chunks).toHaveLength(1)
+    expect(chunks).not.toContain('demo.js')
+    await open()
+    const atStart = await scripts()
+    expect(atStart).toContain('demo.js')
+    expect(atStart).not.toContain(chunks[0])
+    await panel('JSON')
+    await panel('HTML')
+    expect(await scripts()).not.toContain(chunks[0])
+    expect(page.errors).toEqual([])
+  })
+
+  it('demo-lazy-md-6: opening the Markdown panel requests the chunk, says politely that it loads, keeps the focus, then shows the Markdown of before', async () => {
+    const [chunk] = markdownChunks()
+    await open()
+    await openMarkdown()
+    const markdown = await shownText()
+    expect(await scripts()).toContain(chunk)
+    const { said, states, clicked, shown } = await probe()
+    console.info(
+      `demo-lazy-md: Markdown panel, click to content: ${((shown ?? clicked) - clicked).toFixed(1)} ms`,
+    )
+    expect(said).toContain('Loading the Markdown output…')
+    expect(
+      await page.evaluate<string>(
+        "document.querySelector('.belisama-live').getAttribute('aria-live')",
+      ),
+    ).toBe('polite')
+    expect(states[0]).toEqual({ busy: true, text: 'Loading the Markdown output…' })
+    expect(await focused()).toBe('Markdown')
+    // Byte for byte the output of before (recorded from main at 21273fc), each sample picture's
+    // data: URL being the one of the document (its JPEG bytes depend on the browser's encoder).
+    const sources = (JSON.parse(await panel('JSON')) as Json).content
+      ?.flatMap((node) => (node.type === 'gallery' ? (node.content ?? []) : [node]))
+      .filter((node) => node.type === 'figure')
+      .map((node) => String(node.attrs?.src))
+    expect(sources).toHaveLength(3)
+    const expected = MARKDOWN_BEFORE.split('{{picture}}')
+      .map((part, index) => part + (sources?.[index] ?? ''))
+      .join('')
+    expect(markdown).toBe(expected)
+    expect(page.errors).toEqual([])
+  })
+
+  it('demo-lazy-md-7: if the chunk cannot load, the panel says so instead of throwing, and the focus stays on its summary', async () => {
+    const [chunk] = markdownChunks()
+    await open()
+    await page.send('Network.enable')
+    await page.send('Network.setBlockedURLs', { urls: [`*/${chunk}`] })
+    try {
+      await openMarkdown()
+      expect(await shownText()).toBe('The Markdown output could not be loaded.')
+    } finally {
+      await page.send('Network.setBlockedURLs', { urls: [] })
+      await page.send('Network.disable')
+    }
+    const { said } = await probe()
+    expect(said.at(-1)).toContain('The Markdown output could not be loaded.')
+    expect(await focused()).toBe('Markdown')
+    expect(page.errors).toEqual([])
+  })
+})
+
+/** The Markdown panel of the sample document on main at 21273fc, a picture's URL as `{{picture}}`. */
+const MARKDOWN_BEFORE = [
+  '# belisama demo',
+  '',
+  'Type `/` at the start of a line or after a space to open the insert menu. **Bold**, *emphasis* and `inline code` have their usual shortcuts.',
+  '',
+  'A long address: <https://example.org/a/very/long/address/that/must/wrap/on/a/narrow/screen/without/scrolling/sideways?with=a&long=query&string=included>',
+  '',
+  '* A list item',
+  '* Tab nests, Shift-Tab lifts',
+  '',
+  '> A quote.',
+  '',
+  'Suggestions: the fake model utilises plain rules in order to find a number of wordy phrases and a repeated repeated word. Ask it from the Suggestions panel.',
+  '',
+  '```belisama:test_block',
+  '{"attrs":{"title":"The test block","tone":"plain"}}',
+  '```',
+  '',
+  'The blocks: type `/image`, `/gallery`, `/quote` or `/embed`. Tab from a caption reaches its fields; Escape comes back.',
+  '',
+  '![A calm blue sea under a pale sky]({{picture}} "Sea")',
+  '',
+  '```belisama:gallery',
+  '{"content":[{"type":"figure","attrs":{"src":"{{picture}}","alt":"A green forest in morning light","credit":"Demo picture","width":480,"height":300},"content":[{"type":"text","text":"Forest"}]},{"type":"figure","attrs":{"src":"{{picture}}","alt":"Orange sand dunes at sunset","credit":"Demo picture","width":480,"height":300},"content":[{"type":"text","text":"Dunes"}]}]}',
+  '```',
+  '',
+  '```belisama:quote',
+  '{"content":[{"type":"quote_body","attrs":{"cite":"https://example.org/speech"},"content":[{"type":"paragraph","content":[{"type":"text","text":"Free software is a matter of liberty, not price."}]}]},{"type":"quote_attribution","content":[{"type":"text","text":"— A familiar saying"}]}]}',
+  '```',
+  '',
+  '```belisama:embed',
+  '{"attrs":{"url":"https://example.org/videos/1","title":"A talk (a link)"}}',
+  '```',
+  '',
+  'Code, tasks and tables: type ```` ```ts ```` and a space, `[ ]` and a space, or `/table`. Ctrl+Enter leaves a code block or a table; in a table, Tab and Shift-Tab move between cells and the arrows leave it at its edges; Escape then Tab leaves the editor.',
+  '',
+  '```ts',
+  '// Greets someone',
+  "const greet = (name: string) => 'Hello, ' + name",
+  'export default greet',
+  '```',
+  '',
+  '* Plain items and tasks mix in one list',
+  '* [x] Write the demo',
+  '* [ ] Check it by keyboard',
+  '',
+  '| Block | Entry | In this page |',
+  '| :-- | :-: | --: |',
+  '| Code block | `@belisama/blocks` | 1 |',
+  '| Task | `@belisama/core/tasks` | 2 |',
+  '| Table | `@belisama/core/tables` | 1 |',
+].join('\n')
