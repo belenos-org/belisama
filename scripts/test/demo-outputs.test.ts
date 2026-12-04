@@ -31,6 +31,8 @@ function view(name: string, open = false) {
     log,
     stale: () => log.push('stale'),
     show: (text) => log.push(`show ${text}`),
+    loading: () => log.push('loading'),
+    failed: () => log.push('failed'),
   }
   return panel
 }
@@ -108,5 +110,90 @@ describe('demo outputs (belisama-i43)', () => {
     change()
     change()
     expect(views[0]?.log).toEqual(['stale', 'show P0@0', 'stale'])
+  })
+})
+
+/** A promise with its settlement in the test's hands, as a module that is still loading. */
+function deferred() {
+  let resolve: (text: string) => void = () => {}
+  let reject: (error: Error) => void = () => {}
+  const promise = new Promise<string>((ok, ko) => {
+    resolve = ok
+    reject = ko
+  })
+  return { promise, resolve, reject }
+}
+
+/** Lets the settled promises run their reactions. */
+const settle = () => new Promise<void>((done) => queueMicrotask(done))
+
+describe('demo outputs built on demand (maintainer, 2026-12-04 15:40, option A)', () => {
+  /** P0 is built at once; P1 waits for a module (its render gives a promise until it loads). */
+  function lazy(open: boolean[]) {
+    const clock = manual()
+    const views = open.map((one, index) => view(`P${index}`, one))
+    let version = 0
+    let pending = deferred()
+    let loaded = false
+    const renders: string[] = []
+    const render = (name: string): string | Promise<string> => {
+      renders.push(name)
+      if (name === 'P0' || loaded) return `${name}@${version}`
+      return pending.promise.then((text) => `${text}@${version}`)
+    }
+    const controller = outputs(views, render, { schedule: clock.schedule, pause: 300 })
+    const change = () => {
+      version += 1
+      controller.changed()
+    }
+    const load = async (text = 'P1') => {
+      loaded = true
+      pending.resolve(text)
+      await settle()
+    }
+    const fail = async () => {
+      pending.reject(new Error('the chunk did not load'))
+      pending = deferred()
+      await settle()
+    }
+    return { clock, views, renders, controller, change, load, fail }
+  }
+
+  it('demo-lazy-md-1: a panel whose content is not ready shows its loading state, then its content once ready', async () => {
+    const { views, renders, controller, load } = lazy([false, true])
+    controller.flush()
+    expect(views[1]?.log).toEqual(['stale', 'loading'])
+    await load()
+    expect(views[1]?.log).toEqual(['stale', 'loading', 'show P1@0'])
+    controller.flush() // fresh: nothing to build again
+    expect(renders).toEqual(['P1'])
+  })
+
+  it('demo-lazy-md-2: content that arrives after the document changed is not shown; the pending refresh builds it', async () => {
+    const { clock, views, controller, change, load } = lazy([false, true])
+    controller.flush()
+    change()
+    await load()
+    expect(views[1]?.log).toEqual(['stale', 'loading', 'stale'])
+    clock.fire()
+    expect(views[1]?.log).toEqual(['stale', 'loading', 'stale', 'show P1@1'])
+  })
+
+  it('demo-lazy-md-3: a failed load shows the failure without throwing, and the next flush tries again', async () => {
+    const { views, renders, controller, fail, load } = lazy([false, true])
+    controller.flush()
+    await fail()
+    expect(views[1]?.log).toEqual(['stale', 'loading', 'failed'])
+    controller.flush()
+    expect(renders).toEqual(['P1', 'P1'])
+    await load()
+    expect(views[1]?.log.at(-1)).toBe('show P1@0')
+  })
+
+  it('demo-lazy-md-4: the panels built at once do not wait for the one that loads', () => {
+    const { views, controller } = lazy([true, true])
+    controller.flush()
+    expect(views[0]?.log).toEqual(['stale', 'show P0@0'])
+    expect(views[1]?.log).toEqual(['stale', 'loading'])
   })
 })

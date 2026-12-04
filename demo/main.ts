@@ -10,7 +10,9 @@
 // a selection toolbar (organisms.ts), and a fake file port for dropped or pasted pictures
 // (media.ts). Since M6-T28, lot 3 (ADR 0010): the code block of `blocks()` coloured by a fake
 // highlighter (fakes.ts) through `codeHighlight`, with a language field (organisms.ts), the task
-// list of `./tasks` and the tables of `./tables`. Offline: no request leaves the page.
+// list of `./tasks` and the tables of `./tables`. Since 2026-12-04 (the maintainer's option A), the
+// Markdown output's code (`./markdown`) loads when its panel first opens, not at start-up.
+// Offline: no request leaves the page.
 import { blocks, codeHighlight } from '@belisama/blocks'
 import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
 import {
@@ -21,7 +23,7 @@ import {
 import { dictationFeature } from '@belisama/core/dictation'
 import { filesFeature } from '@belisama/core/files'
 import { renderHTML } from '@belisama/core/html'
-import { getMarkdown } from '@belisama/core/markdown'
+import type { getMarkdown } from '@belisama/core/markdown'
 import { type SuggestionEvent, suggestions } from '@belisama/core/suggestions'
 import { tables } from '@belisama/core/tables'
 import { tasksFeature } from '@belisama/core/tasks'
@@ -281,12 +283,43 @@ const panels = (['JSON', 'Markdown', 'HTML'] as const).map((name): OutputView =>
       pre.textContent = text
       pre.removeAttribute('aria-busy')
     },
+    // Said in the editor's polite live region too, as the review panels do (review.ts).
+    loading: () => {
+      pre.setAttribute('aria-busy', 'true')
+      say(pre, () => `Loading the ${name} output…`)
+    },
+    failed: () => {
+      pre.removeAttribute('aria-busy')
+      say(pre, () => `The ${name} output could not be loaded.`)
+    },
   }
 })
 
+// The Markdown output's code (markdown-it and prosemirror-markdown, about 47 KiB gzipped) is a
+// chunk of its own, loaded when the Markdown panel first opens (maintainer, 2026-12-04, 15:40).
+let toMarkdown: typeof getMarkdown | undefined
+let loadingMarkdown: Promise<typeof getMarkdown> | undefined
+const loadMarkdown = (): Promise<typeof getMarkdown> => {
+  loadingMarkdown ??= import('@belisama/core/markdown').then(
+    (module) => {
+      toMarkdown = module.getMarkdown
+      return module.getMarkdown
+    },
+    (error: unknown) => {
+      // The next opening tries again.
+      loadingMarkdown = undefined
+      throw error
+    },
+  )
+  return loadingMarkdown
+}
+
 const shown = outputPanels(panels, (name) => {
   if (!editor) return ''
-  if (name === 'Markdown') return getMarkdown(editor)
+  if (name === 'Markdown') {
+    if (toMarkdown) return toMarkdown(editor)
+    return loadMarkdown().then((build) => (editor ? build(editor) : ''))
+  }
   const json = editor.getJSON()
   return name === 'JSON' ? JSON.stringify(json, null, 2) : renderHTML(json, { extensions })
 })

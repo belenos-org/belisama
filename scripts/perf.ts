@@ -8,6 +8,8 @@
 // headless Chromium (scripts/lib/cdp.ts) with its cache disabled, emulates a profile
 // (scripts/lib/perf.ts), loads a page, waits for a 5 s quiet window, reads the load metrics, then
 // plays scripted interactions with real CDP input events and reads their Event Timing entries.
+// The JavaScript bytes are those loaded by the end of the load; on the demo, the time from a click
+// on the Markdown panel to its content is measured last (2026-12-04: that panel loads on demand).
 // The pure computations live in scripts/lib/perf.ts; the page records raw entries only.
 // With --trace, --profile or --coverage, it attributes the costs instead (beads belisama-bpg;
 // pure part in scripts/lib/attribution.ts): a Chromium trace of the typing with the Event Timing
@@ -32,6 +34,7 @@ import {
   inclusiveTime,
   interactionPhases,
   mainThread,
+  mergeShares,
   originalAt,
   type Phases,
   type ProfileTimes,
@@ -272,6 +275,59 @@ async function play(session: Session, name: InteractionName, touch: boolean): Pr
   }
 }
 
+/**
+ * Opens the demo's Markdown panel (built on demand since 2026-12-04, option A of the maintainer):
+ * arms a probe that records the click on its summary (the event's time) and the moment its content
+ * replaces the loading state, then gives the summary's centre; null on a page without that panel.
+ */
+const MARKDOWN_PANEL = `(() => {
+  const details = [...document.querySelectorAll('.outputs details')]
+    .find((one) => one.querySelector('summary')?.textContent === 'Markdown')
+  if (!details) return null
+  details.scrollIntoView({ block: 'center' })
+  const pre = details.querySelector('pre')
+  const probe = { clicked: undefined, shown: undefined }
+  Object.defineProperty(window, '__panel', { value: probe })
+  details.addEventListener('click', (event) => { probe.clicked = event.timeStamp }, { capture: true, once: true })
+  new MutationObserver((_, observer) => {
+    if (pre.hasAttribute('aria-busy') || pre.textContent === '') return
+    probe.shown = performance.now()
+    observer.disconnect()
+  }).observe(pre, { attributes: true, childList: true, characterData: true, subtree: true })
+  const box = details.querySelector('summary').getBoundingClientRect()
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+})()`
+/** The time from the click to the content, in ms, once shown; null after 10 s. */
+const PANEL_SHOWN = `new Promise((done) => {
+  const start = performance.now()
+  const tick = () => {
+    if (__panel.shown !== undefined && __panel.clicked !== undefined) done(__panel.shown - __panel.clicked)
+    else if (performance.now() - start > 10000) done(null)
+    else setTimeout(tick, 20)
+  }
+  tick()
+})`
+
+/** Clicks (or taps) the demo's Markdown summary; its time to content, or undefined. */
+async function markdownPanel(
+  session: Session,
+  touch: boolean,
+  problems: string[],
+): Promise<number | undefined> {
+  const at = await session.evaluate<{ x: number; y: number } | null>(MARKDOWN_PANEL)
+  if (at === null) return undefined
+  if (touch) {
+    for (const params of touchEvents(at.x, at.y)) {
+      await session.send('Input.dispatchTouchEvent', params)
+    }
+  } else {
+    for (const params of clickEvents(at)) await session.send('Input.dispatchMouseEvent', params)
+  }
+  const shown = await session.evaluate<number | null>(PANEL_SHOWN)
+  if (shown === null) problems.push('markdown panel: no content after 10 s')
+  return shown ?? undefined
+}
+
 // ─── the attribution (beads belisama-bpg) ───────────────────────────────────────────────────────
 
 /** The CPU profiler's sampling interval, in microseconds (V8's default is 1000). */
@@ -325,7 +381,7 @@ type AttributionRun = {
   typing?: Times
   /** --coverage: the bytes of the page's bundle by package, and those that ran at load. */
   bytes?: ByteShare[]
-  /** --coverage: the whole bundle gzipped (level 9). */
+  /** --coverage: the scripts loaded at start-up, each gzipped (level 9), added up. */
   gzip?: number
 }
 
@@ -387,7 +443,7 @@ function describeFrame(node: CpuProfile['nodes'][number]): FrameInfo {
   const bundle = bundleFor(url)
   const at = bundle && originalAt(bundle.lines, lineNumber, columnNumber)
   if (bundle === undefined) return { group: url, label: `${url}:${lineNumber + 1}` }
-  // The bundle's own function (an IIFE) runs the top level of every module.
+  // The bundle's own function (an IIFE), or an ES module's unmapped top level.
   if (at === undefined) return { group: '(bundle top level)', label: '(bundle top level)' }
   const group = bundle.groupOf(at.source)
   const line = (bundle.text(at.source)[at.line] ?? '').trim().slice(0, 60)
@@ -450,8 +506,11 @@ type Run = {
   /** The longest task of the load (0 without a task over 50 ms), before or after FCP. */
   readonly longestTask: number
   readonly inp: number
+  /** The scripts loaded by the end of the load (the quiet window), before any interaction. */
   readonly jsTransferred: number
   readonly jsDecoded: number
+  /** The demo's Markdown panel, from the click to its content (ms); undefined on other pages. */
+  readonly markdownPanel: number | undefined
   readonly scriptDuration: number
   readonly taskDuration: number
   readonly settled: string
@@ -554,13 +613,16 @@ async function measure(url: string, profile: Profile, mode?: Attribution): Promi
       attribution.load = timesOf(profileTimes(load, describeFrame))
     } else if (mode === 'coverage') {
       const { result } = await send<{ result: ScriptCoverage[] }>('Profiler.takePreciseCoverage')
-      attribution.bytes = result.flatMap((script) => {
-        const bundle = bundleFor(script.url)
-        if (bundle === undefined) return []
-        attribution.gzip = gzipSync(bundle.code, { level: 9 }).length
-        const mask = executedMask(bundle.code.length, script.functions)
-        return byteBreakdown(bundle.code, bundle.spans, (i) => bundle.groupOf(i), mask)
-      })
+      // The demo's entry and its start-up chunk (ES modules with code splitting since 2026-12-04).
+      attribution.bytes = mergeShares(
+        result.flatMap((script) => {
+          const bundle = bundleFor(script.url)
+          if (bundle === undefined) return []
+          attribution.gzip = (attribution.gzip ?? 0) + gzipSync(bundle.code, { level: 9 }).length
+          const mask = executedMask(bundle.code.length, script.functions)
+          return byteBreakdown(bundle.code, bundle.spans, (i) => bundle.groupOf(i), mask)
+        }),
+      )
     }
     const { metrics } = await send<{ metrics: { name: string; value: number }[] }>(
       'Performance.getMetrics',
@@ -570,6 +632,11 @@ async function measure(url: string, profile: Profile, mode?: Attribution): Promi
       "performance.getEntriesByType('navigation')[0].toJSON()",
     )
     const atLoad = await evaluate<Recorded>('__perf')
+    const sum = (key: 'transferred' | 'decoded') =>
+      [...scripts.values()].reduce((total, script) => total + script[key], 0)
+    // At start-up: a script that an interaction loads later (the Markdown panel's) is not counted.
+    const jsTransferred = sum('transferred')
+    const jsDecoded = sum('decoded')
 
     const windows: { name: InteractionName; from: number; to: number }[] = []
     // An attribution run plays the typing only, instrumented, with the caret placed beforehand.
@@ -610,6 +677,9 @@ async function measure(url: string, profile: Profile, mode?: Attribution): Promi
     }
     await evaluate(`new Promise((done) => setTimeout(done, ${FLUSH}))`)
     const atEnd = await evaluate<Recorded>('__perf')
+    // After the interactions' entries are read: the panel's click does not count in INP.
+    const panel =
+      mode === undefined ? await markdownPanel(session, profile.touch, problems) : undefined
 
     const fcp = atLoad.paints.find((p) => p.name === 'first-contentful-paint')?.startTime
     const tti =
@@ -623,8 +693,6 @@ async function measure(url: string, profile: Profile, mode?: Attribution): Promi
       interactions[name] = Math.max(0, ...inside.map((l) => l.duration))
     }
     const lastLcp = atLoad.lcp.at(-1)
-    const sum = (key: 'transferred' | 'decoded') =>
-      [...scripts.values()].reduce((total, script) => total + script[key], 0)
     return {
       ttfb: navigation.responseStart - navigation.startTime,
       html: navigation.responseEnd - navigation.startTime,
@@ -639,8 +707,9 @@ async function measure(url: string, profile: Profile, mode?: Attribution): Promi
       tti,
       longestTask: Math.max(0, ...atLoad.tasks.map((t) => t.duration)),
       inp: interactionToNextPaint(latencies.map((l) => l.duration)),
-      jsTransferred: sum('transferred'),
-      jsDecoded: sum('decoded'),
+      jsTransferred,
+      jsDecoded,
+      markdownPanel: panel,
       scriptDuration: metric('ScriptDuration') * 1000,
       taskDuration: metric('TaskDuration') * 1000,
       settled,
@@ -748,7 +817,7 @@ function loadTable(rows: readonly Row[]): string {
 
 function interactionTable(rows: readonly Row[]): string {
   return markdownTable(
-    ['Page', 'Profile', 'INP', ...INTERACTIONS],
+    ['Page', 'Profile', 'INP', ...INTERACTIONS, 'Markdown panel'],
     rows.map(({ page, profile, runs }) => [
       page,
       profile,
@@ -761,6 +830,10 @@ function interactionTable(rows: readonly Row[]): string {
           of(runs, (r) => r.interactions[name]),
           formatLatency,
         ),
+      ),
+      formatSummary(
+        of(runs, (r) => r.markdownPanel),
+        formatMs,
       ),
     ]),
   )
@@ -890,7 +963,7 @@ function coverageReport(rows: readonly Row[]): string {
           ['Group', 'Minified', 'gzip alone', 'gzip marginal', 'Ran at load'],
           [
             ...shares.filter((s) => s.bytes >= 256).map((s) => line(cell(s.group), s)),
-            line('whole bundle', {
+            line('all scripts at load', {
               bytes: sum((s) => s.bytes),
               gzipAlone: runs[0]?.attribution?.gzip ?? 0,
               gzipMarginal: sum((s) => s.gzipMarginal),

@@ -13,6 +13,7 @@ import {
   inclusiveTime,
   interactionPhases,
   mainThread,
+  mergeShares,
   originalAt,
   packageOf,
   profileTimes,
@@ -339,6 +340,20 @@ describe('interactionPhases', () => {
     // The interaction's frame is that of its longest entry; keyup is a later frame, left out.
     expect(interactionPhases(entries)).toEqual([
       { id: 5, startTime: 100, duration: 48, inputDelay: 4, processing: 26, presentation: 18 },
+    ])
+  })
+})
+
+describe('mergeShares (2026-12-04: the demo is split into chunks)', () => {
+  it('demo-lazy-md-9: adds up the shares of a group found in several scripts, the largest first', () => {
+    const a = { group: 'a', bytes: 4, gzipAlone: 3, gzipMarginal: 2, executed: 1 }
+    const b = { group: 'b', bytes: 6, gzipAlone: 5, gzipMarginal: 4, executed: 3 }
+    expect(mergeShares([a, b, { ...a, bytes: 5 }])).toEqual([
+      { group: 'a', bytes: 9, gzipAlone: 6, gzipMarginal: 4, executed: 2 },
+      b,
+    ])
+    expect(mergeShares([{ group: 'c', bytes: 1, gzipAlone: 1, gzipMarginal: 1 }])).toEqual([
+      { group: 'c', bytes: 1, gzipAlone: 1, gzipMarginal: 1 },
     ])
   })
 })

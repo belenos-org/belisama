@@ -306,6 +306,46 @@ The same session's host was slower than the morning's (`main`'s typing: 176 agai
 - **Coverage counts data as code.** A large string literal, such as `entities`' table, counts as executed when its module loads. Marginal gzip sizes are not strictly additive: they add up to 46.5 KiB against 47.2 KiB measured.
 - **Headless, software raster, one host**: the same limits as the baseline. The roughly 30 ms between the commit and the presentation of the frame belong to the compositor and raster threads, which this method does not attribute.
 
+## Demo: Markdown on demand (2026-12-04)
+
+Written by the agent on 2026-12-04 (branch `demo-lazy-md`), after the maintainer chose option 5 of the table above at 15:40 ("option A": the demo loads `./markdown` on demand; the library does not change).
+
+**What changed.** The demo no longer imports `@belisama/core/markdown` at start-up. Its Markdown panel imports it with `import()` when it first opens. Meanwhile the panel keeps `aria-busy="true"` and shows *Loading the Markdown output…*, which the editor's polite live region also says. If the chunk cannot load, the panel shows *The Markdown output could not be loaded.* and says it, without throwing, and the focus stays on the panel's summary. The JSON and HTML panels do not load the chunk. `scripts/build-demo.ts` now builds ES modules with code splitting (`--format=esm --splitting`): the entry keeps its name, `demo.js`, loaded by `<script type="module">`; each chunk is named after its module and its content's hash (`[name]-[hash].js`, deterministic); every script keeps its unlinked source map and loses Bun's debug id. The build reads Bun's metafile and links the chunks that `demo.js` imports statically with `<link rel="modulepreload">`. Without that link, the shared chunk was found only after `demo.js` had downloaded: one more round trip, and the first measurement gave only −124 ms of mobile LCP instead of −272 ms. The Content-Security-Policy is unchanged (`script-src 'self'`). Module scripts do not run from `file://`; the demo is served over HTTP, as the setup of the manual checks already said.
+
+**Chunks** (gzip level 9, as the `perf` server sends them):
+
+| Script | Minified | gzip | When |
+| --- | --- | --- | --- |
+| `demo.js` (entry) | 313.7 KiB | 106.2 KiB | start-up |
+| `main-[hash].js` (shared with the Markdown chunk: ProseMirror's model and what both use) | 98.9 KiB | 29.5 KiB | start-up, preloaded |
+| `markdown-[hash].js` (`entities`, `markdown-it`, `prosemirror-markdown`, `linkify-it`, `uc.micro`, `mdurl`, `punycode.js`, core's `markdown.js`) | 116.5 KiB | 46.9 KiB | when the Markdown panel first opens |
+
+Start-up now downloads 136.7 KiB of gzipped JavaScript instead of 178.3 KiB (−41.6 KiB). The three scripts together weigh 182.6 KiB gzip, about 4.5 KiB more than the single bundle of before (177.8 KiB without the HTTP headers that the 178.3 KiB on the wire include): the chunk runtime and the compression lost at the split.
+
+**Measured** with `scripts/ci-local.sh perf --runs 10 --pages demo --profiles mobile,desktop --json`, on the same host and in the same session, before (`main` at `21273fc`, with the perf script of `121f01f`, which only adds the measurements below) and after (`a68d7f6`). Median and interquartile range (IQR, Q1–Q3, linear interpolation) of 10 runs, computed from `--json`. *JS gzip at start-up* is what the scripts loaded by the end of the load weighed on the wire; *Markdown panel* is the time from the click on its summary (the event's time) to its content replacing the loading state, measured in the page after the other interactions.
+
+| Metric | Profile | Before | After | Change | Gain beyond the IQR? |
+| --- | --- | --- | --- | --- | --- |
+| LCP | mobile | 1,484 ms (IQR 1,481–1,484, 3 ms) | **1,212 ms** (IQR 1,204–1,235, 31 ms) | **−272 ms (−18 %)** | yes: the ranges do not overlap |
+| LCP | desktop | 306 ms (IQR 304–308, 4 ms) | **258 ms** (IQR 253–297, 44 ms) | **−48 ms (−16 %)** | yes, barely: 48 ms against an IQR of 44 ms, and the ranges do not overlap |
+| FCP | mobile | 1,484 ms (IQR 1,481–1,484) | 1,212 ms (IQR 1,204–1,235) | −272 ms | yes (FCP equals LCP: the script paints the page) |
+| FCP | desktop | 306 ms (IQR 304–308) | 258 ms (IQR 253–297) | −48 ms | yes, barely |
+| TBT | both | 0 ms (IQR 0–0) | 0 ms (IQR 0–0) | — | — |
+| JS gzip at start-up | both | 178.3 KiB (182,590 B, every run) | 136.7 KiB (139,932 B, every run) | −41.6 KiB (−23 %) | deterministic |
+| JS decoded at start-up | both | 517.4 KiB | 412.6 KiB | −104.8 KiB | deterministic |
+| Script at load | mobile | 169 ms (IQR 166–173) | 91 ms (IQR 88–97) | −78 ms | yes |
+| Longest task of the load | mobile | 174 ms (IQR 171–176) | 119 ms (IQR 115–124) | −55 ms | yes |
+| INP | mobile | 80 ms (IQR 64–96) | 76 ms (IQR 66–96) | — | no: unchanged |
+| Markdown panel, click to content | mobile | 43 ms (IQR 43–44) | **438 ms** (IQR 436–442) | +395 ms | the cost moved to the first opening |
+| Markdown panel, click to content | desktop | 18 ms (IQR 18–18) | **102 ms** (IQR 101–109) | +84 ms | idem |
+
+What this shows:
+
+1. **The mobile LCP gain is the one option 5 estimated** (about −230 ms): −272 ms, with no overlap between the runs. On top of the 41.6 KiB that no longer download at start-up (about 205 ms at 1.6 Mbit/s), the load runs 78 ms less script: `entities`' table and `markdown-it`'s set-up no longer run when the page loads.
+2. **Desktop gains 48 ms**, about the size of its IQR: the spread grew because two scripts now download in parallel.
+3. **The first opening of the Markdown panel pays the download**: 438 ms on mobile (one round trip of 150 ms, 46.9 KiB at 1.6 Mbit/s, and the chunk's set-up), 102 ms on desktop. Later openings and refreshes are synchronous again. In the end-to-end check (headless, unthrottled, files served by the driver), the first opening takes about 22–25 ms.
+4. **The output is unchanged**: `e2e/demo.e2e.ts` (`demo-lazy-md-6`) compares the Markdown panel of the sample document, byte for byte, with the output recorded on `main` before the change.
+
 ## Limits
 
 - **TTFB reflects the local server only, not the emulated latency.** With Chromium 156's DevTools network emulation, `responseStart` is not delayed: TTFB is 2–5 ms in both profiles, while the HTML's `responseEnd` comes at about 157 ms on mobile and 45 ms on desktop, which is the emulated latency. A real TTFB adds the round trips of DNS, TCP and TLS and the server's own time. Those belong to whoever hosts the page, not to the library. The library's part of the load starts after the HTML.
@@ -313,7 +353,7 @@ The same session's host was slower than the morning's (`main`'s typing: 176 agai
 - **The host's processor is not controlled.** The 4× slowdown is relative to a Ryzen 9 9950X, which is far faster than a median phone. Lighthouse calibrates its slowdown with a benchmark index; this stage does not. Frequency scaling and other work on the host were not controlled. The numbers compare well **on the same machine, from one commit to the next**, not across machines.
 - **Headless and without a GPU.** Painting uses software compositing. Paint and presentation times may differ from a headed browser with a GPU.
 - **A cold load each time.** The browser is fresh, and the cache is disabled. A repeat visit with a warm HTTP cache and V8 code cache would be faster; it is not measured.
-- **HTTP/1.1, gzip, one bundle per page.** There is no Brotli, no HTTP/2 and no code splitting. These choices belong to the host.
+- **HTTP/1.1, gzip, one bundle per page.** There is no Brotli, no HTTP/2 and no code splitting, except in the demo since 2026-12-04 (its Markdown output is a chunk loaded on demand, see above). These choices belong to the host.
 - **Few, scripted interactions.** INP here is the maximum over 7 to 9 interactions (5 keys, `/`, Escape, and Tab or a click where the page has them), not the 98th percentile of a real session. Event Timing reports nothing under 16 ms and rounds to 8 ms.
 - **The TTI approximation leaves out Lighthouse's network-quiet condition.** It does not matter here: every page finishes loading in one round of requests.
 
