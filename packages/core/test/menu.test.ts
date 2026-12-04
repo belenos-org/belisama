@@ -504,6 +504,72 @@ describe('slash menu', () => {
   })
 })
 
+describe('applicable slash entries (ADR 0010, section 2.3)', () => {
+  /** An entry that applies only where the caret's paragraph is the document's first child. */
+  const firstOnly = defineNode({
+    name: 'first_block',
+    spec: { group: 'block', atom: true, toDOM: () => ['div', { class: 'first' }] },
+    markdown: 'fenced',
+    slash: [
+      {
+        id: 'first-only',
+        label: 'First only',
+        command: insertNode('first_block'),
+        when: (state) => state.selection.$from.index(0) === 0,
+      },
+    ],
+  })
+  /** An isolating container that holds one paragraph, as a table cell does. */
+  const cell = defineNode({
+    name: 'test_cell',
+    spec: {
+      group: 'block',
+      content: 'paragraph',
+      isolating: true,
+      toDOM: () => ['div', { class: 'test-cell' }, 0],
+    },
+    markdown: 'fenced',
+  })
+  /** An isolating container that holds several paragraphs, as a quote's body does. */
+  const box = defineNode({
+    name: 'test_box',
+    spec: {
+      group: 'block',
+      content: 'paragraph+',
+      isolating: true,
+      toDOM: () => ['section', { class: 'test-box' }, 0],
+    },
+    markdown: 'fenced',
+  })
+  const extensions = [testBlock, firstOnly, cell, box]
+
+  it('FR-L1: lists an entry with `when` only where it holds, on the state where the menu opened', () => {
+    const first = menuEditor(doc(empty, p('second')), { extensions }).editor
+    type(first, '/')
+    expect(ids(first)).toEqual([...ALL_ENTRIES, 'first-only'])
+    closeAll()
+    const second = menuEditor(doc(p('first'), empty), { extensions }).editor
+    second.view.dispatch(second.view.state.tr.setSelection(Selection.atEnd(second.view.state.doc)))
+    type(second, '/')
+    expect(ids(second)).toEqual(ALL_ENTRIES)
+  })
+
+  it('FR-L1: hides the entries without `when` where the nearest isolating ancestor cannot hold a block', () => {
+    const { editor } = menuEditor(doc({ type: 'test_cell', content: [empty] }), { extensions })
+    type(editor, '/')
+    expect(editor.menu.state().open).toBe(true)
+    expect(ids(editor)).toEqual(['first-only'])
+    type(editor, 'f')
+    expect(ids(editor)).toEqual(['first-only'])
+  })
+
+  it('FR-L1: keeps every entry in an isolating ancestor that can hold one more block, even only a paragraph', () => {
+    const { editor } = menuEditor(doc({ type: 'test_box', content: [empty] }), { extensions })
+    type(editor, '/')
+    expect(ids(editor)).toEqual([...ALL_ENTRIES, 'first-only'])
+  })
+})
+
 describe('slash entries at registration', () => {
   const entry = { id: 'x', label: 'X', command: insertNode('x_block') }
   const block = (name: string, slash: unknown) =>
@@ -554,6 +620,7 @@ describe('slash entries at registration', () => {
       [{ ...entry, label: 3 }],
       [{ ...entry, command: 'insert' }],
       [{ ...entry, keywords: 'x' }],
+      [{ ...entry, when: true }],
       'not a list',
     ]) {
       expect(

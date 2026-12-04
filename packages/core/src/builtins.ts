@@ -24,7 +24,7 @@ import {
   type NodeDefinition,
 } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
-import { outsideIsolating } from './isolating.ts'
+import { inList, outsideIsolating } from './isolating.ts'
 import { type LinkCheck, linkCheck } from './urls.ts'
 
 /** The schema options of `createEditor` that shape the built-in definitions. */
@@ -188,9 +188,8 @@ const blockquote = defineNode({
 const LISTS = ['bullet_list', 'ordered_list']
 
 /** Wraps in the list `name`, lifts out of it, or turns the other kind of list into it. */
-const toggleList =
-  (name: string): Command =>
-  (state, dispatch) => {
+const toggleList = (name: string): Command =>
+  inList((state, dispatch) => {
     const list = ancestor(state, LISTS)
     const type = state.schema.nodes[name]
     const item = state.schema.nodes.list_item
@@ -199,7 +198,7 @@ const toggleList =
     if (list.node.type === type) return liftListItem(item)(state, dispatch)
     dispatch?.(state.tr.setNodeMarkup(list.pos, type))
     return true
-  }
+  })
 
 const bulletList = defineNode({
   name: 'bullet_list',
@@ -267,13 +266,13 @@ const listItem = defineNode({
   spec: { ...listItemSpec, content: 'paragraph block*' },
   markdown: { commonmark: 'list_item' },
   commands: {
-    sinkListItem: () => outsideIsolating(onNode('list_item', sinkListItem)),
-    liftListItem: () => outsideIsolating(onNode('list_item', liftListItem)),
+    sinkListItem: () => inList(onNode('list_item', sinkListItem)),
+    liftListItem: () => inList(onNode('list_item', liftListItem)),
   },
   keymap: {
-    Enter: outsideIsolating(onNode('list_item', (type) => splitListItem(type))),
-    Tab: outsideIsolating(onNode('list_item', sinkListItem)),
-    'Shift-Tab': outsideIsolating(onNode('list_item', liftListItem)),
+    Enter: inList(onNode('list_item', (type) => splitListItem(type))),
+    Tab: inList(onNode('list_item', sinkListItem)),
+    'Shift-Tab': inList(onNode('list_item', liftListItem)),
   },
 })
 
@@ -307,11 +306,11 @@ const horizontalRule = defineNode({
   inputRules: (type) => [ruleInput(type)],
 })
 
-/** Inserts a hard break where the selection holds inline content. */
+/** Inserts a hard break where the selection holds inline content, outside code (ADR 0010, §2). */
 const insertHardBreak: Command = (state, dispatch) => {
   const type = state.schema.nodes.hard_break
   const { $from } = state.selection
-  if (!type || !$from.parent.inlineContent) return false
+  if (!type || !$from.parent.inlineContent || $from.parent.type.spec.code) return false
   dispatch?.(state.tr.replaceSelectionWith(type.create()).scrollIntoView())
   return true
 }

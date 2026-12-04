@@ -104,13 +104,14 @@ function checkSlash(definition: Definition, ids: Set<string>): void {
     if (
       (typeof entry.label !== 'string' && typeof entry.label !== 'function') ||
       typeof entry.command !== 'function' ||
+      (entry.when !== undefined && typeof entry.when !== 'function') ||
       (keywords !== undefined &&
         !(Array.isArray(keywords) && keywords.every((k) => typeof k === 'string'))) ||
       (entry.icon !== undefined && typeof entry.icon !== 'string')
     ) {
       throw refuse(
         name,
-        `the slash entry "${id}" needs a label, a command, and keywords and an icon made of strings`,
+        `the slash entry "${id}" needs a label, a command, keywords and an icon made of strings, and a function as when`,
       )
     }
     if (ids.has(id)) throw refuse(name, `the slash entry "${id}" is declared twice`)

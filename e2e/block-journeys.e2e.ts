@@ -25,10 +25,12 @@ import {
   h,
   type Json,
   json,
+  li,
   PIXEL,
   p,
   strong,
   text,
+  ul,
 } from './support/editor.ts'
 import { type Keys, keysOf } from './support/journeys.ts'
 
@@ -463,4 +465,21 @@ describe('M6-T8: block journeys, keyboard first', () => {
       expect(keys.count).toBeLessThanOrEqual(journey.budget)
     })
   }
+})
+
+describe('M6-T21: block mode lets Tab through (ADR 0010, section 2.5)', () => {
+  it('Escape then Tab leaves the editor from a list item, where Tab sinks the item', async () => {
+    const content = doc(ul(li(p('Un')), li(p('Deux'))), p('Trois'))
+    await mount({ blockActions: true, content }, 'Deux')
+    await page.press('Tab')
+    expect(await focused()).toBe('editor')
+    expect(await json(page)).toEqual(doc(ul(li(p('Un'), ul(li(p('Deux'))))), p('Trois')))
+    await mount({ blockActions: true, content }, 'Deux')
+    await page.press('Escape')
+    expect(await marked(SELECTED)).toEqual([0])
+    await page.press('Tab')
+    expect(await focused()).not.toBe('editor')
+    expect(await page.evaluate('e2e.view.dom.contains(document.activeElement)')).toBe(false)
+    expect(await json(page)).toEqual(content)
+  })
 })

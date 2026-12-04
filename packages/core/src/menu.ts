@@ -43,9 +43,12 @@ type Entry = {
   readonly icon: string | undefined
   readonly search: readonly string[]
   readonly command: Command
+  readonly when: ((state: EditorState) => boolean) | undefined
 }
 
 type Internal = {
+  /** The entries listed on the state where the menu opened; computed when it opens. */
+  readonly entries?: readonly Entry[]
   readonly from: number | null
   readonly query: string
   readonly matches: readonly Entry[]
@@ -74,6 +77,22 @@ function opensAt(state: EditorState, pos: number): boolean {
     return false
   const before = $pos.parent.textBetween(0, $pos.parentOffset, undefined, '\n')
   return before === '' || /\s$/.test(before)
+}
+
+/**
+ * Whether a node between the caret's textblock and its nearest isolating ancestor, that one
+ * included, can take one more block beside its child on the caret's path: a quote's body can, a
+ * table cell that holds one paragraph cannot.
+ */
+function holdsBlocks({ selection: { $from }, schema }: EditorState): boolean {
+  const blocks = Object.values(schema.nodes).filter((type) => type.isInGroup('block'))
+  for (let depth = $from.depth - 1; depth > 0; depth--) {
+    const [node, at] = [$from.node(depth), $from.index(depth)]
+    if (blocks.some((type) => [at, at + 1].some((i) => node.canReplaceWith(i, i, type))))
+      return true
+    if (node.type.spec.isolating) return false
+  }
+  return true
 }
 
 /** The entry's label for these strings; a configuration error when it fails or gives no text. */
@@ -126,6 +145,7 @@ export function slashMenu(options: MenuOptions): Menu {
             icon: entry.icon,
             search: [label, ...(entry.keywords ?? [])].map(fold),
             command: entry.command,
+            when: entry.when,
           }
         })
       : [],
@@ -145,8 +165,9 @@ export function slashMenu(options: MenuOptions): Menu {
       return from === value.from ? value : { ...value, from }
     }
     const folded = fold(query)
-    const matches = entries.filter((entry) => entry.search.some((text) => text.includes(folded)))
-    return { from, query, matches, active: matches.length > 0 ? 0 : -1 }
+    const listed = value.entries ?? entries.filter((e) => e.when?.(state) ?? holdsBlocks(state))
+    const matches = listed.filter((entry) => entry.search.some((text) => text.includes(folded)))
+    return { entries: listed, from, query, matches, active: matches.length > 0 ? 0 : -1 }
   }
 
   const internal = (state: EditorState): Internal => key.getState(state) ?? CLOSED
