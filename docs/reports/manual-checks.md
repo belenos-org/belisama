@@ -17,7 +17,7 @@ Nothing here needs a phone: "mobile" is checked in Chrome DevTools device mode (
 ```sh
 scripts/ci-local.sh demo                                    # builds dist/demo/, offline
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/demo
-# open http://127.0.0.1:8000/  (reload the page between parts)
+# open http://127.0.0.1:8000/  (reload the page between parts; not file://: the demo is ES modules)
 ```
 
 The page has a Content-Security-Policy that blocks every remote request. Use a French AZERTY layout. Orca starts and stops with Super+Alt+S on GNOME.
