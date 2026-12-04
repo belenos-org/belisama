@@ -343,6 +343,11 @@ export type NodeDefinition = Common & {
      * `img`); `'link'` for a link target, by the link check, or `null` for none.
      */
     readonly resources?: Readonly<Record<string, 'image' | 'link'>>;
+    /**
+     * Checks the whole node, content included, wherever its attributes are validated (ADR 0010,
+     * section 2): `false` or a throw refuses it, and paste and imports keep its text.
+     */
+    readonly check?: (node: Node) => boolean;
 };
 /** A mark type, with the same `toDOM` restriction as a node. */
 export type MarkDefinition = Common & {
@@ -360,6 +365,7 @@ export declare function defineMark(definition: Omit<MarkDefinition, 'kind'>): Ma
 export type Meta = {
     readonly markdown: MarkdownMapping;
     readonly validate: Validator | undefined;
+    readonly check?: ((node: Node) => boolean) | undefined;
     /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
     readonly checkRender: (subject: Node | Mark) => void;
 };
@@ -694,7 +700,10 @@ export declare function documentFromJSON(schema: Schema, json: unknown): Node;
  * resources, link protocols), or throws a `DocumentError`. Where they may go is the caller's check.
  */
 export declare function fragmentFromJSON(schema: Schema, json: readonly unknown[]): Fragment;
-/** A deep copy: ProseMirror's `toJSON` shares the attribute objects of the live document. */
+/**
+ * The canonical JSON of a node, a deep copy: ProseMirror's `toJSON` shares the attribute objects
+ * of the live document.
+ */
 export declare const documentToJSON: (doc: Node) => NodeJSON;
 // markdown.d.ts
 import { type Node, type Schema } from 'prosemirror-model';

@@ -32,7 +32,7 @@
   /*
    * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
    * host can redefine them for a brand or a scheme on any element around the editor. Component
-   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`) are not declared: rules read them with the
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`, `--belisama-task-*`) are not declared: rules read them with the
    * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
    */
   :root {
@@ -366,6 +366,33 @@
   .belisama-files-pending {
     color: var(--belisama-files-pending-color, var(--belisama-color-muted));
     font-style: italic;
+  }
+
+  /*
+   * A task item (ADR 0010, section 4): its disabled checkbox hangs before the text, where the list
+   * marker would be, aligned on the first line's baseline; it adds no height to the line.
+   */
+  li[data-checked] {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    list-style: none;
+  }
+
+  li[data-checked] > .belisama-task {
+    flex: none;
+    margin-inline-start: calc(-0.5em - var(--belisama-task-box, 1em));
+  }
+
+  li[data-checked] > .belisama-task > input {
+    inline-size: var(--belisama-task-box, 1em);
+    block-size: var(--belisama-task-box, 1em);
+    margin: 0;
+  }
+
+  li[data-checked] > div {
+    flex: 1;
+    min-inline-size: 0;
   }
 
   /* Forced colours drop backgrounds and recolour text: the lines stay, in system colours. */
