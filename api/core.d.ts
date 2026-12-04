@@ -323,8 +323,8 @@ type Common = {
  * of a DOM id; `label` is a literal or is read from the strings port; `keywords` also match the
  * query; `icon` is an id that the renderer interprets; `command` runs once `/query` is removed.
  * `when`, if given, tells on the state where the menu opens whether the entry is listed; an entry
- * without it is listed except where the caret's nearest isolating ancestor cannot hold another
- * block, such as a table cell (ADR 0010, section 2).
+ * without it is listed except where nothing up to the caret's nearest isolating ancestor can take
+ * one more block, such as a table cell that holds one paragraph (ADR 0010, section 2).
  */
 export type SlashEntry = {
     readonly id: string;

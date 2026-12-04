@@ -530,12 +530,12 @@ describe('applicable slash entries (ADR 0010, section 2.3)', () => {
     },
     markdown: 'fenced',
   })
-  /** An isolating container that holds any blocks. */
+  /** An isolating container that holds several paragraphs, as a quote's body does. */
   const box = defineNode({
     name: 'test_box',
     spec: {
       group: 'block',
-      content: 'block+',
+      content: 'paragraph+',
       isolating: true,
       toDOM: () => ['section', { class: 'test-box' }, 0],
     },
@@ -563,7 +563,7 @@ describe('applicable slash entries (ADR 0010, section 2.3)', () => {
     expect(ids(editor)).toEqual(['first-only'])
   })
 
-  it('FR-L1: keeps every entry in an isolating ancestor that can hold blocks', () => {
+  it('FR-L1: keeps every entry in an isolating ancestor that can hold one more block, even only a paragraph', () => {
     const { editor } = menuEditor(doc({ type: 'test_box', content: [empty] }), { extensions })
     type(editor, '/')
     expect(ids(editor)).toEqual([...ALL_ENTRIES, 'first-only'])

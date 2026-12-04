@@ -79,18 +79,20 @@ function opensAt(state: EditorState, pos: number): boolean {
   return before === '' || /\s$/.test(before)
 }
 
-/** Whether the caret's nearest isolating ancestor can hold a block besides its textblock's type. */
+/**
+ * Whether a node between the caret's textblock and its nearest isolating ancestor, that one
+ * included, can take one more block beside its child on the caret's path: a quote's body can, a
+ * table cell that holds one paragraph cannot.
+ */
 function holdsBlocks({ selection: { $from }, schema }: EditorState): boolean {
-  let depth = $from.depth - 1
-  while (depth > 0 && !$from.node(depth).type.spec.isolating) depth--
-  const [node, at] = [$from.node(depth), $from.index(depth)]
-  return Object.values(schema.nodes).some(
-    (type) =>
-      depth === 0 ||
-      (type !== $from.parent.type &&
-        type.isInGroup('block') &&
-        (node.canReplaceWith(at, at + 1, type) || node.canReplaceWith(at + 1, at + 1, type))),
-  )
+  const blocks = Object.values(schema.nodes).filter((type) => type.isInGroup('block'))
+  for (let depth = $from.depth - 1; depth > 0; depth--) {
+    const [node, at] = [$from.node(depth), $from.index(depth)]
+    if (blocks.some((type) => [at, at + 1].some((i) => node.canReplaceWith(i, i, type))))
+      return true
+    if (node.type.spec.isolating) return false
+  }
+  return true
 }
 
 /** The entry's label for these strings; a configuration error when it fails or gives no text. */
