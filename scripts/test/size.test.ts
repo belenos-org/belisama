@@ -323,13 +323,13 @@ describe('the tables entry (ADR 0010, section 1)', () => {
     ])
   })
 
-  it('M6-T26-9: counts the lines of ./tables apart, against its own budget of 600', () => {
+  it('M6-T26-9: counts the lines of ./tables apart, against its own budget of 760', () => {
     expect(OWN_ENTRIES).toContain('./tables')
-    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 600 } })).toEqual(
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 760 } })).toEqual(
       [],
     )
-    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 601 } })).toEqual([
-      './tables sources: 601 code lines, above the target of 600',
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 761 } })).toEqual([
+      './tables sources: 761 code lines, above the target of 760',
     ])
   })
 })

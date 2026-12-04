@@ -35,8 +35,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   /** Measured the same way (ADR 0010, section 1): 1,823 B on 2026-12-04 at lot 3's exit, plus 20 %. */
   './tasks': 2_200,
   /**
-   * With prosemirror-tables, measured the same way (ADR 0010, section 1): a ceiling set before
-   * measurement, lowered at lot 3's exit.
+   * With prosemirror-tables, measured the same way (ADR 0010, section 1): 13,546 B on 2026-12-04;
+   * plus 20 % is above the ceiling, which stays.
    */
   './tables': 15_000,
 }
@@ -55,8 +55,11 @@ export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
   './files': 290,
   /** 202 lines on 2026-12-04, plus 20 % (243), rounded up to the next 10 (ADR 0010, section 1). */
   './tasks': 250,
-  /** ADR 0010, section 1: a ceiling set before measurement, lowered at lot 3's exit. */
-  './tables': 600,
+  /**
+   * 718 lines on 2026-12-04 against a ceiling of 600 set before measurement: raised to 760 by the
+   * maintainer (2026-12-04, 10:12), who weighs load time and Core Web Vitals above line counts.
+   */
+  './tables': 760,
 }
 export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 
