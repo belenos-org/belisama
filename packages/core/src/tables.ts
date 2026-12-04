@@ -206,11 +206,17 @@ function layout(table: Element, maxRows: number, maxColumns: number): (Element |
 
 /**
  * A GFM table in Markdown: header row, delimiter row from the header cells' alignment, body rows,
- * one line per cell (ADR 0010, section 5). Each cell is rendered by the serializer and read back.
+ * one line per cell (ADR 0010, section 5). Each cell is rendered by the serializer and read back,
+ * on a stand-in for the Markdown before the table (belisama-xgb): its last character and the
+ * backslashes before that, all the serializer reads of `out` (`!out`, and the backslashes before a
+ * `!`). So each cell costs its own length, not that of the document, and the output is unchanged.
  */
 function writeTable(state: MarkdownWriterState, table: Node): void {
   state.write() // pending blank lines and the indentation of an enclosing list or quote
-  const start = state.out.length
+  const before = state.out
+  let end = before.length
+  while (end > 0 && before[end - 1] === '\\') end--
+  const tail = before.slice(Math.max(0, end - 1))
   /** The cell as rendered: hard breaks as spaces, trimmed, `|` escaped (code spans too). */
   const cellMarkdown = (cell: Node): string => {
     const paragraph = cell.firstChild as Node
@@ -225,23 +231,26 @@ function writeTable(state: MarkdownWriterState, table: Node): void {
     })
     return segments
       .map((segment) => {
+        state.out = tail
         state.renderInline(paragraph.copy(Fragment.from(segment)))
-        const written = state.out.slice(start)
-        state.out = state.out.slice(0, start)
-        return written
+        return state.out.slice(tail.length)
       })
       .join(' ')
       .trim()
       .replace(/\|/g, '\\|')
   }
   const lines: string[] = []
-  table.forEach((row) => {
-    const cells: string[] = []
-    row.forEach((cell) => {
-      cells.push(cellMarkdown(cell))
+  try {
+    table.forEach((row) => {
+      const cells: string[] = []
+      row.forEach((cell) => {
+        cells.push(cellMarkdown(cell))
+      })
+      lines.push(`| ${cells.join(' | ')} |`)
     })
-    lines.push(`| ${cells.join(' | ')} |`)
-  })
+  } finally {
+    state.out = before
+  }
   const delimiters: string[] = []
   table.firstChild?.forEach((cell) => {
     delimiters.push(DELIMITERS[cell.attrs.align as string] ?? '---')
