@@ -7,14 +7,17 @@
 # run never sees a stale dist.
 # `dco` reads the history with the host's git (the slim images have no git).
 #
-# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|e2e|demo|release-pack|all]   (default: all)
+# Usage: scripts/ci-local.sh [dco|lock|install|check|test-bun|test-node|e2e|demo|release-pack|perf|all]   (default: all)
 # `lock` re-resolves bun.lock after a manifest change, in the same pinned image; it is not part
 # of `all`, which always installs from the committed lockfile. `install` also builds the
 # end-to-end image (scripts/e2e.Containerfile, ADR 0007) unless its tag exists; `e2e` builds the
 # packages, the end-to-end pages (e2e/pages/) and the demo page (dist/demo/, for the automated
 # pre-check of the manual checks in e2e/demo.e2e.ts) offline, then runs the end-to-end tests in
 # headless Chromium, offline, as the image's unprivileged user. `demo` (offline, not part of
-# `all`) builds the demo page (demo/) into dist/demo/ for the manual checks. The M0 spikes and their
+# `all`) builds the demo page (demo/) into dist/demo/ for the manual checks. `perf` (offline, not
+# part of `all`: it measures and never gates, its timings depend on the host) builds the demo and
+# the minimal hosts of perf/, then runs the load and interaction baseline (scripts/perf.ts) in the
+# end-to-end image; its options follow the stage's name (`perf --runs 3 --pages demo,core`). The M0 spikes and their
 # `spikes` stage were removed at M1-T12 (D-11); Git history keeps them.
 # Set CONTAINER=docker to use docker instead of podman.
 
@@ -110,6 +113,18 @@ demo() {
   run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun scripts/build-demo.ts'
 }
 
+perf() {
+  stage perf
+  if ! "$CONTAINER" image inspect "$E2E_IMAGE" >/dev/null 2>&1; then
+    echo "perf: no image $E2E_IMAGE: run scripts/ci-local.sh install first" >&2
+    return 1
+  fi
+  run --network=none "$BUN_IMAGE" sh -c 'bun scripts/build.ts && bun scripts/build-demo.ts && bun scripts/build-perf.ts'
+  # As `e2e`: the image's user `node`, the tree read-only; the server listens on the loopback only.
+  "$CONTAINER" run --rm --network=none -e DO_NOT_TRACK=1 -e NO_COLOR \
+    -v "$ROOT:/app:ro,Z" -w /app "$E2E_IMAGE" node scripts/perf.ts "$@"
+}
+
 case "${1:-all}" in
   dco) dco ;;
   lock) lock ;;
@@ -120,9 +135,10 @@ case "${1:-all}" in
   e2e) e2e ;;
   demo) demo ;;
   release-pack) release_pack ;;
+  perf) shift && perf "$@" ;;
   all) dco && install && check && test_bun && test_node && e2e ;;
   *)
-    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, e2e, demo, release-pack or all)" >&2
+    echo "unknown stage: $1 (expected dco, lock, install, check, test-bun, test-node, e2e, demo, release-pack, perf or all)" >&2
     exit 2
     ;;
 esac
