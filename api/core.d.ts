@@ -258,14 +258,26 @@ export type Attrs = Readonly<Record<string, unknown>>;
 /** Returns `null` when the attributes are valid, else a short reason. */
 export type Validator = (attrs: Attrs) => string | null;
 /**
+ * What a custom node writer may use of prosemirror-markdown's serializer state (ADR 0010, section
+ * 5), so that an entry that may not import prosemirror-markdown can still write: `out` is the
+ * Markdown written so far, which a writer may read back and shorten after `renderInline`.
+ */
+export type MarkdownWriterState = {
+    out: string;
+    write(content?: string): void;
+    ensureNewLine(): void;
+    closeBlock(node: Node): void;
+    renderInline(parent: Node, fromBlockStart?: boolean): void;
+};
+/**
  * A mapping onto tokens that CommonMark already produces. `parse` maps token names to
- * prosemirror-markdown parse specifications and `serialize` is its node or mark writer. They
- * are typed loosely so that the main entry needs no Markdown type; the Markdown entry reads them
- * with prosemirror-markdown's types.
+ * prosemirror-markdown parse specifications and `serialize` is its node writer, called with a
+ * `MarkdownWriterState`, or its mark writer. They are typed loosely so that the main entry needs
+ * no Markdown type; the Markdown entry reads them with prosemirror-markdown's types.
  */
 export type CustomMarkdown = {
     readonly parse: Readonly<Record<string, unknown>>;
-    readonly serialize: unknown;
+    readonly serialize: ((state: MarkdownWriterState, node: Node, parent: Node, index: number) => void) | object;
     /**
      * Rewrites markdown-it's block tokens before they are parsed, for example to turn a paragraph
      * holding one image into the tokens of a figure (ADR 0004, section 4). Rewrites run in
@@ -274,6 +286,11 @@ export type CustomMarkdown = {
     readonly rewrite?: (tokens: unknown[], context: {
         readonly schema: Schema;
     }) => unknown[];
+    /**
+     * GFM rules that markdown-it should run for this editor's codec, which then has its own
+     * tokenizer (ADR 0010, section 5); raw HTML stays off.
+     */
+    readonly enable?: readonly ('table' | 'strikethrough')[];
 };
 /** The node and mark names of prosemirror-markdown's default CommonMark mapping. */
 export declare const COMMONMARK_NAMES: readonly ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'hard_break', 'em', 'strong', 'link', 'code'];
@@ -664,7 +681,7 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
 export { countText, type TextCount } from './count.ts';
-export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
+export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type MarkdownWriterState, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions, type Feature, type FeatureContext, } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export { parseHTML } from './html-import.ts';

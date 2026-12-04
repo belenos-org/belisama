@@ -54,6 +54,8 @@ const TOKENS: Readonly<Record<string, string>> = {
 }
 
 const FENCE_INFO = /^belisama:([A-Za-z][A-Za-z0-9_]*)$/
+/** A task marker at the start of a list item's raw text, followed by white space (as cmark-gfm). */
+const TASK = /^\[([ \t]|[xX])\](?=[ \t\n])/
 const BLANK_MARK: MarkWriter = { open: '', close: '', mixable: true }
 
 type Close = (state: MarkdownSerializerState, mark: Mark, parent: Node, index: number) => string
@@ -74,6 +76,44 @@ const LINK: MarkWriter = {
     return `](${destination}${title})`
   },
 }
+
+/** The state of a task item, which the rewrite puts in the `meta` of its opening token. */
+const taskAttrs = (token: { meta: unknown }) => token.meta as Record<string, unknown> | null
+
+/** A task item writes `[ ] ` or `[x] ` after its bullet, before its first paragraph. */
+const writeListItem: NodeWriter = (state, node) => {
+  const { checked } = node.attrs
+  if (typeof checked === 'boolean' && node.firstChild?.type.name === 'paragraph')
+    state.write(checked ? '[x] ' : '[ ] ')
+  state.renderContent(node)
+}
+
+/**
+ * Task items (ADR 0010, section 4): a list item whose first paragraph's raw text starts with a
+ * marker gets its state, and the marker and one white space after it are removed.
+ */
+const markTasks = (stream: Token[]): Token[] => {
+  const out = [...stream]
+  out.forEach((token, i) => {
+    const inline = out[i + 2]
+    const [first, ...rest] = inline?.children ?? []
+    const match = TASK.exec(inline?.content ?? '')
+    if (token.type !== 'list_item_open' || out[i + 1]?.type !== 'paragraph_open') return
+    if (!inline || !match || first?.type !== 'text') return
+    const head = first.content.slice(match[0].length).replace(/^[ \t]/, '')
+    // A marker alone on its line leaves an empty text and a soft break.
+    const tail = !head && rest[0]?.type === 'softbreak' ? rest.slice(1) : rest
+    out[i] = as(token, token.type, { meta: { checked: match[1] !== ' ' && match[1] !== '\t' } })
+    out[i + 2] = as(inline, inline.type, {
+      content: inline.content.slice(match[0].length + 1),
+      children: [as(first, 'text', { content: head }), ...tail],
+    })
+  })
+  return out
+}
+
+/** prosemirror-markdown's node writers, with task items. */
+const WRITERS = { ...defaultMarkdownSerializer.nodes, list_item: writeListItem }
 
 /** A copy of a markdown-it token with another type and fields. */
 const as = (token: Token, type: string, extra: Partial<Token> = {}): Token =>
@@ -104,6 +144,8 @@ function commonMarkSpec(commonmark: string, name: string, schema: Schema): Parse
     // The default reads `+start || 1`, which turns a list starting at 0 into 1.
     return { ...target, getAttrs: (token) => ({ order: Number(token.attrGet('start') ?? 1) }) }
   }
+  if (commonmark === 'list_item' && schema.nodes[name]?.spec.attrs?.checked)
+    return { ...target, getAttrs: taskAttrs }
   if (commonmark !== 'heading') return { ...spec, ...target }
   // A level outside `headingLevels` goes where a pasted one goes (ADR 0003, section 2).
   const rules = schema.nodes[name]?.spec.parseDOM ?? []
@@ -125,6 +167,7 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
   const marks: Record<string, MarkWriter> = {}
   const fenced = new Set<string>()
   const rewrites: Array<NonNullable<CustomMarkdown['rewrite']>> = []
+  const rules = new Set<string>()
   for (const type of [...Object.values(schema.nodes), ...Object.values(schema.marks)]) {
     const mapping = metaOf(type.spec)?.markdown
     if (mapping === undefined) continue // the frame: doc and text
@@ -150,11 +193,12 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
           mapping.commonmark === 'link'
             ? LINK
             : (defaultMarkdownSerializer.marks[mapping.commonmark] as MarkWriter)
-      else nodes[name] = defaultMarkdownSerializer.nodes[mapping.commonmark] as NodeWriter
+      else nodes[name] = (WRITERS as Record<string, NodeWriter>)[mapping.commonmark] as NodeWriter
     } else {
       const custom = mapping as CustomMarkdown
       for (const [token, spec] of Object.entries(custom.parse)) tokens[token] ??= spec as ParseSpec
       if (custom.rewrite) rewrites.push(custom.rewrite)
+      for (const rule of custom.enable ?? []) rules.add(rule)
       if (isMark) marks[name] = custom.serialize as MarkWriter
       else nodes[name] = custom.serialize as NodeWriter
     }
@@ -178,11 +222,12 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
     }
   }
 
+  const tasks = tokens.list_item?.getAttrs === taskAttrs
   const fencedNodes: Node[] = []
   let fencesOn = true
   /** Images become their description; valid fences become tokens of their node type. */
   const rewrite = (stream: Token[]): Token[] =>
-    stream.map((token) => {
+    (tasks ? markTasks(stream) : stream).map((token) => {
       if (token.children) {
         const children = token.children.map((child) =>
           child.type === 'image'
@@ -224,7 +269,11 @@ export function markdownCodec(schema: Schema): MarkdownCodec {
     return lost ? null : Fragment.from(children)
   }
 
-  const tokenizer = defaultMarkdownParser.tokenizer
+  // A codec whose definitions enable GFM rules has its own tokenizer, made with the constructor of
+  // the shared one so that markdown-it is not imported, and raw HTML still off (ADR 0010, section 5).
+  const shared = defaultMarkdownParser.tokenizer
+  const Own = shared.constructor as new (preset: string, options: object) => typeof shared
+  const tokenizer = rules.size ? new Own('commonmark', { html: false }).enable([...rules]) : shared
   const wrapped = {
     // The definitions' rewrites first, in registration order, then core's (ADR 0004, section 4).
     parse: (text: string, env: object) =>

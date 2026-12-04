@@ -15,6 +15,7 @@ export {
   insertNode,
   type MarkDefinition,
   type MarkdownMapping,
+  type MarkdownWriterState,
   type NodeDefinition,
   type NodeViewContext,
   type NodeViewFactory,
