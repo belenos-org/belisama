@@ -7,7 +7,6 @@ import { Fragment, type MarkType, type NodeType } from 'prosemirror-model'
 import {
   bulletList as bulletListSpec,
   liftListItem,
-  listItem as listItemSpec,
   orderedList as orderedListSpec,
   sinkListItem,
   splitListItem,
@@ -24,7 +23,7 @@ import {
   type NodeDefinition,
 } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
-import { outsideIsolating } from './isolating.ts'
+import { inList, outsideIsolating } from './isolating.ts'
 import { type LinkCheck, linkCheck } from './urls.ts'
 
 /** The schema options of `createEditor` that shape the built-in definitions. */
@@ -188,9 +187,8 @@ const blockquote = defineNode({
 const LISTS = ['bullet_list', 'ordered_list']
 
 /** Wraps in the list `name`, lifts out of it, or turns the other kind of list into it. */
-const toggleList =
-  (name: string): Command =>
-  (state, dispatch) => {
+const toggleList = (name: string): Command =>
+  inList((state, dispatch) => {
     const list = ancestor(state, LISTS)
     const type = state.schema.nodes[name]
     const item = state.schema.nodes.list_item
@@ -199,7 +197,7 @@ const toggleList =
     if (list.node.type === type) return liftListItem(item)(state, dispatch)
     dispatch?.(state.tr.setNodeMarkup(list.pos, type))
     return true
-  }
+  })
 
 const bulletList = defineNode({
   name: 'bullet_list',
@@ -262,18 +260,64 @@ const orderedList = defineNode({
   ],
 })
 
+/**
+ * The state of a task item, from `data-checked` or from a leading checkbox, as GitHub writes it
+ * (ADR 0010, section 4); `false` for a plain item.
+ */
+const taskState = (dom: HTMLElement) => {
+  const box = dom.firstElementChild
+  if (dom.hasAttribute('data-checked')) return { checked: dom.dataset.checked === 'true' }
+  return box?.matches('input[type=checkbox]') ? { checked: box.hasAttribute('checked') } : false
+}
+
 const listItem = defineNode({
   name: 'list_item',
-  spec: { ...listItemSpec, content: 'paragraph block*' },
+  spec: {
+    // `checked`: null for a plain item, a boolean for a task (ADR 0010, section 2 point 6).
+    attrs: { checked: { default: null } },
+    content: 'paragraph block*',
+    defining: true,
+    parseDOM: [{ tag: 'li', getAttrs: taskState, priority: 51 }, { tag: 'li' }],
+    toDOM: ({ attrs: { checked }, firstChild }) =>
+      checked === null
+        ? ['li', 0]
+        : [
+            'li',
+            { 'data-checked': String(checked) },
+            [
+              'span',
+              { contenteditable: 'false', class: 'belisama-task' },
+              [
+                'input',
+                // Named by its first paragraph where ./tasks does not name it (WCAG 4.1.2).
+                {
+                  type: 'checkbox',
+                  disabled: '',
+                  ...(checked && { checked: '' }),
+                  ...(firstChild?.textContent && { 'aria-label': firstChild.textContent }),
+                },
+              ],
+            ],
+            ['div', 0],
+          ],
+  },
   markdown: { commonmark: 'list_item' },
+  validate: ({ checked }) =>
+    checked === null || typeof checked === 'boolean' ? null : 'checked must be null or a boolean',
   commands: {
-    sinkListItem: () => outsideIsolating(onNode('list_item', sinkListItem)),
-    liftListItem: () => outsideIsolating(onNode('list_item', liftListItem)),
+    sinkListItem: () => inList(onNode('list_item', sinkListItem)),
+    liftListItem: () => inList(onNode('list_item', liftListItem)),
   },
   keymap: {
-    Enter: outsideIsolating(onNode('list_item', (type) => splitListItem(type))),
-    Tab: outsideIsolating(onNode('list_item', sinkListItem)),
-    'Shift-Tab': outsideIsolating(onNode('list_item', liftListItem)),
+    // A task splits into an unchecked task, a plain item into a plain item.
+    Enter: inList(
+      onNode('list_item', (type) => (state, dispatch) => {
+        const checked = state.selection.$from.node(-1)?.attrs.checked
+        return splitListItem(type, { checked: checked == null ? null : false })(state, dispatch)
+      }),
+    ),
+    Tab: inList(onNode('list_item', sinkListItem)),
+    'Shift-Tab': inList(onNode('list_item', liftListItem)),
   },
 })
 
@@ -307,11 +351,11 @@ const horizontalRule = defineNode({
   inputRules: (type) => [ruleInput(type)],
 })
 
-/** Inserts a hard break where the selection holds inline content. */
+/** Inserts a hard break where the selection holds inline content, outside code (ADR 0010, §2). */
 const insertHardBreak: Command = (state, dispatch) => {
   const type = state.schema.nodes.hard_break
   const { $from } = state.selection
-  if (!type || !$from.parent.inlineContent) return false
+  if (!type || !$from.parent.inlineContent || $from.parent.type.spec.code) return false
   dispatch?.(state.tr.replaceSelectionWith(type.create()).scrollIntoView())
   return true
 }

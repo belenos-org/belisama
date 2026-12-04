@@ -2,7 +2,14 @@
 // The demo's fake suggestion source and fake recogniser (M5-T6): deterministic, offline, and
 // without a clock; the page drives the recogniser from a timer that these tests never need.
 import { describe, expect, it } from 'vitest'
-import { announcement, fakeAnswer, fakeRecogniser, fresh, MADE_UP } from '../../demo/fakes.ts'
+import {
+  announcement,
+  fakeAnswer,
+  fakeHighlighter,
+  fakeRecogniser,
+  fresh,
+  MADE_UP,
+} from '../../demo/fakes.ts'
 
 describe('fakeAnswer', () => {
   it('quotes each wordy phrase, repeated word and Latinate verb once, in text order', () => {
@@ -78,5 +85,43 @@ describe('announcement', () => {
     expect(announcement('1 suggestion applied.', 'Done.')).toBe('1 suggestion applied. Done.')
     expect(announcement('', 'Done.')).toBe('Done.')
     expect(announcement('Said.', undefined)).toBe('Said.')
+  })
+})
+
+describe('fakeHighlighter (M6-T28)', () => {
+  const marked = (text: string, language: string) =>
+    fakeHighlighter(text, language).map(({ from, to, className }) => [
+      text.slice(from, to),
+      className,
+    ])
+
+  it('M6-T28: marks keywords, strings, numbers and comments of JavaScript and TypeScript, in text order', () => {
+    const text = 'const answer = 42 // the \'answer\'\nreturn "if" + `x` /* let */'
+    for (const language of ['js', 'ts', 'javascript', 'typescript', 'TS']) {
+      expect(marked(text, language)).toEqual([
+        ['const', 'tok-keyword'],
+        ['42', 'tok-number'],
+        ["// the 'answer'", 'tok-comment'],
+        ['return', 'tok-keyword'],
+        ['"if"', 'tok-string'],
+        ['`x`', 'tok-string'],
+        ['/* let */', 'tok-comment'],
+      ])
+    }
+  })
+
+  it('M6-T28: keeps a keyword inside a word as text, and an unclosed string to the end of its line', () => {
+    expect(marked('constant iffy', 'ts')).toEqual([])
+    expect(marked("let a = 'open\nif", 'js')).toEqual([
+      ['let', 'tok-keyword'],
+      ["'open", 'tok-string'],
+      ['if', 'tok-keyword'],
+    ])
+  })
+
+  it('M6-T28: gives nothing for another language or none, and the same spans for the same text', () => {
+    expect(fakeHighlighter('const x = 1', 'python')).toEqual([])
+    expect(fakeHighlighter('const x = 1', '')).toEqual([])
+    expect(fakeHighlighter('const x = 1', 'ts')).toEqual(fakeHighlighter('const x = 1', 'ts'))
   })
 })

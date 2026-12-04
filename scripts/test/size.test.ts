@@ -127,7 +127,14 @@ describe('the suggestions entry (ADR 0005, section 8)', () => {
   })
 
   it('NFR-S3: an entry with its own budget is measured apart, with the modules of . external', () => {
-    expect(OWN_ENTRIES).toEqual(['./suggestions', './dictation', './block-actions', './files'])
+    expect(OWN_ENTRIES).toEqual([
+      './suggestions',
+      './dictation',
+      './block-actions',
+      './files',
+      './tasks',
+      './tables',
+    ])
   })
 })
 
@@ -257,6 +264,72 @@ describe('the files entry (ADR 0009, section 7)', () => {
     expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 290 } })).toEqual([])
     expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 291 } })).toEqual([
       './files sources: 291 code lines, above the target of 290',
+    ])
+  })
+})
+
+describe('the tasks entry (ADR 0010, section 1)', () => {
+  it('M6-T25-13: refuses ./tasks above 2,200 B, and network APIs in it', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './tasks', gzip: 2_200 }),
+        bundle({ name: './tasks', gzip: 2_201, code: 'navigator.sendBeacon(u)' }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './tasks: 2201 bytes minified and gzip -9, above the target of 2200',
+      './tasks: names network APIs: sendBeacon',
+    ])
+  })
+
+  it('M6-T25-13: counts the lines of ./tasks apart, against its own budget of 250', () => {
+    expect(OWN_ENTRIES).toContain('./tasks')
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tasks': 250 } })).toEqual([])
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tasks': 251 } })).toEqual([
+      './tasks sources: 251 code lines, above the target of 250',
+    ])
+  })
+})
+
+describe('the tables entry (ADR 0010, section 1)', () => {
+  const tablesModule =
+    'node_modules/.bun/prosemirror-tables@1.8.5/node_modules/prosemirror-tables/dist/index.js'
+
+  it('M6-T26-9: refuses ./tables above 15,000 B, prosemirror-tables included', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './tables', gzip: 15_000, inputs: [tablesModule] }),
+        bundle({ name: './tables', gzip: 15_001, inputs: [tablesModule] }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './tables: 15001 bytes minified and gzip -9, above the target of 15000',
+    ])
+  })
+
+  it('M6-T26-9: refuses prosemirror-tables in any bundle but ./tables', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ inputs: [tablesModule] }),
+        bundle({ name: './markdown', inputs: [tablesModule] }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '.: contains prosemirror-tables, which only ./tables may load',
+      './markdown: contains prosemirror-tables, which only ./tables may load',
+    ])
+  })
+
+  it('M6-T26-9: counts the lines of ./tables apart, against its own budget of 760', () => {
+    expect(OWN_ENTRIES).toContain('./tables')
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 760 } })).toEqual(
+      [],
+    )
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 761 } })).toEqual([
+      './tables sources: 761 code lines, above the target of 760',
     ])
   })
 })

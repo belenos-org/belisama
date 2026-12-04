@@ -104,13 +104,14 @@ function checkSlash(definition: Definition, ids: Set<string>): void {
     if (
       (typeof entry.label !== 'string' && typeof entry.label !== 'function') ||
       typeof entry.command !== 'function' ||
+      (entry.when !== undefined && typeof entry.when !== 'function') ||
       (keywords !== undefined &&
         !(Array.isArray(keywords) && keywords.every((k) => typeof k === 'string'))) ||
       (entry.icon !== undefined && typeof entry.icon !== 'string')
     ) {
       throw refuse(
         name,
-        `the slash entry "${id}" needs a label, a command, and keywords and an icon made of strings`,
+        `the slash entry "${id}" needs a label, a command, keywords and an icon made of strings, and a function as when`,
       )
     }
     if (ids.has(id)) throw refuse(name, `the slash entry "${id}" is declared twice`)
@@ -149,6 +150,10 @@ export function register(
     checkMarkdown(definition)
     checkSlash(definition, slashIds)
     checkResources(definition)
+    const { check } = definition as { check?: unknown }
+    if (check !== undefined && (definition.kind === 'mark' || typeof check !== 'function')) {
+      throw refuse(name, 'check must be a function of a node definition')
+    }
     for (const [command, factory] of Object.entries(definition.commands ?? {})) {
       if (commands.has(command)) throw refuse(name, `the command "${command}" is declared twice`)
       commands.set(command, factory)
@@ -215,10 +220,13 @@ function checkMarkdown(definition: Definition) {
   }
   if (typeof markdown === 'object' && markdown !== null) {
     if ('parse' in markdown && 'serialize' in markdown) {
-      const { rewrite } = markdown as { rewrite?: unknown }
+      const { rewrite, enable } = markdown as { rewrite?: unknown; enable?: unknown }
       if (rewrite !== undefined && typeof rewrite !== 'function') {
         throw refuse(name, 'the rewrite of a custom Markdown mapping must be a function')
       }
+      const known = (rule: unknown) => rule === 'table' || rule === 'strikethrough'
+      if (enable !== undefined && !(Array.isArray(enable) && enable.every(known)))
+        throw refuse(name, 'a custom Markdown mapping may enable only "table" and "strikethrough"')
       return
     }
     if ('commonmark' in markdown) {
@@ -298,6 +306,7 @@ function metaFor(definition: Definition, image: ImageCheck, link: LinkCheck): Me
   return {
     markdown: definition.markdown,
     validate,
+    check: definition.kind === 'node' ? definition.check : undefined,
     checkRender(subject) {
       if (toDOM) renderChecked(definition.name, toDOM, subject, true, imageOf(definition, image))
     },

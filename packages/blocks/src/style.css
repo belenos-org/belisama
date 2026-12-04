@@ -128,4 +128,33 @@
     overflow-wrap: anywhere;
     color: var(--belisama-embed-link-color, var(--belisama-color-accent));
   }
+
+  /*
+   * A code block: monospace text that wraps by default, even inside long words, so that a phone
+   * never scrolls the page sideways (WCAG 1.4.10). `--belisama-code-wrap: pre` keeps the lines
+   * whole and scrolls the block instead; read-only, the node view then makes it a tab stop.
+   */
+  .belisama-code {
+    margin: var(--belisama-space) 0;
+    padding: calc(var(--belisama-space) * 2) calc(var(--belisama-space) * 3);
+    overflow-x: auto;
+    font-family: ui-monospace, monospace;
+    tab-size: 4;
+    white-space: var(--belisama-code-wrap, pre-wrap);
+    overflow-wrap: anywhere;
+    color: var(--belisama-code-color, var(--belisama-color-text));
+    background: var(--belisama-code-background, var(--belisama-color-raised));
+    border: 1px solid var(--belisama-code-border, var(--belisama-color-border));
+    border-radius: var(--belisama-code-radius, var(--belisama-radius));
+  }
+
+  .belisama-code > code {
+    font: inherit;
+    white-space: inherit;
+  }
+
+  .belisama-code:focus-visible {
+    outline: 2px solid var(--belisama-color-focus);
+    outline-offset: 2px;
+  }
 }

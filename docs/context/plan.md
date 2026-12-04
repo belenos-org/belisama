@@ -519,7 +519,7 @@ M5 exits when every criterion above has a green test under both runners, NFR-S1 
 
 ## M6 — block editing (approved)
 
-**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 is ready since [ADR 0009](../decisions/0009-block-manipulation.md) was accepted by the maintainer (2026-12-03, 16:08); lot 3 waits for [ADR 0010](../decisions/0010-new-blocks.md), proposed on 2026-12-03 at 23:30. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
+**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 is ready since [ADR 0009](../decisions/0009-block-manipulation.md) was accepted by the maintainer (2026-12-03, 16:08); lot 2 is closed (2026-12-04, 07:42); lot 3 is ready since [ADR 0010](../decisions/0010-new-blocks.md) was accepted by the maintainer (2026-12-04, 07:42), and implemented and accepted by the judge on 2026-12-04 (M6-T20 to M6-T29); MC-8 remains. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
 
 ### Goal
 
@@ -570,7 +570,7 @@ Close the gaps between belisama and the block editors its users compare it with,
 ### ADRs to write
 
 - **ADR 0009, block manipulation:** shortcuts (`Mod-Shift-↑` selects to the start on macOS), the headless handle state in `core`, `prosemirror-dropcursor`, the file port. **[Proposed](../decisions/0009-block-manipulation.md)** on 2026-12-03 at 08:55, revised at 09:20 after an independent review: entries `./block-actions` and `./files`, block mode instead of a node selection, Escape, Mod-Shift-arrows in block mode, Mod-Shift-d, Shift-F10; an APG menu button; a drop indicator of belisama's own instead of `prosemirror-dropcursor`; files inserted at top-level boundaries through a port. **Accepted** by the maintainer on 2026-12-03 at 16:08, its default keys approved at 16:07.
-- **ADR 0010, new blocks:** code block, task list, tables, their GFM mappings and `prosemirror-tables`. **[Proposed](../decisions/0010-new-blocks.md)** on 2026-12-03 at 23:30 after an independent review (accept with findings, all answered): `codeBlock` in `blocks`, `checked` on `list_item` with `./tasks`, GFM-only tables in `./tables` on `prosemirror-tables` 1.8.5; waits for the maintainer's acceptance and his approval of the default keys. Lot 3 tasks M6-T20 to M6-T30 are listed in its *Follow-ups*; tracked in beads under `belisama-n0q`.
+- **ADR 0010, new blocks:** code block, task list, tables, their GFM mappings and `prosemirror-tables`. **[Proposed](../decisions/0010-new-blocks.md)** on 2026-12-03 at 23:30 after an independent review (accept with findings, all answered): `codeBlock` in `blocks`, `checked` on `list_item` with `./tasks`, GFM-only tables in `./tables` on `prosemirror-tables` 1.8.5; **Accepted** by the maintainer on 2026-12-04 at 07:42, with its default keys. Lot 3 tasks M6-T20 to M6-T30 are listed in its *Follow-ups*; tracked in beads under `belisama-n0q`.
 
 ### Tasks (lot 1, `core` only, test-first; ready since 2026-12-03, 00:45)
 
@@ -622,6 +622,26 @@ From [ADR 0009](../decisions/0009-block-manipulation.md). Agent tasks change `co
 Lot 2 closes when M6-T8 to M6-T16 are green under both runners and in `ci-local`, accepted by an independent judge, and MC-7 is recorded; M6-T18 follows M3.
 
 **Lot 2 progress** (`7eba14e..`, 2026-12-03, 16:11 to 17:40; `scripts/ci-local.sh all` green at 17:36). M6-T8 (`6eb8c02`, the outer journeys on `e2e/pages/blocks-journeys.ts`) to M6-T15 integrated on `main` at `96d7c42`, then M6-T16: the demo shows the handle, the actions menu, a selection toolbar and a fake file port, with six new pre-checks in `e2e/demo.e2e.ts` (keyboard, pointer, drag, touch, selection toolbar, pasted picture with no request); the [block actions guide](../guides/block-actions.md); the budgets lowered. Counts: 1,015 tests under Bun and under Node, coverage 98.73 % of lines and 92.84 % of branches (`core/src` 98.78 % and 93.55 %), 144 end-to-end tests and 1 skipped, every lot 2 journey passing (`PENDING` empty). Sizes, minified and gzip -9: `.` 82,423 B (budget 90,000) and 2,785 code lines (target 3,000); `./block-actions` 5,033 B (budget 6,100, was 10,000) and 797 lines (900); `./files` 2,258 B (budget 2,800, was 4,000) and 240 lines (290, was 300). Decisions taken on the way: [decisions](decisions.md), 17:40. Next: the independent judge (M6-T16's last criterion), then MC-7 (M6-T17) with the maintainer.
+
+### Tasks (lot 3, test-first; ready since 2026-12-04, 07:42)
+
+From [ADR 0010](../decisions/0010-new-blocks.md). Agent tasks change `core` (`.`, `./markdown`, `./tasks`, `./tables`) and `blocks`, the demo and the end-to-end pages; each updates the package READMEs and `api/` snapshots and passes `scripts/ci-local.sh all`. Tracked in beads under the epic `belisama-n0q`.
+
+| Task | Criterion | Owner | Depends on |
+|---|---|---|---|
+| M6-T20 | Outer acceptance check: lot 3's journeys C1–C4, K1–K3, T1–T5 in `e2e/` on the CDP driver, each pending until its task lands | Agent | — |
+| M6-T21 | Core mechanisms of ADR 0010 §2: code textblocks, list keys under an isolating ancestor, `SlashEntry.when` and the cell rule, `check(node)`, `isBlockMode` and Tab in block mode, `checked` on `list_item` (split, JSON writer); first line measurement | Agent | — |
+| M6-T22 | `./markdown`: `CustomMarkdown.enable` (§5) and the task Markdown import and export (§4) | Agent | M6-T21 |
+| M6-T23 | `codeBlock()` in `blocks` (§3): node, language, Markdown, paste, keys, input rule, slash entry, node view | Agent | M6-T21 |
+| M6-T24 | `codeHighlight(highlighter)` port (§3) | Agent | M6-T23 |
+| M6-T25 | `./tasks`: node view, toggle, keys, input rules, read-only hook (§4) | Agent | M6-T21 |
+| M6-T26 | `prosemirror-tables` 1.8.5 and `./tables`: schema, `check`, Markdown, paste and HTML (§6) | Agent | M6-T21, M6-T22 |
+| M6-T27 | Tables editing: rebuilt plugin, keys, commands, slash entries, cell selections and composition, read-only region (§6) | Agent | M6-T26 |
+| M6-T28 | Demo, guides and READMEs for lot 3 | Agent | M6-T23 to M6-T27 |
+| M6-T29 | Independent judge with planted mutations; budgets lowered to the measurement plus 20 % | Agent | M6-T28 |
+| M6-T30 | MC-8 by the maintainer (§8) | Maintainer | M6-T29 |
+
+**Exit criterion.** C1–C4, K1–K3 and T1–T5 pass under `ci-local`; the judge accepts; MC-8 is recorded.
 
 **Later lots (coarse).** Lot 3: code block and task list, then tables, as [ADR 0010](../decisions/0010-new-blocks.md) proposes. Lot 4: trigger menu and attribute inspector.
 

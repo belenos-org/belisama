@@ -5,6 +5,14 @@
 export const packageName = '@belisama/blocks'
 
 export { type BlocksOptions, blocks } from './all.ts'
+export {
+  type CodeBlockOptions,
+  codeBlock,
+  codeToParagraphs,
+  setCodeBlock,
+  setCodeLanguage,
+} from './code-block.ts'
+export { codeHighlight, type Highlighter, type HighlightSpan } from './code-highlight.ts'
 export { type EmbedOptions, embed, insertEmbed, setEmbed } from './embed.ts'
 export { type FigureOptions, figure, figureNode, insertFigure, setFigure } from './figure.ts'
 export { type GalleryOptions, gallery, insertGallery } from './gallery.ts'

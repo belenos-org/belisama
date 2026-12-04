@@ -15,6 +15,7 @@ export {
   insertNode,
   type MarkDefinition,
   type MarkdownMapping,
+  type MarkdownWriterState,
   type NodeDefinition,
   type NodeViewContext,
   type NodeViewFactory,
@@ -34,7 +35,7 @@ export { parseHTML } from './html-import.ts'
 export type { NodeJSON } from './json.ts'
 export type { MenuItem, MenuState } from './menu.ts'
 export { type OutlineEntry, outline } from './outline.ts'
-export type { KeyBinding } from './plugins.ts'
+export { isBlockMode, type KeyBinding } from './plugins.ts'
 export type {
   EmbedChoice,
   EmbedPicker,

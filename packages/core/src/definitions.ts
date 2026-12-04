@@ -12,6 +12,7 @@ import type {
   ResolvedPos,
   Schema,
 } from 'prosemirror-model'
+import type { EditorState } from 'prosemirror-state'
 import { type Command, NodeSelection, Selection, type Transaction } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import type { Outcome } from './composition.ts'
@@ -24,20 +25,40 @@ export type Attrs = Readonly<Record<string, unknown>>
 export type Validator = (attrs: Attrs) => string | null
 
 /**
+ * What a custom node writer may use of prosemirror-markdown's serializer state (ADR 0010, section
+ * 5), so that an entry that may not import prosemirror-markdown can still write: `out` is the
+ * Markdown written so far, which a writer may read back and shorten after `renderInline`.
+ */
+export type MarkdownWriterState = {
+  out: string
+  write(content?: string): void
+  ensureNewLine(): void
+  closeBlock(node: Node): void
+  renderInline(parent: Node, fromBlockStart?: boolean): void
+}
+
+/**
  * A mapping onto tokens that CommonMark already produces. `parse` maps token names to
- * prosemirror-markdown parse specifications and `serialize` is its node or mark writer. They
- * are typed loosely so that the main entry needs no Markdown type; the Markdown entry reads them
- * with prosemirror-markdown's types.
+ * prosemirror-markdown parse specifications and `serialize` is its node writer, called with a
+ * `MarkdownWriterState`, or its mark writer. They are typed loosely so that the main entry needs
+ * no Markdown type; the Markdown entry reads them with prosemirror-markdown's types.
  */
 export type CustomMarkdown = {
   readonly parse: Readonly<Record<string, unknown>>
-  readonly serialize: unknown
+  readonly serialize:
+    | ((state: MarkdownWriterState, node: Node, parent: Node, index: number) => void)
+    | object
   /**
    * Rewrites markdown-it's block tokens before they are parsed, for example to turn a paragraph
    * holding one image into the tokens of a figure (ADR 0004, section 4). Rewrites run in
    * registration order, before core's own; tokens may be plain objects.
    */
   readonly rewrite?: (tokens: unknown[], context: { readonly schema: Schema }) => unknown[]
+  /**
+   * GFM rules that markdown-it should run for this editor's codec, which then has its own
+   * tokenizer (ADR 0010, section 5); raw HTML stays off.
+   */
+  readonly enable?: readonly ('table' | 'strikethrough')[]
 }
 
 /** The node and mark names of prosemirror-markdown's default CommonMark mapping. */
@@ -106,6 +127,9 @@ type Common = {
  * An entry of the slash menu (ADR 0003, section 3). `id` is unique in the editor and becomes part
  * of a DOM id; `label` is a literal or is read from the strings port; `keywords` also match the
  * query; `icon` is an id that the renderer interprets; `command` runs once `/query` is removed.
+ * `when`, if given, tells on the state where the menu opens whether the entry is listed; an entry
+ * without it is listed except where nothing up to the caret's nearest isolating ancestor can take
+ * one more block, such as a table cell that holds one paragraph (ADR 0010, section 2).
  */
 export type SlashEntry = {
   readonly id: string
@@ -113,6 +137,7 @@ export type SlashEntry = {
   readonly keywords?: readonly string[]
   readonly icon?: string
   readonly command: Command
+  readonly when?: (state: EditorState) => boolean
 }
 
 export type NodeDefinition = Common & {
@@ -129,6 +154,11 @@ export type NodeDefinition = Common & {
    * `img`); `'link'` for a link target, by the link check, or `null` for none.
    */
   readonly resources?: Readonly<Record<string, 'image' | 'link'>>
+  /**
+   * Checks the whole node, content included, wherever its attributes are validated (ADR 0010,
+   * section 2): `false` or a throw refuses it, and paste and imports keep its text.
+   */
+  readonly check?: (node: Node) => boolean
 }
 
 /** A mark type, with the same `toDOM` restriction as a node. */
@@ -169,6 +199,7 @@ export function defineMark(definition: Omit<MarkDefinition, 'kind'>): MarkDefini
 export type Meta = {
   readonly markdown: MarkdownMapping
   readonly validate: Validator | undefined
+  readonly check?: ((node: Node) => boolean) | undefined
   /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
   readonly checkRender: (subject: Node | Mark) => void
 }
@@ -196,6 +227,9 @@ export function ownRefusal(subject: Node | Mark): string | null {
   let reason: string | null
   try {
     reason = meta?.validate?.(subject.attrs) ?? null
+    if (reason === null && 'content' in subject && meta?.check?.(subject) === false) {
+      reason = 'the node fails its check'
+    }
   } catch (error) {
     reason = `the validator failed: ${(error as Error).message}`
   }

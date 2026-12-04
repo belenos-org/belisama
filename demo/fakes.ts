@@ -2,7 +2,9 @@
 // The demo's fake sources (M5-T6): a fake model that answers like one, from rules on the text it
 // is sent, and a fake recogniser that hears a phrase one word at a time. No network, no model, no
 // clock and no randomness: the page drives the recogniser from a timer, the tests call it directly.
+// Since M6-T28, a fake highlighter for the code blocks, given to `codeHighlight` (no dependency).
 // Pure functions, without the DOM, tested in scripts/test/demo-fakes.test.ts.
+import type { Highlighter, HighlightSpan } from '@belisama/blocks'
 
 /** One item of a model's answer, as `answerSchema` of `@belisama/ai` describes it. */
 export type FakeItem = {
@@ -138,3 +140,37 @@ export function fakeRecogniser(phrases: readonly string[]): FakeRecogniser {
 /** What the live region says after an action: what the editor said meanwhile, then the demo's. */
 export const announcement = (said: string, own: string | undefined): string =>
   [said, own].filter(Boolean).join(' ')
+
+/** The languages the fake highlighter knows, lower-cased. */
+const SCRIPT = new Set(['js', 'javascript', 'ts', 'typescript'])
+const KEYWORDS =
+  'as|async|await|break|case|catch|class|const|continue|default|do|else|export|extends|false|' +
+  'finally|for|from|function|if|import|in|interface|let|new|null|of|return|switch|this|throw|' +
+  'true|try|type|typeof|undefined|var|while'
+/** One token per match, by the group that matched: comments and strings first, so that they win. */
+const TOKENS = new RegExp(
+  [
+    /(?<comment>\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))/.source,
+    /(?<string>'(?:\\.|[^'\\\n])*(?:'|(?=\n)|$)|"(?:\\.|[^"\\\n])*(?:"|(?=\n)|$)|`(?:\\.|[^`\\])*(?:`|$))/
+      .source,
+    /(?<number>(?<![\w$])\d+(?:\.\d+)?(?![\w$]))/.source,
+    `(?<keyword>(?<![\\w$])(?:${KEYWORDS})(?![\\w$]))`,
+  ].join('|'),
+  'g',
+)
+
+/**
+ * A tiny highlighter for JavaScript and TypeScript, standing for a host's (lowlight, Shiki…):
+ * keywords, strings, numbers and comments, as classes `tok-<kind>` that demo.css colours with
+ * belisama's tokens. Nothing for any other language.
+ */
+export const fakeHighlighter: Highlighter = (text, language) => {
+  if (!SCRIPT.has(language.toLowerCase())) return []
+  const spans: HighlightSpan[] = []
+  for (const match of text.matchAll(TOKENS)) {
+    const kind = Object.entries(match.groups ?? {}).find(([, value]) => value !== undefined)?.[0]
+    if (kind)
+      spans.push({ from: match.index, to: match.index + match[0].length, className: `tok-${kind}` })
+  }
+  return spans
+}

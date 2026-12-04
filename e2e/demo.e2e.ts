@@ -364,31 +364,43 @@ describe('MC-2: brand and colour scheme', () => {
     text: number
     option: number
     focus: number
+    /** Lot 3 (M6-T29): a code block's text and its least contrasted token, on its background. */
+    code: number
+    token: number
+    /** A table's header text on --belisama-table-header-background. */
+    header: number
+    /** The outline of a selected cell on the cell's background (non-text, 3:1). */
+    selectedCell: number
     brand: string | null
     scheme: string
   }
-  /** WCAG contrast ratios of the editor's text, the active menu option and the focus ring. */
+  /**
+   * WCAG contrast ratios of the editor's text, the active menu option, the focus ring, a code
+   * block's text, a table's header text and the outline of the selected cells.
+   */
   const contrasts = () =>
     page.evaluate<Contrast>(`(() => {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 1
       const context = canvas.getContext('2d', { willReadFrequently: true })
-      const rgb = (css) => {
-        context.clearRect(0, 0, 1, 1)
+      /** A colour as painted over \`under\` (black by default), so that its alpha counts. */
+      const rgb = (css, under = '#000') => {
+        context.fillStyle = under
+        context.fillRect(0, 0, 1, 1)
         context.fillStyle = '#000'
         context.fillStyle = css
         context.fillRect(0, 0, 1, 1)
         return [...context.getImageData(0, 0, 1, 1).data]
       }
-      const luminance = (css) => {
-        const [r, g, b] = rgb(css).slice(0, 3).map((value) => {
+      const luminance = (css, under) => {
+        const [r, g, b] = rgb(css, under).slice(0, 3).map((value) => {
           const c = value / 255
           return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
         })
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
       }
       const ratio = (a, b) => {
-        const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m)
+        const [x, y] = [luminance(a, b), luminance(b)].sort((m, n) => n - m)
         return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100
       }
       const token = (name) => {
@@ -400,11 +412,23 @@ describe('MC-2: brand and colour scheme', () => {
         return value
       }
       const editor = getComputedStyle(document.querySelector('.belisama-editor'))
-      const option = getComputedStyle(document.querySelector('.belisama-menu-option[aria-selected=true]'))
+      const active = document.querySelector('.belisama-menu-option[aria-selected=true]')
+      const option = active && getComputedStyle(active)
+      const code = getComputedStyle(document.querySelector('.belisama-code'))
+      const tokens = [...document.querySelectorAll('.belisama-code span[class]')]
+      const header = getComputedStyle(document.querySelector('.belisama-table th'))
+      /** A cell's background: its own, painted over the editor's. */
+      const background = (cell) =>
+        'rgb(' + rgb(getComputedStyle(cell).backgroundColor, editor.backgroundColor).slice(0, 3) + ')'
+      const selected = [...document.querySelectorAll('.belisama-table .selectedCell')]
       return {
         text: ratio(editor.color, editor.backgroundColor),
-        option: ratio(option.color, option.backgroundColor),
+        option: option ? ratio(option.color, option.backgroundColor) : 0,
         focus: ratio(token('--belisama-color-focus'), token('--belisama-color-surface')),
+        code: ratio(code.color, code.backgroundColor),
+        token: Math.min(...tokens.map((span) => ratio(getComputedStyle(span).color, code.backgroundColor))),
+        header: ratio(header.color, header.backgroundColor),
+        selectedCell: selected.length === 0 ? 0 : Math.min(...selected.map((cell) => ratio(getComputedStyle(cell).outlineColor, background(cell)))),
         brand: document.documentElement.dataset.brand ?? null,
         scheme: document.documentElement.style.colorScheme,
       }
@@ -421,13 +445,18 @@ describe('MC-2: brand and colour scheme', () => {
         await page.evaluate("document.getElementById('scheme').focus()")
         await key('Home')
         for (let step = 0; step < schemeSteps; step++) await key('ArrowDown')
+        // Two selected cells, a header cell and a body cell, from the end of the last header cell.
+        await caretAfter('In this page')
+        await key('ArrowDown', ['Shift'])
+        await page.waitFor("document.querySelectorAll('.selectedCell').length === 2")
+        const { selectedCell } = await contrasts()
         await caretAfter('belisama demo')
         await page.press('End')
         await page.type(' /')
         await page.waitFor(
           "document.querySelector('.belisama-menu-option[aria-selected=true]') !== null",
         )
-        const measured = await contrasts()
+        const measured = { ...(await contrasts()), selectedCell }
         results.push(measured)
         seen.add(
           await page.evaluate<string>(
@@ -453,9 +482,38 @@ describe('MC-2: brand and colour scheme', () => {
       expect(result.text, where).toBeGreaterThanOrEqual(4.5)
       expect(result.option, where).toBeGreaterThanOrEqual(4.5)
       expect(result.focus, where).toBeGreaterThanOrEqual(3)
+      expect(result.code, where).toBeGreaterThanOrEqual(4.5)
+      expect(result.token, where).toBeGreaterThanOrEqual(4.5)
+      expect(result.header, where).toBeGreaterThanOrEqual(4.5)
+      expect(result.selectedCell, where).toBeGreaterThanOrEqual(3)
     }
     console.info(`MC-2 contrasts: ${JSON.stringify(results)}`)
     expect(allText(await json())).toContain('belisama demo\n')
+  })
+
+  it('MC-2: in forced colours, code, table headers and the selected cells keep their contrast', async () => {
+    const forced = (value: string) =>
+      page.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'forced-colors', value }],
+      })
+    await forced('active')
+    try {
+      expect(await page.evaluate("matchMedia('(forced-colors: active)').matches")).toBe(true)
+      await caretAfter('In this page')
+      await key('ArrowDown', ['Shift'])
+      await page.waitFor("document.querySelectorAll('.selectedCell').length === 2")
+      const measured = await contrasts()
+      const where = JSON.stringify(measured)
+      expect(measured.text, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.code, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.token, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.header, where).toBeGreaterThanOrEqual(4.5)
+      expect(measured.selectedCell, where).toBeGreaterThanOrEqual(3)
+      console.info(`MC-2 forced colours: ${where}`)
+    } finally {
+      await forced('none')
+      await caretAfter('belisama demo')
+    }
   })
 })
 
@@ -1684,5 +1742,179 @@ describe('M6-T16: block actions in the demo by touch (360 × 800)', () => {
     expect(await page.evaluate("document.querySelector('.block-menu').hidden")).toBe(true)
     const { scrollWidth, clientWidth } = await noHorizontalScroll()
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+  })
+})
+
+// ─── M6-T28: lot 3's blocks in the demo ───────────────────────────────────────────────────────
+
+/** Text of one text node of the code block (the highlighter splits it around its tokens). */
+const CODE = 'greet = (name'
+/** The code block's language, the tasks' states and the alignments of the table's header row. */
+const lot3 = (document: Json) => {
+  const nodes: Json[] = []
+  const walk = (node: Json) => {
+    nodes.push(node)
+    for (const child of node.content ?? []) walk(child)
+  }
+  walk(document)
+  return {
+    languages: nodes
+      .filter((node) => node.type === 'code_block')
+      .map((node) => node.attrs?.language),
+    tasks: nodes
+      .filter((node) => node.type === 'list_item')
+      .map((node) => node.attrs?.checked ?? null),
+    aligns: nodes
+      .filter((node) => node.type === 'table_header')
+      .map((node) => node.attrs?.align ?? null),
+  }
+}
+/** The text of the table cell holding the selection's anchor, or `null` outside a cell. */
+const cellText = () =>
+  page.evaluate<string | null>(
+    "getSelection().anchorNode?.parentElement?.closest('th, td')?.textContent ?? null",
+  )
+/** The text and class of each highlighted span in the editor's code blocks. */
+const highlighted = () =>
+  page.evaluate<string[][]>(
+    "[...document.querySelectorAll('.belisama-editor pre.belisama-code [class^=tok-]')].map((span) => [span.textContent, span.className])",
+  )
+
+describe('M6-T28: code block, task list and table in the demo (1280 × 800)', () => {
+  beforeAll(async () => {
+    await open()
+  })
+
+  it('M6-T28-1: the demo shows a code block with its language, a list mixing tasks and plain items, and an aligned table; the outputs hold them; no console problem', async () => {
+    const { languages, tasks, aligns } = lot3(await json())
+    expect(languages).toEqual(['ts'])
+    expect(tasks.filter((state) => state !== null)).toEqual([true, false])
+    expect(tasks.filter((state) => state === null).length).toBeGreaterThan(0)
+    expect(aligns).toEqual(['left', 'center', 'right'])
+    expect(await attribute('.belisama-editor .belisama-code-view', 'role')).toBe('group')
+    expect(await attribute('.belisama-editor .belisama-code-view', 'aria-label')).toBe('Code, ts')
+    expect(
+      await page.evaluate<number>(
+        "document.querySelectorAll('.belisama-editor ul > li[data-checked] input[type=checkbox]').length",
+      ),
+    ).toBe(2)
+    expect(await attribute('.belisama-editor .belisama-table th:last-child', 'data-align')).toBe(
+      'right',
+    )
+    const markdown = await page.evaluate<string>(
+      "document.querySelectorAll('.outputs pre')[1].textContent",
+    )
+    expect(markdown).toContain('```ts\n// Greets')
+    expect(markdown).toMatch(/^\* \[x\] /m)
+    expect(markdown).toMatch(/^\| :-- \| :-: \| --: \|$/m)
+    const html = await page.evaluate<string>(
+      "document.querySelectorAll('.outputs pre')[2].textContent",
+    )
+    expect(html).toMatch(/<pre [^>]*data-language="ts"/)
+    expect(html).toContain('<li data-checked="true">')
+    expect(html).toContain('<th scope="col" data-align="right">')
+    expect(page.foreign).toEqual([])
+    expect(page.errors).toEqual([])
+  })
+
+  it('M6-T28-2: the fake highlighter colours the code block through codeHighlight, and a line typed in it is highlighted too', async () => {
+    const spans = await highlighted()
+    expect(spans).toContainEqual(['const', 'tok-keyword'])
+    expect(spans).toContainEqual(['// Greets someone', 'tok-comment'])
+    expect(spans.some(([, name]) => name === 'tok-string')).toBe(true)
+    const keyword = await page.evaluate<string>(
+      "getComputedStyle(document.querySelector('.belisama-editor .tok-keyword')).color",
+    )
+    const text = await page.evaluate<string>(
+      "getComputedStyle(document.querySelector('.belisama-editor pre.belisama-code')).color",
+    )
+    expect(keyword).not.toBe(text)
+    await caretAfter(' greet', 'last')
+    await key('Enter')
+    await page.type('let shown = 1')
+    await until('the typed keyword highlighted', highlighted, (now) =>
+      now.some(([value, name]) => value === 'let' && name === 'tok-keyword'),
+    )
+    expect(lot3(await json()).languages).toEqual(['ts'])
+    for (let step = 0; step < 2; step++) await key('z', ['Control'])
+    expect(allText(await json())).not.toContain('let shown')
+    expect(page.errors).toEqual([])
+  })
+
+  it('M6-T28-3: the language field shows in a code block; Shift-Tab reaches it, Enter sets the language and renames the group, the focus comes back', async () => {
+    await caretAfter('Plain items')
+    expect(await page.evaluate('document.querySelector("#code-language").hidden')).toBe(true)
+    await caretAfter(CODE)
+    await page.waitFor('!document.querySelector("#code-language").hidden')
+    expect(await page.evaluate('document.querySelector("#code-language-input").value')).toBe('ts')
+    await key('Tab', ['Shift'])
+    expect(await focused()).toBe('Code language')
+    await page.evaluate('document.querySelector("#code-language-input").select()')
+    await page.type('js')
+    await key('Enter')
+    expect(lot3(await json()).languages).toEqual(['js'])
+    expect(await attribute('.belisama-editor .belisama-code-view', 'aria-label')).toBe('Code, js')
+    expect(await focused()).toBe('editor')
+    await key('z', ['Control'])
+    expect(lot3(await json()).languages).toEqual(['ts'])
+  })
+
+  it('M6-T28-4: a click on a task’s checkbox toggles it as one undo step; the caret stays where it was', async () => {
+    await caretAfter('Plain items')
+    const before = lot3(await json()).tasks
+    expect(await attribute('.belisama-editor li[data-checked="false"] input', 'aria-label')).toBe(
+      'Done: Check it by keyboard',
+    )
+    const box = '.belisama-editor li[data-checked="false"] input'
+    await page.evaluate(`document.querySelector('${box}').scrollIntoView({ block: 'center' })`)
+    await click(await page.centre(box))
+    await until(
+      'the task checked',
+      async () => lot3(await json()).tasks,
+      (tasks) => tasks.filter((state) => state === true).length === 2,
+    )
+    expect(
+      await page.evaluate(
+        'document.querySelector(".belisama-editor li[data-checked] input:not(:checked)")',
+      ),
+    ).toBe(null)
+    await caretAfter('Plain items')
+    await key('z', ['Control'])
+    expect(lot3(await json()).tasks).toEqual(before)
+    expect(page.errors).toEqual([])
+  })
+
+  it('M6-T28-5: Tab and Shift-Tab move between the table’s cells; the focus stays in the editor', async () => {
+    await caretAfter('Block')
+    expect(await cellText()).toBe('Block')
+    await key('Tab')
+    expect(await cellText()).toBe('Entry')
+    await key('Tab')
+    expect(await cellText()).toBe('In this page')
+    await key('Tab', ['Shift'])
+    expect(await cellText()).toBe('Entry')
+    expect(await focused()).toBe('editor')
+    expect(lot3(await json()).aligns).toEqual(['left', 'center', 'right'])
+  })
+})
+
+describe('M6-T28: code block and table at 320 × 640 with touch', () => {
+  it('M6-T28-6: the page never scrolls sideways; code lines wrap and the table scrolls in its own wrapper', async () => {
+    await open(320, 640, { mobile: true, touch: true })
+    const { scrollWidth, clientWidth } = await noHorizontalScroll()
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+    const code = await page.evaluate<{ scroll: number; client: number; wrap: string }>(`(() => {
+      const pre = document.querySelector('.belisama-editor pre.belisama-code')
+      return { scroll: pre.scrollWidth, client: pre.clientWidth, wrap: getComputedStyle(pre).whiteSpace }
+    })()`)
+    expect(code.wrap).toBe('pre-wrap')
+    expect(code.scroll).toBeLessThanOrEqual(code.client)
+    const table = await page.evaluate<{ overflow: string; right: number }>(`(() => {
+      const wrapper = document.querySelector('.belisama-editor .belisama-table')
+      return { overflow: getComputedStyle(wrapper).overflowX, right: wrapper.getBoundingClientRect().right }
+    })()`)
+    expect(table.overflow).toBe('auto')
+    expect(table.right).toBeLessThanOrEqual(320)
+    expect(page.errors).toEqual([])
   })
 })

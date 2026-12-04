@@ -21,6 +21,10 @@ export type BlockStrings = {
   slashQuote: string
   /** Label of the slash entry that asks the embed picker for a page. */
   slashEmbed: string
+  /** Label of the slash entry that turns the paragraph into a code block. */
+  slashCodeBlock: string
+  /** Accessible name of a code block's group, from its language (`''` when it has none). */
+  codeBlock: (language: string) => string
 }
 
 export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
@@ -33,6 +37,8 @@ export const defaultBlockStrings: Readonly<BlockStrings> = Object.freeze({
   slashGallery: 'Gallery',
   slashQuote: 'Quote with attribution',
   slashEmbed: 'Embed',
+  slashCodeBlock: 'Code block',
+  codeBlock: (language) => (language ? `Code, ${language}` : 'Code'),
 })
 
 /** The host's strings over the defaults. */

@@ -248,6 +248,7 @@ export declare function countText(doc: Node): TextCount;
 // definitions.d.ts
 import type { InputRule } from 'prosemirror-inputrules';
 import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model';
+import type { EditorState } from 'prosemirror-state';
 import { type Command } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { Outcome } from './composition.ts';
@@ -257,14 +258,26 @@ export type Attrs = Readonly<Record<string, unknown>>;
 /** Returns `null` when the attributes are valid, else a short reason. */
 export type Validator = (attrs: Attrs) => string | null;
 /**
+ * What a custom node writer may use of prosemirror-markdown's serializer state (ADR 0010, section
+ * 5), so that an entry that may not import prosemirror-markdown can still write: `out` is the
+ * Markdown written so far, which a writer may read back and shorten after `renderInline`.
+ */
+export type MarkdownWriterState = {
+    out: string;
+    write(content?: string): void;
+    ensureNewLine(): void;
+    closeBlock(node: Node): void;
+    renderInline(parent: Node, fromBlockStart?: boolean): void;
+};
+/**
  * A mapping onto tokens that CommonMark already produces. `parse` maps token names to
- * prosemirror-markdown parse specifications and `serialize` is its node or mark writer. They
- * are typed loosely so that the main entry needs no Markdown type; the Markdown entry reads them
- * with prosemirror-markdown's types.
+ * prosemirror-markdown parse specifications and `serialize` is its node writer, called with a
+ * `MarkdownWriterState`, or its mark writer. They are typed loosely so that the main entry needs
+ * no Markdown type; the Markdown entry reads them with prosemirror-markdown's types.
  */
 export type CustomMarkdown = {
     readonly parse: Readonly<Record<string, unknown>>;
-    readonly serialize: unknown;
+    readonly serialize: ((state: MarkdownWriterState, node: Node, parent: Node, index: number) => void) | object;
     /**
      * Rewrites markdown-it's block tokens before they are parsed, for example to turn a paragraph
      * holding one image into the tokens of a figure (ADR 0004, section 4). Rewrites run in
@@ -273,6 +286,11 @@ export type CustomMarkdown = {
     readonly rewrite?: (tokens: unknown[], context: {
         readonly schema: Schema;
     }) => unknown[];
+    /**
+     * GFM rules that markdown-it should run for this editor's codec, which then has its own
+     * tokenizer (ADR 0010, section 5); raw HTML stays off.
+     */
+    readonly enable?: readonly ('table' | 'strikethrough')[];
 };
 /** The node and mark names of prosemirror-markdown's default CommonMark mapping. */
 export declare const COMMONMARK_NAMES: readonly ['paragraph', 'heading', 'blockquote', 'bullet_list', 'ordered_list', 'list_item', 'horizontal_rule', 'hard_break', 'em', 'strong', 'link', 'code'];
@@ -321,6 +339,9 @@ type Common = {
  * An entry of the slash menu (ADR 0003, section 3). `id` is unique in the editor and becomes part
  * of a DOM id; `label` is a literal or is read from the strings port; `keywords` also match the
  * query; `icon` is an id that the renderer interprets; `command` runs once `/query` is removed.
+ * `when`, if given, tells on the state where the menu opens whether the entry is listed; an entry
+ * without it is listed except where nothing up to the caret's nearest isolating ancestor can take
+ * one more block, such as a table cell that holds one paragraph (ADR 0010, section 2).
  */
 export type SlashEntry = {
     readonly id: string;
@@ -328,6 +349,7 @@ export type SlashEntry = {
     readonly keywords?: readonly string[];
     readonly icon?: string;
     readonly command: Command;
+    readonly when?: (state: EditorState) => boolean;
 };
 export type NodeDefinition = Common & {
     readonly kind: 'node';
@@ -343,6 +365,11 @@ export type NodeDefinition = Common & {
      * `img`); `'link'` for a link target, by the link check, or `null` for none.
      */
     readonly resources?: Readonly<Record<string, 'image' | 'link'>>;
+    /**
+     * Checks the whole node, content included, wherever its attributes are validated (ADR 0010,
+     * section 2): `false` or a throw refuses it, and paste and imports keep its text.
+     */
+    readonly check?: (node: Node) => boolean;
 };
 /** A mark type, with the same `toDOM` restriction as a node. */
 export type MarkDefinition = Common & {
@@ -360,6 +387,7 @@ export declare function defineMark(definition: Omit<MarkDefinition, 'kind'>): Ma
 export type Meta = {
     readonly markdown: MarkdownMapping;
     readonly validate: Validator | undefined;
+    readonly check?: ((node: Node) => boolean) | undefined;
     /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
     readonly checkRender: (subject: Node | Mark) => void;
 };
@@ -653,14 +681,14 @@ export declare const renderHTML: (json: unknown, options?: HTMLOptions) => strin
 export { baseDefinitions, type SchemaOptions } from './builtins.ts';
 export type { Outcome, Settled } from './composition.ts';
 export { countText, type TextCount } from './count.ts';
-export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
+export { type Attrs, type CommandFactory, type CustomMarkdown, type Definition, defineMark, defineNode, insertBlock, insertNode, type MarkDefinition, type MarkdownMapping, type MarkdownWriterState, type NodeDefinition, type NodeViewContext, type NodeViewFactory, nodeRefusal, type SlashEntry, type Validator, } from './definitions.ts';
 export { createEditor, type Editor, type EditorOptions, type Feature, type FeatureContext, } from './editor.ts';
 export { ConfigurationError, DocumentError } from './errors.ts';
 export { parseHTML } from './html-import.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
 export { type OutlineEntry, outline } from './outline.ts';
-export type { KeyBinding } from './plugins.ts';
+export { isBlockMode, type KeyBinding } from './plugins.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
 export { type SelectionInfo, type SelectionRect, selectionInfo } from './selection-info.ts';
@@ -673,6 +701,8 @@ import type { Command, EditorState } from 'prosemirror-state';
 export declare function touchesIsolating(state: EditorState): boolean;
 /** `command`, refused when the selection touches an isolating textblock. */
 export declare const outsideIsolating: (command: Command) => Command;
+/** A list key or command, refused where `outsideList` holds or the selection is isolating. */
+export declare const inList: (command: Command) => Command;
 // json.d.ts
 import { Fragment, type Node, type Schema } from 'prosemirror-model';
 /** The JSON form of a node, as `getJSON` returns it and `setJSON` accepts it. */
@@ -694,7 +724,10 @@ export declare function documentFromJSON(schema: Schema, json: unknown): Node;
  * resources, link protocols), or throws a `DocumentError`. Where they may go is the caller's check.
  */
 export declare function fragmentFromJSON(schema: Schema, json: readonly unknown[]): Fragment;
-/** A deep copy: ProseMirror's `toJSON` shares the attribute objects of the live document. */
+/**
+ * The canonical JSON of a node, a deep copy: ProseMirror's `toJSON` shares the attribute objects
+ * of the live document.
+ */
 export declare const documentToJSON: (doc: Node) => NodeJSON;
 // markdown.d.ts
 import { type Node, type Schema } from 'prosemirror-model';
@@ -767,10 +800,12 @@ export type OutlineEntry = {
 /** Every `heading` node of the document, nested ones included, in document order. */
 export declare function outline(state: EditorState): readonly OutlineEntry[];
 // paste.d.ts
-import { Fragment, type Schema } from 'prosemirror-model';
+import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 /** Drops what fails a validator or the render check, keeping its text (paste and Markdown import). */
 export declare function clean(fragment: Fragment, schema: Schema): Fragment;
+/** The inline content of a slice's blocks, joined by `separator` or spaces, as `parent` allows it. */
+export declare function inlineFor(slice: Slice, parent: Node, schema: Schema, separator?: Node): Slice;
 export declare function cleanPaste(schema: Schema): Plugin;
 // placeholder.d.ts
 import type { Node } from 'prosemirror-model';
@@ -780,8 +815,15 @@ export declare function isEmptyDocument(doc: Node): boolean;
 export declare function placeholderPlugin(text: string): Plugin;
 // plugins.d.ts
 import type { Schema } from 'prosemirror-model';
-import { type Command, Plugin } from 'prosemirror-state';
+import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { CommandFactory, Definition } from './definitions.ts';
+/**
+ * The key of block mode's state, owned by `./block-actions` (ADR 0009, section 3): its block's
+ * position, or `null` when off. Here so that core's keys can read it (ADR 0010, section 2).
+ */
+export declare const BLOCK_MODE: PluginKey<number | null>;
+/** Whether block mode (`./block-actions`) is on in `state`. */
+export declare const isBlockMode: (state: EditorState) => boolean;
 /** What a host binds a key to: a command name, a name with its arguments, or `false`. */
 export type KeyBinding = string | readonly [string, ...unknown[]] | false;
 /** The host's keymap, checked: commands made from their names, and the keys it frees. */
@@ -808,7 +850,7 @@ export declare function hostOwns(host: HostKeys): (key: string) => boolean;
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
  * the host's keys, the features' keys (in their order), the frame's keys, the definitions' keys and
  * ProseMirror's base keys; a key the host binds or frees skips the last four, and a freed key goes
- * on to the browser.
+ * on to the browser, as Tab and Shift-Tab the host does not bind go in block mode.
  */
 export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys, features?: readonly Readonly<Record<string, Command>>[]): Plugin[];
 // ports.d.ts
@@ -1126,6 +1168,81 @@ export declare function suggestions(options?: SuggestionsOptions): Feature;
  * current one. Empty without the plugin.
  */
 export declare function suggestionsOf(state: EditorState): SuggestionInfo[];
+// tables.d.ts
+import { type NodeDefinition } from './definitions.ts';
+import type { Feature } from './editor.ts';
+/** The texts of the entry; not part of core's `Strings` (ADR 0010, section 7). */
+export type TableStrings = {
+    /** The name of a read-only table's scrolling region. */
+    readonly tableRegion: (rows: number, columns: number) => string;
+    /** Announced when a row is added (its number, from 1, the header row included) or deleted. */
+    readonly tableRowAdded: (row: number) => string;
+    readonly tableRowDeleted: string;
+    /** Announced when a column is added (its number, from 1) or deleted. */
+    readonly tableColumnAdded: (column: number) => string;
+    readonly tableColumnDeleted: string;
+    /** Announced when a table command is refused. */
+    readonly tableRefused: string;
+    /** The labels of the slash entries: "Table" where a table may go, the others in a table. */
+    readonly slashTable: string;
+    readonly slashAddRowBefore: string;
+    readonly slashAddRowAfter: string;
+    readonly slashAddColumnBefore: string;
+    readonly slashAddColumnAfter: string;
+    readonly slashDeleteRow: string;
+    readonly slashDeleteColumn: string;
+    readonly slashDeleteTable: string;
+    readonly slashAlignLeft: string;
+    readonly slashAlignCenter: string;
+    readonly slashAlignRight: string;
+    readonly slashAlignNone: string;
+};
+export type TablesOptions = {
+    /** The most rows a table may have, its header row included: 100 by default, at least 2. */
+    readonly maxRows?: number;
+    /** The most columns a table may have: 20 by default, at least 1. */
+    readonly maxColumns?: number;
+    /** Texts merged over `defaultTableStrings`. */
+    readonly strings?: Partial<TableStrings>;
+};
+/** What `tables()` gives: the definitions for `extensions`, the feature for `features`. */
+export type Tables = {
+    readonly definitions: readonly NodeDefinition[];
+    readonly feature: Feature;
+};
+export declare const defaultTableStrings: Readonly<TableStrings>;
+/**
+ * GFM tables for `createEditor({ extensions: definitions, features: [feature] })`. Throws a
+ * `ConfigurationError` for bounds that are not whole numbers (at least 2 rows and 1 column) or
+ * strings of the wrong kind.
+ */
+export declare function tables(options?: TablesOptions): Tables;
+// tasks.d.ts
+import type { Feature } from './editor.ts';
+/** The texts of the entry; not part of core's `Strings` (ADR 0010, section 7). */
+export type TaskStrings = {
+    /** The accessible name of a task's checkbox, from the text of the task's first paragraph. */
+    readonly taskCheckbox: (text: string) => string;
+    /** Announced when a toggle checks a task, and when it unchecks one. */
+    readonly taskDone: string;
+    readonly taskNotDone: string;
+};
+export type TasksOptions = {
+    /** Texts merged over `defaultTaskStrings`. */
+    readonly strings?: Partial<TaskStrings>;
+    /**
+     * In read-only mode, makes the checkboxes enabled tab stops: a toggle calls this with the task's
+     * index in document order (from 0) and the state asked for, and changes nothing. After the next
+     * `setJSON`, focus returns to the checkbox of the same index, or to the editor.
+     */
+    readonly onReadOnlyToggle?: (index: number, checked: boolean) => void;
+};
+export declare const defaultTaskStrings: Readonly<TaskStrings>;
+/**
+ * The tasks feature for `createEditor({ features })`. Throws a `ConfigurationError` for strings
+ * of the wrong kind or an `onReadOnlyToggle` that is not a function.
+ */
+export declare function tasksFeature(options?: TasksOptions): Feature;
 // urls.d.ts
 /** Whether a link may point to a URL. */
 export type LinkCheck = (url: unknown) => url is string;

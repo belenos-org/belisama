@@ -56,5 +56,16 @@ export function fragmentFromJSON(schema: Schema, json: readonly unknown[]): Frag
   return fragment
 }
 
-/** A deep copy: ProseMirror's `toJSON` shares the attribute objects of the live document. */
-export const documentToJSON = (doc: Node): NodeJSON => structuredClone(doc.toJSON()) as NodeJSON
+/** Omits a plain list item's `checked: null`, its only attribute (ADR 0010, section 2). */
+function canonical(json: NodeJSON): NodeJSON {
+  json.content?.forEach(canonical)
+  if (json.type === 'list_item' && json.attrs?.checked === null) delete json.attrs
+  return json
+}
+
+/**
+ * The canonical JSON of a node, a deep copy: ProseMirror's `toJSON` shares the attribute objects
+ * of the live document.
+ */
+export const documentToJSON = (doc: Node): NodeJSON =>
+  canonical(structuredClone(doc.toJSON()) as NodeJSON)

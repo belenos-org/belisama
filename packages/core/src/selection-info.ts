@@ -3,7 +3,7 @@
 // from the editor's state and DOM without dispatching anything, so it is safe during a
 // composition. Focus is not part of it: the host hides its toolbar on its own `focusout`.
 import type { Mark } from 'prosemirror-model'
-import { type EditorState, NodeSelection } from 'prosemirror-state'
+import { type EditorState, NodeSelection, type Selection } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import type { Editor } from './editor.ts'
 
@@ -54,6 +54,12 @@ const copy = (box: DOMRect): SelectionRect => ({
   height: box.height,
 })
 
+/** From the start of a selection's first range to the end of its last: all of a cell selection. */
+const span = ({ ranges }: Selection) => ({
+  from: Math.min(...ranges.map((range) => range.$from.pos)),
+  to: Math.max(...ranges.map((range) => range.$to.pos)),
+})
+
 /** A node selection's DOM box, or the box of a DOM Range over a text range (its real lines). */
 function rectOf(view: EditorView): SelectionRect | null {
   const { selection } = view.state
@@ -62,8 +68,9 @@ function rectOf(view: EditorView): SelectionRect | null {
     const dom = view.nodeDOM(selection.from)
     return dom?.nodeType === 1 ? copy((dom as Element).getBoundingClientRect()) : null
   }
-  const start = view.domAtPos(selection.from, 1)
-  const end = view.domAtPos(selection.to, -1)
+  const { from, to } = span(selection)
+  const start = view.domAtPos(from, 1)
+  const end = view.domAtPos(to, -1)
   const range = view.dom.ownerDocument.createRange()
   range.setStart(start.node, start.offset)
   range.setEnd(end.node, end.offset)
@@ -82,8 +89,7 @@ export function selectionInfo(editor: Editor): SelectionInfo {
   const href = marks.find((mark) => mark.type.name === 'link')?.attrs.href
   return {
     empty: selection.empty,
-    from: selection.from,
-    to: selection.to,
+    ...span(selection),
     rect: rectOf(view),
     marks: marks.map((mark) => mark.type.name),
     link: typeof href === 'string' ? href : null,

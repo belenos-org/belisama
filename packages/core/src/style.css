@@ -32,7 +32,7 @@
   /*
    * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
    * host can redefine them for a brand or a scheme on any element around the editor. Component
-   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`) are not declared: rules read them with the
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`, `--belisama-table-*`) are not declared: rules read them with the
    * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
    */
   :root {
@@ -56,6 +56,10 @@
     --belisama-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.16);
     /* Target size of belisama's controls (D-8): 44 CSS pixels; a host may lower it to 24. */
     --belisama-target-size: 44px;
+    /* The checkbox of a task item (ADR 0010, section 4): the size of the text. */
+    --belisama-task-box: 1em;
+    /* Code blocks of @belisama/blocks (ADR 0010, section 3): lines wrap; `pre` scrolls instead. */
+    --belisama-code-wrap: pre-wrap;
   }
 
   /* Browsers without light-dark() (before Chrome 123, Firefox 120 and Safari 17.5) keep the light
@@ -368,6 +372,102 @@
     font-style: italic;
   }
 
+  /*
+   * A task item (ADR 0010, section 4): its disabled checkbox hangs before the text, where the list
+   * marker would be, aligned on the first line's baseline; it adds no height to the line.
+   */
+  li[data-checked] {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    list-style: none;
+  }
+
+  /*
+   * With @belisama/core/tasks the checkbox is enabled: the wrapper is its hit area, the target size
+   * (D-8, WCAG 2.5.8) high, through padding taken back by a negative margin, so that neither the
+   * line's height nor the text's place changes; at the end it covers the gap before the text.
+   */
+  li[data-checked] > .belisama-task {
+    flex: none;
+    padding-block: max(0px, calc((var(--belisama-target-size) - var(--belisama-task-box)) / 2));
+    margin-block: min(0px, calc((var(--belisama-task-box) - var(--belisama-target-size)) / 2));
+    padding-inline: max(0px, calc((var(--belisama-target-size) - var(--belisama-task-box)) / 2))
+      0.5em;
+    margin-inline: calc(
+        -0.5em -
+        var(--belisama-task-box) -
+        max(0px, calc((var(--belisama-target-size) - var(--belisama-task-box)) / 2))
+      )
+      -0.5em;
+  }
+
+  li[data-checked] > .belisama-task > input {
+    inline-size: var(--belisama-task-box);
+    block-size: var(--belisama-task-box);
+    margin: 0;
+  }
+
+  li[data-checked] > .belisama-task > input:enabled {
+    cursor: pointer;
+  }
+
+  li[data-checked] > div {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  /*
+   * A table (@belisama/core/tables, ADR 0010, section 6): its wrapper scrolls a table wider than
+   * the column (WCAG 1.4.10 lets tables scroll); alignment comes from data-align, never from style.
+   * prosemirror-tables marks the cells of a cell selection with `selectedCell`: an outline, so that
+   * the text keeps its contrast.
+   */
+  .belisama-table {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  .belisama-table > table {
+    border-collapse: collapse;
+  }
+
+  .belisama-table th,
+  .belisama-table td {
+    position: relative;
+    border: 1px solid var(--belisama-table-border, var(--belisama-color-border));
+    padding: var(--belisama-space) calc(2 * var(--belisama-space));
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .belisama-table th {
+    background: var(--belisama-table-header-background, var(--belisama-color-raised));
+    font-weight: bold;
+  }
+
+  .belisama-table th > p,
+  .belisama-table td > p {
+    margin-block: 0;
+  }
+
+  .belisama-table [data-align="left"] {
+    text-align: left;
+  }
+
+  .belisama-table [data-align="center"] {
+    text-align: center;
+  }
+
+  .belisama-table [data-align="right"] {
+    text-align: right;
+  }
+
+  .belisama-table .selectedCell {
+    outline: 2px solid var(--belisama-table-cell-selected, var(--belisama-color-selection));
+    outline-offset: -2px;
+  }
+
   /* Forced colours drop backgrounds and recolour text: the lines stay, in system colours. */
   @media (forced-colors: active) {
     .belisama-suggestion-deleted {
@@ -380,6 +480,10 @@
     }
 
     .belisama-suggestion-current {
+      outline-color: Highlight;
+    }
+
+    .belisama-table .selectedCell {
       outline-color: Highlight;
     }
   }

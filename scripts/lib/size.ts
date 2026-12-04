@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
 // Size, line and bundle-content rules of core (ADR 0002, section 5; M1 specification NFR-2,
-// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1 to NFR-S3, FR-SU24, FR-D7; ADR 0008: NFR-VU1). Pure functions; scripts/check-size.ts measures and calls them.
+// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1 to NFR-S3, FR-SU24, FR-D7; ADR 0008: NFR-VU1; ADR 0010 section 1). Pure functions; scripts/check-size.ts measures and calls them.
 
 export type SizeReport = {
   /** One bundle per JavaScript entry of core, plus `. + ./markdown` when both exist. */
@@ -34,6 +34,13 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   './block-actions': 6_100,
   /** Measured the same way (ADR 0009, section 7): 2,258 B on 2026-12-03, plus 20 %. */
   './files': 2_800,
+  /** Measured the same way (ADR 0010, section 1): 1,823 B on 2026-12-04 at lot 3's exit, plus 20 %. */
+  './tasks': 2_200,
+  /**
+   * With prosemirror-tables, measured the same way (ADR 0010, section 1): 13,546 B on 2026-12-04;
+   * plus 20 % is above the ceiling, which stays.
+   */
+  './tables': 15_000,
 }
 /** Code lines of core at the M1 exit (ADR 0002, section 5), for the modules of its existing entries. */
 export const LINE_TARGET = 3_000
@@ -48,6 +55,13 @@ export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
   './block-actions': 900,
   /** 240 lines on 2026-12-03, plus 20 %, rounded up to the next 10. */
   './files': 290,
+  /** 202 lines on 2026-12-04, plus 20 % (243), rounded up to the next 10 (ADR 0010, section 1). */
+  './tasks': 250,
+  /**
+   * 718 lines on 2026-12-04 against a ceiling of 600 set before measurement: raised to 760 by the
+   * maintainer (2026-12-04, 10:12), who weighs load time and Core Web Vitals above line counts.
+   */
+  './tables': 760,
 }
 export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 
@@ -56,6 +70,8 @@ const ENTRY_MODULES: Readonly<Record<string, string>> = {
   'prosemirror-markdown': './markdown',
   'markdown-it': './markdown',
   'prosemirror-changeset': './suggestions',
+  /** ADR 0010, section 1. */
+  'prosemirror-tables': './tables',
 }
 /** The one bundle that may load `@lugos/*` (ADR 0005, amendment 11). */
 const LUGOS_ENTRY = '@belisama/ai ./lugos'

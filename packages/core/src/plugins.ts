@@ -7,7 +7,7 @@ import { history, redo, undo } from 'prosemirror-history'
 import { type InputRule, inputRules, undoInputRule } from 'prosemirror-inputrules'
 import { keydownHandler } from 'prosemirror-keymap'
 import type { Schema } from 'prosemirror-model'
-import { type Command, Plugin } from 'prosemirror-state'
+import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import type { CommandFactory, Definition } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
@@ -20,6 +20,15 @@ const FRAME_KEYS: Readonly<Record<string, Command>> = {
   'Mod-y': redo,
   Backspace: undoInputRule,
 }
+
+/**
+ * The key of block mode's state, owned by `./block-actions` (ADR 0009, section 3): its block's
+ * position, or `null` when off. Here so that core's keys can read it (ADR 0010, section 2).
+ */
+export const BLOCK_MODE = new PluginKey<number | null>('belisama-block-actions')
+
+/** Whether block mode (`./block-actions`) is on in `state`. */
+export const isBlockMode = (state: EditorState) => (BLOCK_MODE.getState(state) ?? null) !== null
 
 /** What a host binds a key to: a command name, a name with its arguments, or `false`. */
 export type KeyBinding = string | readonly [string, ...unknown[]] | false
@@ -113,7 +122,7 @@ export function hostOwns(host: HostKeys): (key: string) => boolean {
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
  * the host's keys, the features' keys (in their order), the frame's keys, the definitions' keys and
  * ProseMirror's base keys; a key the host binds or frees skips the last four, and a freed key goes
- * on to the browser.
+ * on to the browser, as Tab and Shift-Tab the host does not bind go in block mode.
  */
 export function pluginsOf(
   schema: Schema,
@@ -151,6 +160,8 @@ export function pluginsOf(
       handleKeyDown: (view, event) => {
         if (event.isComposing || event.keyCode === 229 || view.composing) return false
         if (hosted(view, event)) return true
+        // In block mode, Tab and Shift-Tab go to the browser: Escape then Tab leaves the editor.
+        if (event.key === 'Tab' && isBlockMode(view.state)) return false
         return !freed(view, event) && handlers.some((handler) => handler(view, event))
       },
     },

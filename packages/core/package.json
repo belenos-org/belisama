@@ -46,6 +46,14 @@
       "types": "./dist/files.d.ts",
       "default": "./dist/files.js"
     },
+    "./tasks": {
+      "types": "./dist/tasks.d.ts",
+      "default": "./dist/tasks.js"
+    },
+    "./tables": {
+      "types": "./dist/tables.d.ts",
+      "default": "./dist/tables.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [
@@ -67,6 +75,7 @@
     "prosemirror-model": "^1.25.13",
     "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
+    "prosemirror-tables": "^1.8.5",
     "prosemirror-transform": "^1.12.7",
     "prosemirror-view": "^1.44.0"
   }

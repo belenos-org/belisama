@@ -344,6 +344,54 @@ summary:focus-visible {
   outline-offset: 4px;
 }
 
+/* Lot 3 (M6-T28): the code block, task items and tables keep belisama's own spacing; the demo's
+   content rules above would otherwise reach their inner code and paragraphs. */
+.surface pre.belisama-code > code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+}
+
+.surface pre.belisama-code {
+  font-family: var(--demo-font-mono);
+  font-size: 0.875rem;
+}
+
+.surface .belisama-table :is(th, td) > p {
+  margin: 0;
+}
+
+.surface li[data-checked] > div > p {
+  margin: 0.2em 0;
+}
+
+/* The fake highlighter's classes (fakes.ts), coloured with belisama's semantic tokens, so that
+   every brand and scheme keeps them at AA contrast on the code background (raised). */
+.surface .tok-keyword {
+  color: var(--belisama-color-accent);
+  font-weight: 600;
+}
+
+.surface .tok-string {
+  color: var(--belisama-color-inserted);
+}
+
+.surface .tok-number {
+  color: var(--belisama-color-deleted);
+}
+
+.surface .tok-comment {
+  color: var(--belisama-color-muted);
+  font-style: italic;
+}
+
+@media (forced-colors: active) {
+  .surface :is(.tok-keyword, .tok-string, .tok-number, .tok-comment) {
+    color: CanvasText;
+  }
+}
+
 .surface .test-block-view {
   margin: 0 0 0.9em;
   padding: var(--space-3) var(--space-4);
