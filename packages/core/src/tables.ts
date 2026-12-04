@@ -206,17 +206,16 @@ function layout(table: Element, maxRows: number, maxColumns: number): (Element |
 
 /**
  * A GFM table in Markdown: header row, delimiter row from the header cells' alignment, body rows,
- * one line per cell (ADR 0010, section 5). Each cell is rendered by the serializer and read back,
- * on a stand-in for the Markdown before the table (belisama-xgb): its last character and the
- * backslashes before that, all the serializer reads of `out` (`!out`, and the backslashes before a
- * `!`). So each cell costs its own length, not that of the document, and the output is unchanged.
+ * one line per cell (ADR 0010, section 5). Each cell's segments (its text between hard breaks) are
+ * rendered by the serializer on their own, after a space, as they stand in the line after `| ` or a
+ * space, and only their own text is read back (belisama-xgb). So each cell costs its own length,
+ * not that of the document, and a `!` that ends the previous cell or segment can never glue to a
+ * link of this one into an image (belisama-d2c): the serializer escapes a `!` before a link only
+ * when it reads it last in its output.
  */
 function writeTable(state: MarkdownWriterState, table: Node): void {
   state.write() // pending blank lines and the indentation of an enclosing list or quote
   const before = state.out
-  let end = before.length
-  while (end > 0 && before[end - 1] === '\\') end--
-  const tail = before.slice(Math.max(0, end - 1))
   /** The cell as rendered: hard breaks as spaces, trimmed, `|` escaped (code spans too). */
   const cellMarkdown = (cell: Node): string => {
     const paragraph = cell.firstChild as Node
@@ -231,9 +230,11 @@ function writeTable(state: MarkdownWriterState, table: Node): void {
     })
     return segments
       .map((segment) => {
-        state.out = tail
+        state.out = ''
+        state.write(' ') // after the indentation, if any: what the serializer reads last is a space
+        const start = state.out.length
         state.renderInline(paragraph.copy(Fragment.from(segment)))
-        return state.out.slice(tail.length)
+        return state.out.slice(start)
       })
       .join(' ')
       .trim()
