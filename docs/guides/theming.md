@@ -44,6 +44,28 @@ Component tokens (`--belisama-menu-*`, `--belisama-active-*`) are not declared b
 }
 ```
 
+## Code blocks, tasks and tables
+
+The blocks of [Code blocks, task lists and tables](code-tasks-tables.md) read these tokens, each with a semantic token as fallback:
+
+| Token | Kind | Default | Used for |
+|---|---|---|---|
+| `--belisama-code-wrap` | semantic | `pre-wrap` | How a code block's lines wrap; `pre` keeps them whole and scrolls the block (read-only, it becomes a tab stop) |
+| `--belisama-code-background`, `--belisama-code-color`, `--belisama-code-border`, `--belisama-code-radius` | component (`@belisama/blocks`) | raised, text, border, radius | The code block |
+| `--belisama-task-box` | semantic | `1em` | The size of a task's checkbox; its hit area is `--belisama-target-size` |
+| `--belisama-table-border`, `--belisama-table-header-background`, `--belisama-table-cell-selected` | component | border, raised, selection | Cell borders, the header row, the outline of selected cells |
+
+Syntax colours are not belisama's: your highlighter gives class names and your stylesheet colours them. Read the semantic tokens there too, so that every brand and scheme keeps the contrast on the code background, and keep the text readable in forced colours:
+
+```css
+.article-editor .hljs-keyword { color: var(--belisama-color-accent); }
+.article-editor .hljs-string { color: var(--belisama-color-inserted); }
+.article-editor .hljs-comment { color: var(--belisama-color-muted); font-style: italic; }
+@media (forced-colors: active) {
+  .article-editor [class^="hljs-"] { color: CanvasText; }
+}
+```
+
 ## Touch targets
 
 `--belisama-target-size` (default `44px`) is the minimum **height** of the controls belisama styles, such as slash-menu options and the figure's fields; their width follows their content and container, so give your menu renderer's options a width of at least the same value if they can be narrow. You may lower it to `24px`, the WCAG 2.2 AA minimum, under your own responsibility; your toolbar and dialogs should follow the same token so that the page stays consistent.
