@@ -519,7 +519,7 @@ M5 exits when every criterion above has a green test under both runners, NFR-S1 
 
 ## M6 — block editing (approved)
 
-**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 is ready since [ADR 0009](../decisions/0009-block-manipulation.md) was accepted by the maintainer (2026-12-03, 16:08); lot 2 is closed (2026-12-04, 07:42); lot 3 is ready since [ADR 0010](../decisions/0010-new-blocks.md) was accepted by the maintainer (2026-12-04, 07:42), and implemented and accepted by the judge on 2026-12-04 (M6-T20 to M6-T29); MC-8 passed on 2026-12-04 at 16:33 ([evidence](../reports/manual-checks.md#evidence)); the lot's closure is the maintainer's. Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
+**Status: approved** by the maintainer on 2026-12-03 at 00:45 ("approuvé"); proposed at 00:15 by the agent, at his request of 2026-12-02 at 23:49 ("quels modules manquent, que devons-nous améliorer, quelle planification"). Lot 1 is closed (2026-12-03, 04:46); lot 2 is ready since [ADR 0009](../decisions/0009-block-manipulation.md) was accepted by the maintainer (2026-12-03, 16:08); lot 2 is closed (2026-12-04, 07:42); lot 3 is ready since [ADR 0010](../decisions/0010-new-blocks.md) was accepted by the maintainer (2026-12-04, 07:42), and implemented and accepted by the judge on 2026-12-04 (M6-T20 to M6-T29); MC-8 passed on 2026-12-04 at 16:33 ([evidence](../reports/manual-checks.md#evidence)); lot 3 closed by the maintainer the same day (epic `belisama-n0q`). Record: [decisions](decisions.md), 2026-12-03 00:09 to 00:15.
 
 ### Goal
 
