@@ -129,6 +129,11 @@ export type NodeDefinition = Common & {
    * `img`); `'link'` for a link target, by the link check, or `null` for none.
    */
   readonly resources?: Readonly<Record<string, 'image' | 'link'>>
+  /**
+   * Checks the whole node, content included, wherever its attributes are validated (ADR 0010,
+   * section 2): `false` or a throw refuses it, and paste and imports keep its text.
+   */
+  readonly check?: (node: Node) => boolean
 }
 
 /** A mark type, with the same `toDOM` restriction as a node. */
@@ -169,6 +174,7 @@ export function defineMark(definition: Omit<MarkDefinition, 'kind'>): MarkDefini
 export type Meta = {
   readonly markdown: MarkdownMapping
   readonly validate: Validator | undefined
+  readonly check?: ((node: Node) => boolean) | undefined
   /** Renders the node or mark and checks the output; throws a configuration error naming the type. */
   readonly checkRender: (subject: Node | Mark) => void
 }
@@ -196,6 +202,9 @@ export function ownRefusal(subject: Node | Mark): string | null {
   let reason: string | null
   try {
     reason = meta?.validate?.(subject.attrs) ?? null
+    if (reason === null && 'content' in subject && meta?.check?.(subject) === false) {
+      reason = 'the node fails its check'
+    }
   } catch (error) {
     reason = `the validator failed: ${(error as Error).message}`
   }

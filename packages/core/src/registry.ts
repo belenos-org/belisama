@@ -149,6 +149,10 @@ export function register(
     checkMarkdown(definition)
     checkSlash(definition, slashIds)
     checkResources(definition)
+    const { check } = definition as { check?: unknown }
+    if (check !== undefined && (definition.kind === 'mark' || typeof check !== 'function')) {
+      throw refuse(name, 'check must be a function of a node definition')
+    }
     for (const [command, factory] of Object.entries(definition.commands ?? {})) {
       if (commands.has(command)) throw refuse(name, `the command "${command}" is declared twice`)
       commands.set(command, factory)
@@ -298,6 +302,7 @@ function metaFor(definition: Definition, image: ImageCheck, link: LinkCheck): Me
   return {
     markdown: definition.markdown,
     validate,
+    check: definition.kind === 'node' ? definition.check : undefined,
     checkRender(subject) {
       if (toDOM) renderChecked(definition.name, toDOM, subject, true, imageOf(definition, image))
     },
