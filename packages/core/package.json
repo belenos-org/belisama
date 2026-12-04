@@ -46,6 +46,10 @@
       "types": "./dist/files.d.ts",
       "default": "./dist/files.js"
     },
+    "./tasks": {
+      "types": "./dist/tasks.d.ts",
+      "default": "./dist/tasks.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [

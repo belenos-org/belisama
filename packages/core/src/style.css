@@ -381,15 +381,33 @@
     list-style: none;
   }
 
+  /*
+   * With @belisama/core/tasks the checkbox is enabled: the wrapper is its hit area, the target size
+   * (D-8, WCAG 2.5.8) high, through padding taken back by a negative margin, so that neither the
+   * line's height nor the text's place changes; at the end it covers the gap before the text.
+   */
   li[data-checked] > .belisama-task {
     flex: none;
-    margin-inline-start: calc(-0.5em - var(--belisama-task-box));
+    padding-block: max(0px, calc((var(--belisama-target-size) - var(--belisama-task-box)) / 2));
+    margin-block: min(0px, calc((var(--belisama-task-box) - var(--belisama-target-size)) / 2));
+    padding-inline: max(0px, calc((var(--belisama-target-size) - var(--belisama-task-box)) / 2))
+      0.5em;
+    margin-inline: calc(
+        -0.5em -
+        var(--belisama-task-box) -
+        max(0px, calc((var(--belisama-target-size) - var(--belisama-task-box)) / 2))
+      )
+      -0.5em;
   }
 
   li[data-checked] > .belisama-task > input {
     inline-size: var(--belisama-task-box);
     block-size: var(--belisama-task-box);
     margin: 0;
+  }
+
+  li[data-checked] > .belisama-task > input:enabled {
+    cursor: pointer;
   }
 
   li[data-checked] > div {
