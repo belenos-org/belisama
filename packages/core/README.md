@@ -247,6 +247,24 @@ const codec = markdownCodec(schema) // parse and serialize without an editor
 | `setMarkdown(editor, markdown)` | function | Replaces the document through `setJSON`: validated, queued during a composition, not an undoable step. Returns an `Outcome`. |
 | `markdownCodec(schema)`, `MarkdownCodec` | function, type | `parse(markdown)` gives a checked document and never throws for Markdown input; `serialize(doc)` gives CommonMark. |
 
+Loading Markdown on demand: this entry is the heaviest one, about 47 KiB gzipped (`markdown-it`, its HTML entity table and `prosemirror-markdown`), which measured about +230 ms of LCP on a slow-4G mobile profile when it is in the first bundle ([performance report](https://github.com/belenos-org/belisama/blob/main/docs/reports/performance.md#2-markdown-where-the-47-kib-and-the-268-ms-go)). A host that needs Markdown only on a user's action can load it then, with a dynamic `import()` that its bundler splits into a chunk served from the host's own origin. The cost moves to the first use: about 230 ms to download and 25 ms to parse on that profile. This is host code: core itself performs no network request and never imports anything remotely.
+
+<!-- example-prelude
+import type { Editor } from '@belisama/core'
+declare const editor: Editor
+declare const exportButton: HTMLButtonElement
+declare const output: HTMLTextAreaElement
+-->
+```ts
+// The bundler puts ./markdown in its own chunk, fetched on the first click only.
+const loadMarkdown = () => import('@belisama/core/markdown')
+
+exportButton.addEventListener('click', async () => {
+  const { getMarkdown } = await loadMarkdown()
+  output.value = getMarkdown(editor)
+})
+```
+
 Mapping, per definition:
 
 - Built-ins use prosemirror-markdown's CommonMark mapping: `#` headings, `>` quotes, `*` and `1.` lists, `---` rules, a backslash before a hard break, `*em*`, `**strong**`, `` `code` `` and `[text](href "title")`.

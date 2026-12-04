@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: CECILL-C
-// The demo page, for the manual criteria MC-1 and MC-2 (M1), MC-3 (M2) and MC-4 (M5), built by atomic design
-// (maintainer's decision of 2026-11-30, 10:17): atoms.ts, molecules.ts and organisms.ts, assembled
-// here into the page template. It is a host of core and blocks through their public entries only
-// (M2-T9): the sample block, the four blocks with fake pickers and a placeholder embed policy
-// (media.ts); the document is shown as JSON, Markdown and server HTML. Plain DOM (D-6: the menu
-// renderer stays in the demo). Since M5-T6, the suggestion and dictation panels (review.ts), fed by
-// fake sources (fakes.ts). Since M6-T16, the block actions (ADR 0009): a block handle with its
-// actions menu and a selection toolbar (organisms.ts), and a fake file port for dropped or pasted
-// pictures (media.ts). Since M6-T28, lot 3 (ADR 0010): the code block of `blocks()` coloured by a
-// fake highlighter (fakes.ts) through `codeHighlight`, with a language field (organisms.ts), the
-// task list of `./tasks` and the tables of `./tables`. Offline: no request leaves the page.
+// The demo page, for the manual criteria MC-1 and MC-2 (M1), MC-3 (M2) and MC-4 (M5), built by
+// atomic design (maintainer's decision of 2026-11-30, 10:17): atoms.ts, molecules.ts and
+// organisms.ts, assembled here into the page template. It is a host of core and blocks through
+// their public entries only (M2-T9): the sample block, the four blocks with fake pickers and a
+// placeholder embed policy (media.ts); the document is shown as JSON, Markdown and server HTML,
+// built while their panel is open (outputs.ts). Plain DOM (D-6: the menu renderer stays in the
+// demo). Since M5-T6, the suggestion and dictation panels (review.ts), fed by fake sources
+// (fakes.ts). Since M6-T16, the block actions (ADR 0009): a block handle with its actions menu and
+// a selection toolbar (organisms.ts), and a fake file port for dropped or pasted pictures
+// (media.ts). Since M6-T28, lot 3 (ADR 0010): the code block of `blocks()` coloured by a fake
+// highlighter (fakes.ts) through `codeHighlight`, with a language field (organisms.ts), the task
+// list of `./tasks` and the tables of `./tables`. Offline: no request leaves the page.
 import { blocks, codeHighlight } from '@belisama/blocks'
 import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
 import {
@@ -44,6 +45,7 @@ import {
   selectionToolbar,
   slashMenu,
 } from './organisms.ts'
+import { type OutputView, outputs as outputPanels } from './outputs.ts'
 import { dictationPanel, type Panel, speaker, suggestionKeys, suggestionPanel } from './review.ts'
 import { sampleBlock } from './sample-block.ts'
 
@@ -256,27 +258,38 @@ const outputs = document.createElement('section')
 outputs.className = 'outputs'
 outputs.setAttribute('aria-label', 'Document')
 
-const panels = (['JSON', 'Markdown', 'HTML'] as const).map((name) => {
+// The outputs are built only while their panel is open, and follow the typing after a pause
+// (outputs.ts): building them on every change was most of the cost of a key (beads belisama-i43).
+const panels = (['JSON', 'Markdown', 'HTML'] as const).map((name): OutputView => {
   const details = document.createElement('details')
   const summary = document.createElement('summary')
   summary.textContent = name
   const pre = document.createElement('pre')
   details.append(summary, pre)
   outputs.append(details)
-  return { name, pre }
+  details.addEventListener('toggle', () => {
+    if (details.open) shown.flush()
+  })
+  return {
+    name,
+    get open() {
+      return details.open
+    },
+    // The old text stays until the next refresh; aria-busy says that it is behind the document.
+    stale: () => pre.setAttribute('aria-busy', 'true'),
+    show: (text) => {
+      pre.textContent = text
+      pre.removeAttribute('aria-busy')
+    },
+  }
 })
 
-function showOutputs(current: Editor): void {
-  const json = current.getJSON()
-  for (const { name, pre } of panels) {
-    pre.textContent =
-      name === 'JSON'
-        ? JSON.stringify(json, null, 2)
-        : name === 'Markdown'
-          ? getMarkdown(current)
-          : renderHTML(json, { extensions })
-  }
-}
+const shown = outputPanels(panels, (name) => {
+  if (!editor) return ''
+  if (name === 'Markdown') return getMarkdown(editor)
+  const json = editor.getJSON()
+  return name === 'JSON' ? JSON.stringify(json, null, 2) : renderHTML(json, { extensions })
+})
 
 // Manual check MC-1 (composition): a programmatic command that fires during a composition is
 // queued, and runs once the composition ends.
@@ -330,7 +343,7 @@ editor = createEditor({
     status.textContent = `${name}: ${outcome} after the composition`
     for (const panel of review) panel.settled?.(name, outcome)
   },
-  onChange: showOutputs,
+  onChange: () => shown.changed(),
   // The toolbar and the panels follow every state, selection moves included (ADR 0008, section 4).
   onUpdate: () => {
     toolbar?.update()
@@ -351,7 +364,9 @@ reviewArea.className = 'review'
 reviewArea.append(suggestionReview.element, dictating.element)
 suggestionKeys(editor, refresh)
 app.append(header, bar, mount, floats, layer, reviewArea, checks, outputs)
-showOutputs(editor)
+shown.flush()
+// Leaving the editor brings the open panels up to date at once.
+editor.view.dom.addEventListener('blur', shown.flush)
 toolbar.update()
 refresh()
 // The suggestion panel skips its updates during a composition (review.ts); the state reported last

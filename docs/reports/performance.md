@@ -250,6 +250,53 @@ Proposed, not implemented:
 3. **Keep `perf` (and `--trace`, `--profile`, `--coverage`) non-gating.** Its timings depend on the host: the INP medians move by one Event Timing step (8 ms) between passes, and the LCP spread is 1–6 %. Run it before a release, or when a change touches typing or loading, on the same machine. Compare it with the committed report through `--json`. Flag LCP changes above 5 % and INP changes above 16 ms (two Event Timing steps) for a human to look at. A gating check on time in a shared container would be flaky. A gating check on coverage bytes (*ran at load*) would be deterministic, but it is tied to the minifier and to Chromium's version, and it adds little over the byte budgets.
 4. **No new dependency.** `size-limit` (MIT) would bring nothing that `check-size.ts` lacks: bundling, gzip and budgets per entry are already there, in pinned containers and without a dependency. Its `@size-limit/time` plugin estimates run time in a headless Chrome that it downloads, which breaks the offline gates and gives less than the `perf` stage. Lighthouse CI likewise needs its own Chrome and a server, for numbers that `perf` already gives.
 
+### After the demo changes (2026-12-04)
+
+Written by the agent on 2026-12-04 (beads `belisama-i43`, branch `opt-demo`). Options 1, 2 and 4 of the table above are done; the library's code did not change.
+
+- **Option 1.** The demo builds an output panel only while it is open (`demo/outputs.ts`). While a panel is open, it is refreshed once the changes pause for 300 ms, and at once when a panel opens or the editor loses focus. Until then the panel keeps its old text with `aria-busy="true"`. The pause comes from an injected schedule, so the unit tests (`scripts/test/demo-outputs.test.ts`) need no clock. The demo's end-to-end checks open the JSON panel, as a person does, and wait until it has caught up before they read it.
+- **Option 2.** The sample pictures are 480 × 300 JPEG `data:` URLs at quality 0.7: 3,867, 4,659 and 4,595 characters, against 382, 363 and 397 kB of PNG. They stay `data:` URLs rather than `blob:` ones because a `blob:` URL dies with the page: the JSON and Markdown that the demo shows could not be loaded back. The page's Content-Security-Policy also allows only `data:` images.
+- **Option 4.** Core's README shows a host loading `@belisama/core/markdown` with `import()` on a user's action (section *Markdown*), with the cost measured above.
+
+Measured with `scripts/ci-local.sh perf --pages demo --runs 5`, both profiles, on the same host as the baseline but in a busier session. To separate the change from the host's state, `main` (`ed16c25`, the baseline's demo) was measured again in the same session, between the passes of the branch. The table gives the median (min–max) of 5 runs. *After* is the first pass of the branch; the other passes are below it.
+
+| Metric | Profile | Baseline (`9b282f4`, morning) | `main` again (same session) | After (`opt-demo`) |
+| --- | --- | --- | --- | --- |
+| LCP | mobile | 1.57 s (1.57–1.60 s) | 1.60 s (1.60–1.66 s) | **1.52 s (1.47–1.52 s)** |
+| LCP | desktop | 340 ms (332–344 ms) | 336 ms (332–344 ms) | **308 ms (304–312 ms)** |
+| INP | mobile | 128 ms (104–168 ms) | 176 ms (104–192 ms) | **72 ms (64–96 ms)** |
+| INP | desktop | 24 ms (24–32 ms) | 32 ms (24–32 ms) | **16 ms (16–32 ms)** |
+| type | mobile | 128 ms (104–168 ms) | 176 ms (104–192 ms) | **64 ms (56–72 ms)** |
+| type | desktop | 24 ms (24–32 ms) | 32 ms (24–32 ms) | **16 ms (16–32 ms)** |
+| Longest task | mobile | 266 ms (261–290 ms) | 294 ms (282–328 ms) | **199 ms (166–210 ms)** |
+| Longest task | desktop | 75 ms (70–80 ms) | 73 ms (71–81 ms) | **0 ms** (none over 50 ms) |
+| Script | mobile | 259 ms (255–284 ms) | 289 ms (276–326 ms) | **198 ms (159–205 ms)** |
+| Script | desktop | 75 ms (69–80 ms) | 72 ms (70–79 ms) | **45 ms (42–47 ms)** |
+| JS gzip / JS | both | 177.8 / 516.0 KiB | 177.8 / 516.0 KiB | 178.1 / 516.6 KiB |
+
+The other passes of the branch: mobile LCP 1.48 s (1.46–1.51 s) and 1.52 s (1.50–1.54 s); type 64 ms (48–64 ms) and 72 ms (48–80 ms); longest task 172 ms (158–192 ms) and 200 ms (177–204 ms). Desktop, second pass: LCP 312 ms (300–324 ms), type 16 ms (16–24 ms), longest task 0 ms (0–56 ms).
+
+The trace of the typing (`--trace`, branch, 5 runs), against the trace in section 1:
+
+| Main thread, demo, mobile | Before (section 1) | After |
+| --- | --- | --- |
+| mean busy per key | 52.5 ms | 15.9 ms (13.0–24.0 ms) |
+| mean microtasks per key | 37.8 ms | 5.8 ms (4.9–6.3 ms) |
+| heaviest key, busy | 72.0 ms (70.2–84.0 ms) | 39.7 ms (31.6–41.2 ms) |
+| GC in the heaviest key | 1.9 ms (1.7–2.0 ms) | 0.0 ms |
+
+On desktop, the heaviest key went from 18.7 ms (16.0–20.5 ms) busy to 7.0 ms (5.7–14.7 ms), and the mean per key is 2.5 ms (2.4–5.5 ms).
+
+What this shows:
+
+1. **Typing is 2 to 3 times faster in the demo.** On mobile, the slowest key went from 128–176 ms to 64–72 ms (medians over the passes), a step above the 40–60 ms that the option table estimated. The main thread's mean work per key fell from 52.5 to 15.9 ms, against 9.3 ms for the `core` page: the panels are no longer built while they are closed, and the copies of 1.1 MB per key are gone. What remains above `core` is the demo's `onUpdate` (toolbars, language field, review panels) and its plugins, and the heaviest key is the first, while the code is still cold. About 30 ms of each key's Event Timing duration is still the compositor's software raster and presentation, after the main thread is done (see section 1).
+2. **The load lost 90–120 ms of script on mobile** (289 → 166–198 ms, same session) and about 25 ms on desktop. The demo no longer builds the outputs at load (46 ms in the profile of section 1), and encoding three small JPEGs costs less than three large PNGs (61 ms). The longest task follows (294 → 172–200 ms on mobile); on desktop, no task of the load reaches 50 ms any more.
+3. **LCP moved less: 80–120 ms on mobile against `main` measured again (50–90 ms against the morning's baseline), and 25–30 ms on desktop**, because the mobile load is bound by the download of the script (observation 1), and the bytes did not change: +0.3 KiB gzip for `demo/outputs.ts`. Only loading `./markdown` on demand (option 5) would shorten the download.
+4. **The other interactions.** Slash went from 80 ms to 40–64 ms on mobile. The checkbox stayed at 56–64 ms: a click's latency is mostly presentation here, not the outputs. Tab in a table moved between 16 and 48 ms (medians of the three passes; 16 ms on `main`). Tab changes no document, so the outputs play no part in it; this spread is not attributed and is within what the busier host shows.
+5. **The Markdown panel still pays `writeTable` when it is open.** When the Markdown panel is open, it calls `getMarkdown` once per pause, not once per key. The table's cells now copy the Markdown written before the table, under 20 kB, instead of 1.1 MB. Option 3 (another branch) removes that copy from core's `writeTable`, so the panel's refresh will cost less still once it is merged.
+
+The same session's host was slower than the morning's (`main`'s typing: 176 against 128 ms), so the comparison that counts is the one against `main` measured again, on the same machine and in the same session.
+
 ### Limits of the attribution
 
 - **The profiler adds about 15 %** (60.7 ms sampled per key against 52.5 ms busy in the trace). The tables use its times to share the cost out, not as absolute figures; the trace, without a profiler, gives the totals.
