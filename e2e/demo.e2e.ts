@@ -767,6 +767,24 @@ describe('MC-1.3: compositions through Chromium’s input-method path (CDP, not 
   it('MC-1.3: ´ then é in a heading, ^ then ê in a list item give each composed character once', async () => {
     await key('Home', ['Control'])
     await key('End')
+    // ProseMirror may put its own selection back after a key (see `commit`); the composition must
+    // start once the caret has settled at the end of the heading.
+    await page.evaluate('new Promise((done) => setTimeout(done, 50))')
+    await nextFrame()
+    await until(
+      'the caret at the end of the heading',
+      () =>
+        page.evaluate<boolean>(`(() => {
+          const heading = document.querySelector('.belisama-editor h1')
+          const selection = getSelection()
+          if (!selection.isCollapsed || !heading.contains(selection.anchorNode)) return false
+          const range = document.createRange()
+          range.selectNodeContents(heading)
+          range.setStart(selection.anchorNode, selection.anchorOffset)
+          return range.toString() === ''
+        })()`),
+      (settled) => settled,
+    )
     await page.compose(['´', 'é'])
     await commit('é')
     let block = await until(
