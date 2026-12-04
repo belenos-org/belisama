@@ -4,16 +4,18 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [],
     "noEmit": true,
-    // Entries of M6's second lot that core may not have yet (blocks-journeys.ts): each resolves to
-    // its built file once it exists, otherwise to an empty module. TypeScript and Bun's bundler
-    // take the first path that exists. Remove a line once its entry exists, or keep it: the
+    // Entries of M6's second and third lots that core may not have yet (blocks-journeys.ts,
+    // lot3-journeys.ts): each resolves to its built file once it exists, otherwise to an empty
+    // module. TypeScript and Bun's bundler take the first path that exists. Remove a line once its entry exists, or keep it: the
     // result is the same file.
     "paths": {
       "@belisama/core/block-actions": [
         "../../packages/core/dist/block-actions",
         "./lib/absent-entry.ts"
       ],
-      "@belisama/core/files": ["../../packages/core/dist/files", "./lib/absent-entry.ts"]
+      "@belisama/core/files": ["../../packages/core/dist/files", "./lib/absent-entry.ts"],
+      "@belisama/core/tasks": ["../../packages/core/dist/tasks", "./lib/absent-entry.ts"],
+      "@belisama/core/tables": ["../../packages/core/dist/tables", "./lib/absent-entry.ts"]
     }
   },
   "include": ["."]

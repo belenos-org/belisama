@@ -153,6 +153,8 @@ const PUNCTUATION: Record<string, readonly [string, number]> = {
   // Shifted digits of a US layout, as Chromium reports Ctrl+Shift+7 and Ctrl+Shift+8 there.
   '&': ['Digit7', 55],
   '*': ['Digit8', 56],
+  // Ctrl+Shift+9 (a task's key, ADR 0010 section 4) on the same layout.
+  '(': ['Digit9', 57],
 }
 
 function definition(key: string): KeyDefinition {
@@ -206,6 +208,15 @@ export type DragData = {
   readonly items: readonly { readonly mimeType: string; readonly data: string }[]
   readonly files?: readonly string[]
   readonly dragOperationsMask: number
+}
+
+/** A click at a point of the viewport: the mouse moves there, then presses and releases its left button. */
+export function clickEvents(at: Point): CdpParams[] {
+  return [
+    { type: 'mouseMoved', ...at, button: 'none', buttons: 0 },
+    { type: 'mousePressed', ...at, button: 'left', buttons: 1, clickCount: 1 },
+    { type: 'mouseReleased', ...at, button: 'left', buttons: 0, clickCount: 1 },
+  ]
 }
 
 /**
@@ -277,6 +288,8 @@ export type Page = {
   drop(at: Point, data: DragData): Promise<void>
   /** Moves the mouse to `at`, no button pressed. */
   hover(at: Point): Promise<void>
+  /** Clicks `at` with the left button of the mouse. */
+  click(at: Point): Promise<void>
   /** The centre of the first element matching `selector`, in the viewport. */
   centre(selector: string): Promise<Point>
   /** What each native `paste` event of the page carried, in order. */
@@ -600,6 +613,9 @@ export async function newPage(
         button: 'none',
         buttons: 0,
       })
+    },
+    async click(at) {
+      for (const params of clickEvents(at)) await send('Input.dispatchMouseEvent', params)
     },
     centre,
     async viewport(width, height, { mobile = false, touch = false } = {}) {
