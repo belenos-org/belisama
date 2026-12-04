@@ -408,6 +408,78 @@ describe.each(VIEWPORTS)('MC-1.1 and MC-2 at %i × %i with touch', (width, heigh
   })
 })
 
+describe('MC-2 by ear: the menu keeps its elements while it stays open', () => {
+  beforeAll(async () => {
+    await open()
+  })
+
+  // A screen reader follows the active option through aria-activedescendant. When the listbox or
+  // the option elements are new at each key, Orca finds no common ancestor with the previous
+  // option and says the list's name and size again ("Insert menu, Liste à 5 éléments") before
+  // the option (docs/reports/manual-checks.md, "MC-2 by ear: the menu's speech").
+  it('MC-2 by ear: a filter key and an arrow key keep the listbox element and the unchanged options; only opening makes new ones', async () => {
+    await caretAfter('Shift-Tab lifts')
+    await key('End', ['Control'])
+    await key('Enter')
+    await page.type('/h')
+    await page.waitFor("document.querySelectorAll('.belisama-menu-option').length > 0")
+    const options = () =>
+      page.evaluate<string[]>(
+        "[...document.querySelectorAll('.belisama-menu-option')].map((option) => option.textContent + (option.getAttribute('aria-selected') === 'true' ? '*' : ''))",
+      )
+    const option = (label: string) =>
+      `[...document.querySelectorAll('.belisama-menu-option')].find((option) => option.textContent === '${label}')`
+    await page.evaluate(`(() => {
+      window.__panel = document.querySelector('.menu-panel')
+      window.__listbox = document.querySelector('.belisama-menu')
+      window.__heading2 = ${option('Heading 2')}
+      window.__heading3 = ${option('Heading 3')}
+    })()`)
+    const same = () =>
+      page.evaluate<boolean[]>(`[
+        window.__panel === document.querySelector('.menu-panel'),
+        window.__listbox === document.querySelector('.belisama-menu'),
+        window.__heading2 === ${option('Heading 2')},
+        window.__heading3 === ${option('Heading 3')},
+      ]`)
+
+    await page.type('e')
+    expect(await options()).toEqual(['Heading 1*', 'Heading 2', 'Heading 3'])
+    expect(await same()).toEqual([true, true, true, true])
+
+    await key('ArrowDown')
+    expect(await options()).toEqual(['Heading 1', 'Heading 2*', 'Heading 3'])
+    expect(await same()).toEqual([true, true, true, true])
+    expect(
+      await page.evaluate(
+        "document.querySelector('.belisama-editor').getAttribute('aria-activedescendant') === window.__heading2.id",
+      ),
+    ).toBe(true)
+
+    // No result, then results again: still the same listbox.
+    await page.type('zz')
+    await page.waitFor("document.querySelector('.menu-empty') !== null")
+    expect(await options()).toEqual([])
+    await key('Backspace')
+    await key('Backspace')
+    await page.waitFor("document.querySelector('.menu-empty') === null")
+    expect(await options()).toEqual(['Heading 1*', 'Heading 2', 'Heading 3'])
+    expect((await same()).slice(0, 2)).toEqual([true, true])
+
+    // A click on a reused option still selects it.
+    await tapOn('#article-option-heading-3')
+    await page.waitFor("document.querySelector('.menu-panel') === null")
+    expect(lastBlock(await json()).node).toEqual({ type: 'heading', attrs: { level: 3 } })
+
+    await page.type('/')
+    await page.waitFor("document.querySelector('.menu-panel') !== null")
+    expect(
+      await page.evaluate("window.__listbox === document.querySelector('.belisama-menu')"),
+    ).toBe(false)
+    await key('Escape')
+  })
+})
+
 describe('MC-2: brand and colour scheme', () => {
   beforeAll(async () => {
     await open()
