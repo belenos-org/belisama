@@ -264,9 +264,17 @@ await step(
 await step('MC-2: slash menu with the real keyboard', async () => {
   await press('End', ['Control'])
   await press('Enter')
-  await type('/ti', 700)
+  // One "KEY" line per key of the menu, so that the transcript splits the speech by key.
+  const key = (name: string) => console.log(`STEP ${stamp()} KEY ${name}`)
+  for (const char of '/ti') {
+    key(char)
+    await type(char, 1200)
+  }
+  key('ArrowDown')
   await press('ArrowDown', [], 1200)
+  key('Escape')
   await press('Escape', [], 1200)
+  key('Backspace ×3')
   for (let i = 0; i < 3; i++) await press('Backspace')
 })
 await step(
