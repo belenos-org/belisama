@@ -32,7 +32,7 @@
   /*
    * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
    * host can redefine them for a brand or a scheme on any element around the editor. Component
-   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`, `--belisama-task-*`) are not declared: rules read them with the
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`) are not declared: rules read them with the
    * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
    */
   :root {
@@ -56,6 +56,8 @@
     --belisama-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.16);
     /* Target size of belisama's controls (D-8): 44 CSS pixels; a host may lower it to 24. */
     --belisama-target-size: 44px;
+    /* The checkbox of a task item (ADR 0010, section 4): the size of the text. */
+    --belisama-task-box: 1em;
   }
 
   /* Browsers without light-dark() (before Chrome 123, Firefox 120 and Safari 17.5) keep the light
@@ -381,12 +383,12 @@
 
   li[data-checked] > .belisama-task {
     flex: none;
-    margin-inline-start: calc(-0.5em - var(--belisama-task-box, 1em));
+    margin-inline-start: calc(-0.5em - var(--belisama-task-box));
   }
 
   li[data-checked] > .belisama-task > input {
-    inline-size: var(--belisama-task-box, 1em);
-    block-size: var(--belisama-task-box, 1em);
+    inline-size: var(--belisama-task-box);
+    block-size: var(--belisama-task-box);
     margin: 0;
   }
 
