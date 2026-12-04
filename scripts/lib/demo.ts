@@ -82,3 +82,44 @@ export const checkModuleScripts = (html: string): string[] =>
  */
 export const stripDebugId = (code: string): string =>
   code.replace(/\n\/\/# debugId=[0-9A-F]+\n$/, '')
+
+/** What the build-demo script reads of Bun's `--metafile`: each output and its imports. */
+export type Metafile = {
+  readonly outputs: Readonly<
+    Record<string, { readonly imports?: readonly { path: string; kind: string }[] }>
+  >
+}
+
+const fileName = (path: string): string => path.replace(/^\.\//, '')
+
+/**
+ * The chunks that `entry` imports statically, directly or through another chunk: what the page
+ * needs at start-up. The chunks it imports with `import()` (the Markdown output's) are left out.
+ */
+export function staticChunks(metafile: Metafile, entry: string): string[] {
+  const outputs = new Map(Object.entries(metafile.outputs).map(([path, o]) => [fileName(path), o]))
+  const found: string[] = []
+  const queue = [entry]
+  for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+    for (const { path, kind } of outputs.get(name)?.imports ?? []) {
+      const chunk = fileName(path)
+      if (kind !== 'import-statement' || chunk === entry || found.includes(chunk)) continue
+      found.push(chunk)
+      queue.push(chunk)
+    }
+  }
+  return found
+}
+
+/**
+ * The page with a `modulepreload` link for each start-up chunk at the end of its head: without it,
+ * the browser finds a chunk only once the entry has downloaded, one more round trip on mobile.
+ */
+export const preloadChunks = (html: string, chunks: readonly string[]): string =>
+  chunks.length === 0
+    ? html
+    : html.replace(
+        /(\s*)<\/head>/i,
+        (_, space: string) =>
+          `${chunks.map((chunk) => `${space}<link rel="modulepreload" href="./${chunk}">`).join('')}${space}</head>`,
+      )

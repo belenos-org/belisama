@@ -4,7 +4,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkDemoPage, checkModuleScripts, stripDebugId } from '../lib/demo.ts'
+import {
+  checkDemoPage,
+  checkModuleScripts,
+  preloadChunks,
+  staticChunks,
+  stripDebugId,
+} from '../lib/demo.ts'
 
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
@@ -88,6 +94,39 @@ describe('checkModuleScripts (2026-12-04, the demo as ES modules)', () => {
   it('accepts the demo page (demo/index.html)', () => {
     const html = readFileSync(resolve(import.meta.dirname, '../../demo/index.html'), 'utf8')
     expect(checkModuleScripts(html)).toEqual([])
+  })
+})
+
+describe('the start-up chunks of the demo (2026-12-04)', () => {
+  // As Bun's --metafile gives them: the entry imports a shared chunk statically and the Markdown
+  // chunk on demand, which imports the shared chunk too.
+  const metafile = {
+    outputs: {
+      './demo.js': {
+        imports: [
+          { path: './markdown-689d4w06.js', kind: 'dynamic-import' },
+          { path: './main-jaqq70f1.js', kind: 'import-statement' },
+        ],
+      },
+      './main-jaqq70f1.js': { imports: [{ path: './deep-0000.js', kind: 'import-statement' }] },
+      './deep-0000.js': {},
+      './markdown-689d4w06.js': {
+        imports: [{ path: './main-jaqq70f1.js', kind: 'import-statement' }],
+      },
+    },
+  }
+
+  it('demo-lazy-md-10: staticChunks follows the static imports of the entry, not its dynamic ones', () => {
+    expect(staticChunks(metafile, 'demo.js')).toEqual(['main-jaqq70f1.js', 'deep-0000.js'])
+    expect(staticChunks({ outputs: { './demo.js': {} } }, 'demo.js')).toEqual([])
+  })
+
+  it('demo-lazy-md-11: preloadChunks links each start-up chunk at the end of the head, so that the browser fetches it with the entry, not after it', () => {
+    const html = page(CSP, '<script type="module" src="./demo.js"></script>')
+    const preloaded = preloadChunks(html, ['main-jaqq70f1.js'])
+    expect(preloaded).toContain('<link rel="modulepreload" href="./main-jaqq70f1.js">\n</head>')
+    expect(checkDemoPage(preloaded)).toEqual([])
+    expect(preloadChunks(html, [])).toBe(html)
   })
 })
 

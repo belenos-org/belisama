@@ -7,7 +7,9 @@
 // Since 2026-12-04 (option A of the maintainer), ES modules with code splitting: the entry keeps
 // its name (demo.js, a module script), and what the page imports on demand (`./markdown`, loaded
 // when the Markdown panel opens) is a chunk named after its module and its content's hash, with
-// its own unlinked map. Module scripts do not run from file://: serve dist/demo/ over HTTP.
+// its own unlinked map. The page links the chunks that the entry imports statically with
+// `modulepreload`, so that they download with it, not one round trip after it (from Bun's
+// metafile). Module scripts do not run from file://: serve dist/demo/ over HTTP.
 import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
@@ -19,14 +21,25 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { checkDemoPage, checkModuleScripts, stripDebugId } from './lib/demo.ts'
+import {
+  checkDemoPage,
+  checkModuleScripts,
+  type Metafile,
+  preloadChunks,
+  staticChunks,
+  stripDebugId,
+} from './lib/demo.ts'
 
 const DEMO = 'demo'
 const OUT = 'dist/demo'
+const check = (html: string) => {
+  const violations = [...checkDemoPage(html), ...checkModuleScripts(html)]
+  for (const violation of violations) console.error(`demo: ${violation}`)
+  if (violations.length > 0) process.exit(1)
+}
 const page = readFileSync(join(DEMO, 'index.html'), 'utf8')
-const violations = [...checkDemoPage(page), ...checkModuleScripts(page)]
-for (const violation of violations) console.error(`demo: ${violation}`)
-if (violations.length > 0) process.exit(1)
+check(page)
+const METAFILE = join(OUT, 'metafile.json')
 
 // From an empty directory: the chunks' names change with their content.
 rmSync(OUT, { recursive: true, force: true })
@@ -46,6 +59,7 @@ execFileSync(
     // For the cost attribution (scripts/perf.ts --profile, --coverage): a map beside each script,
     // which the page does not link, so the scripts' bytes stay those of a build without them.
     '--sourcemap=external',
+    `--metafile=${METAFILE}`,
   ],
   { stdio: 'ignore' },
 )
@@ -53,7 +67,11 @@ const scripts = readdirSync(OUT).filter((name) => name.endsWith('.js'))
 for (const name of scripts) {
   writeFileSync(join(OUT, name), stripDebugId(readFileSync(join(OUT, name), 'utf8')))
 }
-copyFileSync(join(DEMO, 'index.html'), join(OUT, 'index.html'))
+const preloads = staticChunks(JSON.parse(readFileSync(METAFILE, 'utf8')) as Metafile, 'demo.js')
+rmSync(METAFILE)
+const built = preloadChunks(page, preloads)
+check(built)
+writeFileSync(join(OUT, 'index.html'), built)
 const styles = (
   [
     ['packages/core/dist/style.css', 'style.css'],

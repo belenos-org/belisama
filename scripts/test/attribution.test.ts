@@ -6,7 +6,6 @@ import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import {
   byteBreakdown,
-  mergeShares,
   type CpuProfile,
   decodeMappings,
   executedMask,
@@ -14,6 +13,7 @@ import {
   inclusiveTime,
   interactionPhases,
   mainThread,
+  mergeShares,
   originalAt,
   packageOf,
   profileTimes,
