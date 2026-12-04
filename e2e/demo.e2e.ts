@@ -186,6 +186,37 @@ async function caretAfter(value: string, which: 'first' | 'last' = 'first'): Pro
   expect(found, `the editor's text holds "${value}"`).toBe(true)
 }
 
+/** How long ProseMirror treats a caret at the document's start as the focus's doing, in ms. */
+const FOCUS_WINDOW = 200
+
+/**
+ * Moves the focus out of the editor and back, so that a check starts from a known focus, then
+ * lets that focus age as a person's would before the next key. For 200 ms after the editor gains
+ * focus, ProseMirror takes a collapsed caret at the start of the document for the browser resetting
+ * the selection on focus, and puts its own selection back (prosemirror-view, `DOMObserver.flush`):
+ * a Ctrl+Home sent by CDP within that window is undone.
+ */
+async function refocusEditor(): Promise<void> {
+  await page.evaluate(`(() => {
+    const editor = document.querySelector('.belisama-editor')
+    editor.blur()
+    editor.focus()
+    return new Promise((done) => setTimeout(done, ${FOCUS_WINDOW + 50}))
+  })()`)
+}
+
+/** Whether the selection is a caret at the end of the text of the element `selector` matches. */
+const caretAtEndOf = (selector: string) =>
+  page.evaluate<boolean>(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)})
+    const selection = getSelection()
+    if (!selection.isCollapsed || !element.contains(selection.anchorNode)) return false
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    range.setStart(selection.anchorNode, selection.anchorOffset)
+    return range.toString() === ''
+  })()`)
+
 /**
  * Ends a composition with `committed`, then waits until the editor has read it. ProseMirror ends
  * its composition 20 ms after `compositionend` (`scheduleComposeEnd`) and then puts its selection
@@ -765,25 +796,11 @@ describe('MC-1.3: compositions through Chromium’s input-method path (CDP, not 
   })
 
   it('MC-1.3: ´ then é in a heading, ^ then ê in a list item give each composed character once', async () => {
+    await refocusEditor()
     await key('Home', ['Control'])
     await key('End')
-    // ProseMirror may put its own selection back after a key (see `commit`); the composition must
-    // start once the caret has settled at the end of the heading.
-    await page.evaluate('new Promise((done) => setTimeout(done, 50))')
-    await nextFrame()
-    await until(
-      'the caret at the end of the heading',
-      () =>
-        page.evaluate<boolean>(`(() => {
-          const heading = document.querySelector('.belisama-editor h1')
-          const selection = getSelection()
-          if (!selection.isCollapsed || !heading.contains(selection.anchorNode)) return false
-          const range = document.createRange()
-          range.selectNodeContents(heading)
-          range.setStart(selection.anchorNode, selection.anchorOffset)
-          return range.toString() === ''
-        })()`),
-      (settled) => settled,
+    expect(await caretAtEndOf('.belisama-editor h1'), 'the caret at the end of the heading').toBe(
+      true,
     )
     await page.compose(['´', 'é'])
     await commit('é')
