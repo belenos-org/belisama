@@ -719,7 +719,7 @@ The menu is headless: belisama keeps its state, handles its keys and sets the AR
 | `MenuState.attributes` (listbox) | `id="<prefix>-menu"`, `role="listbox"`, `aria-label` from `strings.menuLabel`. | Not rendered. |
 | `MenuItem.attributes` (option) | `id="<prefix>-option-<id>"`, `role="option"`, `aria-selected` `true` for the active entry only. | Not rendered. |
 
-The opening ("Insert menu, 9 results"), each change of the number of results and the closing are announced politely. A renderer keeps the focus in the editable area: it never focuses an option and prevents the default of `mousedown` on options.
+The opening ("Insert menu, 9 results"), each change of the number of results and the closing are announced politely. A renderer keeps the focus in the editable area: it never focuses an option and prevents the default of `mousedown` on options. While the menu stays open, it keeps the same listbox element and updates the options in place, keyed by item id (as a keyed list does in a framework): when the listbox or the active option's elements are new at each key, a screen reader that follows `aria-activedescendant` takes them for a new list and says its name and size again before each option (Orca does).
 
 <!-- example-prelude
 import { createEditor, type MenuItem, type MenuState } from '@belisama/core'

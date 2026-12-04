@@ -52,11 +52,23 @@ export function formField(id: string, text: string, placeholder = ''): FormField
 /** One option of the slash menu: the attributes of the menu state, an icon and the label. */
 export function menuOption(item: MenuItem): HTMLElement {
   const option = document.createElement('li')
-  for (const [name, value] of Object.entries(item.attributes)) option.setAttribute(name, value)
   const text = document.createElement('span')
-  text.textContent = item.label
   option.append(icon(item.icon ?? 'block'), text)
+  updateMenuOption(option, item)
   return option
+}
+
+/**
+ * Brings an option made by `menuOption` for the same item id up to date, in place: its attributes
+ * (`aria-selected` above all) and its label. Only what changed is written, so that a screen reader
+ * keeps following the same element.
+ */
+export function updateMenuOption(option: HTMLElement, item: MenuItem): void {
+  for (const [name, value] of Object.entries(item.attributes)) {
+    if (option.getAttribute(name) !== value) option.setAttribute(name, value)
+  }
+  const text = option.lastElementChild as HTMLElement
+  if (text.textContent !== item.label) text.textContent = item.label
 }
 
 /**
