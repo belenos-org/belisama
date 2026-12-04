@@ -20,11 +20,7 @@ import { doc, type Json, json, li, p, settle, ul } from './support/editor.ts'
 import { type Keys, keysOf } from './support/journeys.ts'
 
 /** The journeys of lot 3 that are expected to fail until their task is done, with that task. */
-const PENDING = new Map<string, string>([
-  ['T1', 'M6-T27'],
-  ['T2', 'M6-T27'],
-  ['T3', 'M6-T27'],
-])
+const PENDING = new Map<string, string>([])
 
 /** The reason a journey fails before its task. */
 const LACKS = /^M6 lot 3 lacks /
@@ -485,4 +481,28 @@ describe('M6-T20: lot 3 journeys, keyboard first', () => {
       expect(keys.count).toBeLessThanOrEqual(journey.budget)
     })
   }
+})
+
+describe('M6-T27: a composition started over a cell selection (ADR 0010, sections 6 and 8)', () => {
+  it('a dead-key composition types in the anchor cell, and no selected cell is cleared', async () => {
+    await mount({ markdown: TABLE_MD }, 'Ada')
+    // Shift and the arrows select cells from the end of a cell: here both columns of both rows,
+    // from the body row up to the header row.
+    await page.press('ArrowRight', ['Shift'])
+    await page.press('ArrowUp', ['Shift'])
+    expect(await page.evaluate<number>('e2e.view.state.selection.ranges.length')).toBe(4)
+    // What the editor holds when the input method starts, before ProseMirror reads the DOM.
+    await page.evaluate(`document.addEventListener('compositionstart', () => {
+      e2e.cellsAtStart = '$anchorCell' in e2e.view.state.selection
+    }, { capture: true, once: true })`)
+    await page.compose(['´', 'é'], 'é')
+    expect(await page.evaluate('e2e.cellsAtStart')).toBe(false)
+    await page.waitFor('!e2e.view.composing')
+    expect(await texts()).toEqual([
+      ['Name', 'Role'],
+      ['Adaé', 'Math'],
+    ])
+    expect(await cell()).toEqual({ row: 1, column: 0 })
+    expect(await page.evaluate('e2e.valid()')).toBe('done')
+  })
 })

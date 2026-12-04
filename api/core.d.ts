@@ -1183,8 +1183,19 @@ export type TableStrings = {
     readonly tableColumnDeleted: string;
     /** Announced when a table command is refused. */
     readonly tableRefused: string;
-    /** The label of the slash entry that inserts a table. */
+    /** The labels of the slash entries: "Table" where a table may go, the others in a table. */
     readonly slashTable: string;
+    readonly slashAddRowBefore: string;
+    readonly slashAddRowAfter: string;
+    readonly slashAddColumnBefore: string;
+    readonly slashAddColumnAfter: string;
+    readonly slashDeleteRow: string;
+    readonly slashDeleteColumn: string;
+    readonly slashDeleteTable: string;
+    readonly slashAlignLeft: string;
+    readonly slashAlignCenter: string;
+    readonly slashAlignRight: string;
+    readonly slashAlignNone: string;
 };
 export type TablesOptions = {
     /** The most rows a table may have, its header row included: 100 by default, at least 2. */

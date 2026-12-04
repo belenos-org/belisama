@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: CECILL-C
 // The tables entry, @belisama/core/tables (ADR 0010, sections 1, 5, 6 and 7): GFM tables as five
 // node definitions that prosemirror-tables understands (`tableRole`), their whole-table check, their
-// Markdown, their HTML and paste normalisation, `insertTable` and the slash entry "Table". The
-// editing feature (the rebuilt table plugin, keys, other commands, cell selections, read-only
-// region) is M6-T27's. Importing prosemirror-tables registers its selection JSON id `cell`.
+// Markdown, their HTML and paste normalisation, and the editing feature: prosemirror-tables' plugin
+// rebuilt behind core's guards, cell selections that collapse before an input method types, the
+// commands, keys and slash entries, and the read-only region (M6-T27). Importing prosemirror-tables
+// registers its selection JSON id `cell`.
+import { closeHistory } from 'prosemirror-history'
+import { keydownHandler } from 'prosemirror-keymap'
 import {
   type DOMOutputSpec,
+  DOMSerializer,
   Fragment,
   type Node,
   type NodeSpec,
@@ -13,9 +17,34 @@ import {
   type ParseRule,
   type Schema,
   DOMParser as SchemaParser,
+  Slice,
 } from 'prosemirror-model'
-import type { Command, EditorState } from 'prosemirror-state'
-import { tableNodeTypes } from 'prosemirror-tables'
+import {
+  type Command,
+  type EditorState,
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state'
+import {
+  addColumn,
+  addRow,
+  CellSelection,
+  cellAround,
+  deleteColumn,
+  deleteRow,
+  findTable,
+  goToNextCell,
+  isInTable,
+  selectedRect,
+  TableMap,
+  type TableRect,
+  tableEditing,
+  tableNodeTypes,
+} from 'prosemirror-tables'
+import type { EditorProps, EditorView, NodeView } from 'prosemirror-view'
 import {
   type CustomMarkdown,
   defineNode,
@@ -23,9 +52,10 @@ import {
   type MarkdownWriterState,
   type NodeDefinition,
 } from './definitions.ts'
-import type { Feature } from './editor.ts'
+import type { Feature, FeatureContext } from './editor.ts'
 import { ConfigurationError } from './errors.ts'
 import { inlineFor } from './paste.ts'
+import { isBlockMode } from './plugins.ts'
 
 /** The texts of the entry; not part of core's `Strings` (ADR 0010, section 7). */
 export type TableStrings = {
@@ -39,8 +69,19 @@ export type TableStrings = {
   readonly tableColumnDeleted: string
   /** Announced when a table command is refused. */
   readonly tableRefused: string
-  /** The label of the slash entry that inserts a table. */
+  /** The labels of the slash entries: "Table" where a table may go, the others in a table. */
   readonly slashTable: string
+  readonly slashAddRowBefore: string
+  readonly slashAddRowAfter: string
+  readonly slashAddColumnBefore: string
+  readonly slashAddColumnAfter: string
+  readonly slashDeleteRow: string
+  readonly slashDeleteColumn: string
+  readonly slashDeleteTable: string
+  readonly slashAlignLeft: string
+  readonly slashAlignCenter: string
+  readonly slashAlignRight: string
+  readonly slashAlignNone: string
 }
 
 export type TablesOptions = {
@@ -66,6 +107,17 @@ export const defaultTableStrings: Readonly<TableStrings> = Object.freeze({
   tableColumnDeleted: 'Column deleted',
   tableRefused: 'Not possible in this table',
   slashTable: 'Table',
+  slashAddRowBefore: 'Insert row above',
+  slashAddRowAfter: 'Insert row below',
+  slashAddColumnBefore: 'Insert column before',
+  slashAddColumnAfter: 'Insert column after',
+  slashDeleteRow: 'Delete row',
+  slashDeleteColumn: 'Delete column',
+  slashDeleteTable: 'Delete table',
+  slashAlignLeft: 'Align column left',
+  slashAlignCenter: 'Align column centre',
+  slashAlignRight: 'Align column right',
+  slashAlignNone: 'Clear column alignment',
 })
 
 type Align = 'left' | 'center' | 'right' | null
@@ -291,6 +343,124 @@ function tableFits({ selection: { $from }, schema }: EditorState): boolean {
   return false
 }
 
+/** The editor's `announce`, for the commands (as in `./tasks`). */
+const KEY = new PluginKey<(text: string) => void>('belisama-tables')
+const say = (state: EditorState, text: string) => KEY.getState(state)?.(text)
+const TABLE_DOM: DOMOutputSpec = ['div', { class: 'belisama-table' }, ['table', 0]]
+/** The keys of prosemirror-tables' plugin, which a host may bind or free. */
+const PLUGIN_KEYS = [
+  'Backspace',
+  'Mod-Backspace',
+  'Delete',
+  'Mod-Delete',
+  'Arrow',
+  'Shift-Arrow',
+].flatMap((key) =>
+  key.endsWith('Arrow') ? ['Left', 'Right', 'Up', 'Down'].map((to) => key + to) : key,
+)
+
+/** A change as one undo step, closed on both sides. */
+function commit(tr: Transaction, dispatch: (tr: Transaction) => void, view?: EditorView): void {
+  dispatch(closeHistory(tr.scrollIntoView()))
+  view?.dispatch(closeHistory(view.state.tr))
+}
+
+/**
+ * Whether a key down types: an input method's, or a printable key without Ctrl or Cmd (Option
+ * types on a Mac, and AltGr is Ctrl and Alt on Windows).
+ */
+const typing = (event: KeyboardEvent) =>
+  event.keyCode === 229 ||
+  /^(Process|Dead)$/.test(event.key) ||
+  ([...event.key].length === 1 && !event.metaKey && (!event.ctrlKey || event.altKey))
+
+/**
+ * Pasted cells with the type of the row they go to, the header row's from `top` (prosemirror-tables
+ * keeps their own, which another row cannot hold).
+ */
+function retype(slice: Slice, top: number): Slice {
+  let row = top - 1
+  let target = top
+  const map = (fragment: Fragment): Fragment => {
+    const nodes: Node[] = []
+    fragment.forEach((node) => {
+      const role = node.type.spec.tableRole
+      if (role === 'row') target = ++row
+      if (role === 'row' || role === 'table') nodes.push(node.copy(map(node.content)))
+      else if (role !== 'cell' && role !== 'header_cell') nodes.push(node)
+      else {
+        const types = tableNodeTypes(node.type.schema)
+        nodes.push((target ? types.cell : types.header_cell).create(node.attrs, node.content))
+      }
+    })
+    return Fragment.from(nodes)
+  }
+  return new Slice(map(slice.content), slice.openStart, slice.openEnd)
+}
+
+/**
+ * prosemirror-tables' plugin, rebuilt (ADR 0010, section 6): its handlers do nothing during a
+ * composition, in block mode or for a key the host binds or frees, and its `appendTransaction`
+ * skips a composition's transactions. A key down that types over a cell selection first collapses
+ * it to the end of its anchor cell, so that the browser never replaces the cells.
+ */
+function tablePlugin(
+  context: FeatureContext,
+  fits: (tr: Transaction) => boolean,
+  refusal: string,
+): Plugin {
+  const { spec } = tableEditing()
+  const props = spec.props as Required<EditorProps>
+  const hosted = keydownHandler(
+    Object.fromEntries(PLUGIN_KEYS.filter(context.hostKey).map((key) => [key, () => true])),
+  )
+  const idle = (view: EditorView) => !view.composing && !isBlockMode(view.state)
+  const events = Object.entries(props.handleDOMEvents).map(([name, handler]) => [
+    name,
+    (view: EditorView, event: Event) => idle(view) && handler?.(view, event as never),
+  ])
+  return new Plugin({
+    ...spec,
+    props: {
+      ...props,
+      handleKeyDown(view, event) {
+        const { selection, doc } = view.state
+        if (selection instanceof CellSelection && typing(event)) {
+          const { pos, nodeAfter } = selection.$anchorCell
+          const end = TextSelection.create(doc, pos + (nodeAfter as Node).nodeSize - 2)
+          view.dispatch(view.state.tr.setSelection(end))
+          return false
+        }
+        const composing = event.isComposing || event.keyCode === 229
+        if (!idle(view) || composing || hosted(view, event)) return false
+        return props.handleKeyDown.call(this, view, event) === true
+      },
+      handleTripleClick(view, pos, event) {
+        return idle(view) && props.handleTripleClick.call(this, view, pos, event) === true
+      },
+      // A paste of cells that would break the table, such as growing it past the bounds, is refused.
+      handlePaste(view, event, slice) {
+        if (!idle(view) || !isInTable(view.state)) return false
+        slice = retype(slice, selectedRect(view.state).top)
+        let refused = false
+        const dispatch = (tr: Transaction) => {
+          if (fits(tr)) view.dispatch(tr)
+          else refused = true
+        }
+        const checked = Object.create(view, { dispatch: { value: dispatch } }) as EditorView
+        const handled = props.handlePaste.call(this, checked, event, slice) === true
+        if (refused) context.announce(refusal)
+        return handled
+      },
+      handleDOMEvents: Object.fromEntries(events),
+    },
+    appendTransaction: (transactions, before, after) =>
+      transactions.some((tr) => tr.getMeta('composition') !== undefined)
+        ? null
+        : spec.appendTransaction?.(transactions, before, after),
+  })
+}
+
 const isCount = (value: unknown, least: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= least
 
@@ -333,6 +503,159 @@ export function tables(options: TablesOptions = {}): Tables {
       return types.table.create(null, [head, ...body])
     }, 'inside')
 
+  /** A table is a rectangle within the bounds (ADR 0010, section 2.4). */
+  function rectangle(node: Node): boolean {
+    const width = node.firstChild?.childCount ?? 0
+    let even = node.childCount <= maxRows && width <= maxColumns
+    node.forEach((row) => {
+      even &&= row.childCount === width
+    })
+    return even
+  }
+  /** Whether the table holding `tr`'s selection passes the schema, its check and prosemirror-tables. */
+  const fits = (tr: Transaction): boolean => {
+    const node = findTable(tr.selection.$from)?.node
+    try {
+      node?.check()
+    } catch {
+      return false
+    }
+    return !!node && rectangle(node) && TableMap.get(node).problems === null
+  }
+
+  /**
+   * A change of the selected rectangle that `make` gives (`false` when it does not apply), with its
+   * announcement: one undo step that leaves the table valid; refused otherwise, announced when it
+   * would have acted.
+   */
+  const change =
+    (
+      make: (state: EditorState, rect: TableRect) => false | [Transaction | undefined, string?],
+    ): Command =>
+    (state, dispatch, view) => {
+      const [tr, said] = (isInTable(state) && make(state, selectedRect(state))) || []
+      if (!tr?.docChanged || !fits(tr)) {
+        if (dispatch && isInTable(state)) say(state, strings.tableRefused)
+        return false
+      }
+      if (dispatch) commit(tr, dispatch, view)
+      if (dispatch && said) say(state, said)
+      return true
+    }
+  /** The transaction of one of prosemirror-tables' commands. */
+  const upstream = (command: Command, state: EditorState) => {
+    let tr: Transaction | undefined
+    command(state, (made) => {
+      tr = made
+    })
+    return tr
+  }
+  const { tableRowAdded: rowAdded, tableColumnAdded: columnAdded } = strings
+  const edits: Record<string, Command> = {
+    addRowBefore: change((s, r) => r.top > 0 && [addRow(s.tr, r, r.top), rowAdded(r.top + 1)]),
+    addRowAfter: change((s, r) => [addRow(s.tr, r, r.bottom), rowAdded(r.bottom + 1)]),
+    addColumnBefore: change((s, r) => [addColumn(s.tr, r, r.left), columnAdded(r.left + 1)]),
+    addColumnAfter: change((s, r) => [addColumn(s.tr, r, r.right), columnAdded(r.right + 1)]),
+    // Not the header row, nor every body row.
+    deleteRow: change(
+      (s, r) =>
+        r.top > 0 &&
+        r.bottom - r.top < r.map.height - 1 && [upstream(deleteRow, s), strings.tableRowDeleted],
+    ),
+    deleteColumn: change(
+      (s, r) =>
+        r.right - r.left < r.map.width && [upstream(deleteColumn, s), strings.tableColumnDeleted],
+    ),
+  }
+  /** Sets `align` on every cell of the selected columns. */
+  const setColumnAlign = (align: unknown): Command =>
+    change((state, { map, table, tableStart, left, right }) => {
+      const tr = state.tr
+      map.map.forEach((at, index) => {
+        const column = index % map.width
+        if (column >= left && column < right && table.nodeAt(at)?.attrs.align !== align) {
+          tr.setNodeAttribute(tableStart + at, 'align', align)
+        }
+      })
+      return ALIGNS.includes(align) && [tr]
+    })
+  /** Deletes the table; one alone in its parent leaves an empty paragraph. */
+  const deleteTable = (): Command => (state, dispatch, view) => {
+    if (!isInTable(state)) return false
+    const { table, tableStart } = selectedRect(state)
+    const [from, to] = [tableStart - 1, tableStart - 1 + table.nodeSize]
+    const tr = state.tr
+    if (state.doc.resolve(from).parent.childCount > 1) tr.delete(from, to)
+    else tr.replaceWith(from, to, (state.schema.nodes.paragraph as NodeType).create())
+    if (dispatch) commit(tr.setSelection(Selection.near(tr.doc.resolve(from))), dispatch, view)
+    return true
+  }
+  const goToCell =
+    (direction: unknown): Command =>
+    (state, dispatch) =>
+      (direction === 1 || direction === -1) && goToNextCell(direction)(state, dispatch)
+
+  /** Adds a row after the last one, the caret in its cell of `column`, announced. */
+  const newRow = (column: number) =>
+    change((state, rect) => {
+      const tr = addRow(state.tr, rect, rect.map.height)
+      const map = TableMap.get(tr.doc.nodeAt(rect.tableStart - 1) as Node)
+      const cell = rect.tableStart + (map.map[(map.height - 1) * map.width + column] as number)
+      return [tr.setSelection(TextSelection.create(tr.doc, cell + 2)), rowAdded(map.height)]
+    })
+  /** Enter: the cell below the anchor cell, its text's end; from the last row, a new row. */
+  const down: Command = (state, dispatch, view) => {
+    const { selection } = state
+    const $cell =
+      selection instanceof CellSelection ? selection.$anchorCell : cellAround(selection.$head)
+    if (!$cell) return false
+    const [table, start] = [$cell.node(-1), $cell.start(-1)]
+    const map = TableMap.get(table)
+    const { left, bottom } = map.findCell($cell.pos - start)
+    if (bottom === map.height) return newRow(left)(state, dispatch, view)
+    const at = map.map[bottom * map.width + left] as number
+    const end = start + at + (table.nodeAt(at) as Node).nodeSize - 2
+    dispatch?.(state.tr.setSelection(TextSelection.create(state.doc, end)).scrollIntoView())
+    return true
+  }
+  /** Mod-Enter: a new empty paragraph right after the table, the caret in it. */
+  const leave: Command = (state, dispatch, view) => {
+    const { table, tableStart } = selectedRect(state)
+    const after = tableStart - 1 + table.nodeSize
+    const $after = state.doc.resolve(after)
+    const paragraph = state.schema.nodes.paragraph as NodeType
+    if (!$after.parent.canReplaceWith($after.index(), $after.index(), paragraph)) return false
+    const tr = state.tr.insert(after, paragraph.create())
+    if (dispatch) commit(tr.setSelection(TextSelection.create(tr.doc, after + 1)), dispatch, view)
+    return true
+  }
+  /** The table keys act in a table, outside block mode (ADR 0010, section 6). */
+  const inTable =
+    (command: Command): Command =>
+    (state, dispatch, view) =>
+      !isBlockMode(state) && isInTable(state) && command(state, dispatch, view)
+  const capital = (name: string) => name[0]?.toUpperCase() + name.slice(1)
+  const label = (name: string) => strings[`slash${capital(name)}` as keyof TableStrings] as string
+  const ALIGN_NAMES = {
+    alignLeft: 'left',
+    alignCenter: 'center',
+    alignRight: 'right',
+    alignNone: null,
+  }
+  const entries = Object.entries({
+    ...edits,
+    deleteTable: deleteTable(),
+    ...Object.fromEntries(
+      Object.entries(ALIGN_NAMES).map(([name, align]) => [name, setColumnAlign(align)]),
+    ),
+  }).map(([name, command]) => ({
+    id: `table${capital(name)}`,
+    label: label(name),
+    keywords: ['table'],
+    command,
+    when: (state: EditorState) => command(state),
+  }))
+
   /** The rule of an HTML table that fits the bounds: its grid as rows of cells. */
   const tableRule: ParseRule = {
     tag: 'table',
@@ -371,17 +694,9 @@ export function tables(options: TablesOptions = {}): Tables {
       isolating: true,
       tableRole: 'table',
       parseDOM: [tableRule, oversizeRule],
-      toDOM: () => ['div', { class: 'belisama-table' }, ['table', 0]],
+      toDOM: () => TABLE_DOM,
     },
-    // A table is a rectangle within the bounds (ADR 0010, section 2.4).
-    check(node) {
-      const width = node.firstChild?.childCount ?? 0
-      let even = node.childCount <= maxRows && width <= maxColumns
-      node.forEach((row) => {
-        even &&= row.childCount === width
-      })
-      return even
-    },
+    check: rectangle,
     markdown: {
       enable: ['table'],
       parse: {
@@ -404,6 +719,7 @@ export function tables(options: TablesOptions = {}): Tables {
         command: insertTable(),
         when: tableFits,
       },
+      ...entries,
     ],
   })
   // table_row after table_head: prosemirror-tables takes the last type of each role.
@@ -440,6 +756,81 @@ export function tables(options: TablesOptions = {}): Tables {
       cell('table_header', 'header_cell', 'th'),
       cell('table_cell', 'cell', 'td'),
     ],
-    feature: { name: 'tables' },
+    feature: {
+      name: 'tables',
+      commands: {
+        ...Object.fromEntries(
+          Object.entries(edits).map(([name, command]) => [name, () => command]),
+        ),
+        deleteTable,
+        setColumnAlign,
+        goToCell,
+      },
+      keymap: {
+        Tab: inTable((state, dispatch, view) => {
+          if (goToCell(1)(state, dispatch)) return true
+          newRow(0)(state, dispatch, view)
+          return true // at the bounds the refusal is announced, and the caret stays
+        }),
+        'Shift-Tab': inTable(goToCell(-1)),
+        Enter: inTable(down),
+        'Mod-Enter': inTable(leave),
+      },
+      plugins(context) {
+        const regions = new Set<() => void>()
+        /** The wrapper, in read-only mode only, a named region that a keyboard can scroll. */
+        function regionView(node: Node, view: EditorView): NodeView {
+          const { dom, contentDOM = null } = DOMSerializer.renderSpec(
+            view.dom.ownerDocument,
+            TABLE_DOM,
+          )
+          const wrapper = dom as HTMLElement
+          let current = node
+          const sync = () => {
+            for (const name of ['role', 'tabindex', 'aria-label']) wrapper.removeAttribute(name)
+            if (view.editable) return
+            const columns = current.firstChild?.childCount ?? 0
+            wrapper.setAttribute('role', 'region')
+            wrapper.setAttribute('tabindex', '0')
+            wrapper.setAttribute('aria-label', strings.tableRegion(current.childCount, columns))
+          }
+          sync()
+          regions.add(sync)
+          return {
+            dom,
+            contentDOM,
+            update(next) {
+              if (next.type !== current.type) return false
+              current = next
+              sync()
+              return true
+            },
+            ignoreMutation: (mutation) => mutation.type === 'attributes' && mutation.target === dom,
+            destroy() {
+              regions.delete(sync)
+            },
+          }
+        }
+        return [
+          tablePlugin(context, fits, strings.tableRefused),
+          new Plugin({
+            key: KEY,
+            state: { init: () => context.announce, apply: (_, value) => value },
+            view(view) {
+              let editable = view.editable
+              return {
+                // setEditable updates the view without redrawing the node views.
+                update(view) {
+                  if (view.editable === editable) return
+                  editable = view.editable
+                  for (const sync of regions) sync()
+                },
+              }
+            },
+            props: { nodeViews: { table: regionView } },
+          }),
+        ]
+      },
+    },
   }
 }

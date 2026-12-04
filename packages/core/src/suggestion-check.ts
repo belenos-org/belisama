@@ -105,6 +105,8 @@ export function checkSuggestion(state: EditorState, payload: unknown, ids: Set<s
   ) {
     return refuse('shape')
   }
+  // Tables keep their shape: suggestions work in a cell's paragraph (ADR 0010, section 6).
+  if (kind === 'blocks' && $from.parent.type.spec.tableRole) return refuse('shape')
   let slice: Slice
   if (kind === 'text') {
     const text = value as string
