@@ -226,15 +226,18 @@ describe('M6-T27-1: the rebuilt table plugin', () => {
         button: 0,
         shiftKey: true,
       })
-      view.dom.querySelectorAll('td')[2]?.dispatchEvent(event as unknown as Event)
-      return tableEditingKey.getState(view.state) ?? null
+      view.someProp('handleDOMEvents', (events) =>
+        events.mousedown?.(view, event as unknown as MouseEvent),
+      )
+      const started = tableEditingKey.getState(view.state) ?? null
+      view.dom.ownerDocument.dispatchEvent(new testWindow.MouseEvent('mouseup') as unknown as Event)
+      return started
     }
     expect(shiftDown()).toBe(null)
     compose(editor, 'compositionend')
     expect(view.someProp('handleTripleClick', (f) => f(view, pos, click))).toBe(true)
     expect(view.state.selection).toBeInstanceOf(CellSelection)
     expect(shiftDown()).not.toBe(null)
-    view.dom.ownerDocument.dispatchEvent(new testWindow.MouseEvent('mouseup') as unknown as Event)
   })
 
   it('leaves a key the host binds or frees to the host', () => {
