@@ -24,8 +24,6 @@ const PENDING = new Map<string, string>([
   ['T1', 'M6-T27'],
   ['T2', 'M6-T27'],
   ['T3', 'M6-T27'],
-  ['T4', 'M6-T26'],
-  ['T5', 'M6-T26'],
 ])
 
 /** The reason a journey fails before its task. */

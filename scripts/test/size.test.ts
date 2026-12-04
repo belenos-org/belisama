@@ -133,6 +133,7 @@ describe('the suggestions entry (ADR 0005, section 8)', () => {
       './block-actions',
       './files',
       './tasks',
+      './tables',
     ])
   })
 })
@@ -287,6 +288,48 @@ describe('the tasks entry (ADR 0010, section 1)', () => {
     expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tasks': 250 } })).toEqual([])
     expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tasks': 251 } })).toEqual([
       './tasks sources: 251 code lines, above the target of 250',
+    ])
+  })
+})
+
+describe('the tables entry (ADR 0010, section 1)', () => {
+  const tablesModule =
+    'node_modules/.bun/prosemirror-tables@1.8.5/node_modules/prosemirror-tables/dist/index.js'
+
+  it('M6-T26-9: refuses ./tables above 15,000 B, prosemirror-tables included', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './tables', gzip: 15_000, inputs: [tablesModule] }),
+        bundle({ name: './tables', gzip: 15_001, inputs: [tablesModule] }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './tables: 15001 bytes minified and gzip -9, above the target of 15000',
+    ])
+  })
+
+  it('M6-T26-9: refuses prosemirror-tables in any bundle but ./tables', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ inputs: [tablesModule] }),
+        bundle({ name: './markdown', inputs: [tablesModule] }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      '.: contains prosemirror-tables, which only ./tables may load',
+      './markdown: contains prosemirror-tables, which only ./tables may load',
+    ])
+  })
+
+  it('M6-T26-9: counts the lines of ./tables apart, against its own budget of 600', () => {
+    expect(OWN_ENTRIES).toContain('./tables')
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 600 } })).toEqual(
+      [],
+    )
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tables': 601 } })).toEqual([
+      './tables sources: 601 code lines, above the target of 600',
     ])
   })
 })

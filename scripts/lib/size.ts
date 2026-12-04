@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CECILL-C
 // Size, line and bundle-content rules of core (ADR 0002, section 5; M1 specification NFR-2,
-// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1 to NFR-S3, FR-SU24, FR-D7). Pure functions; scripts/check-size.ts measures and calls them.
+// NFR-3, FR-M3, FR-G5; ADR 0005 section 8: NFR-S1 to NFR-S3, FR-SU24, FR-D7; ADR 0010 section 1). Pure functions; scripts/check-size.ts measures and calls them.
 
 export type SizeReport = {
   /** One bundle per JavaScript entry of core, plus `. + ./markdown` when both exist. */
@@ -34,6 +34,11 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   './files': 2_800,
   /** Measured the same way (ADR 0010, section 1): a ceiling set before measurement. */
   './tasks': 3_000,
+  /**
+   * With prosemirror-tables, measured the same way (ADR 0010, section 1): a ceiling set before
+   * measurement, lowered at lot 3's exit.
+   */
+  './tables': 15_000,
 }
 /** Code lines of core at the M1 exit (ADR 0002, section 5), for the modules of its existing entries. */
 export const LINE_TARGET = 3_000
@@ -50,6 +55,8 @@ export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
   './files': 290,
   /** ADR 0010, section 1: a ceiling set before measurement, lowered at lot 3's exit. */
   './tasks': 250,
+  /** ADR 0010, section 1: a ceiling set before measurement, lowered at lot 3's exit. */
+  './tables': 600,
 }
 export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 
@@ -58,6 +65,8 @@ const ENTRY_MODULES: Readonly<Record<string, string>> = {
   'prosemirror-markdown': './markdown',
   'markdown-it': './markdown',
   'prosemirror-changeset': './suggestions',
+  /** ADR 0010, section 1. */
+  'prosemirror-tables': './tables',
 }
 /** The one bundle that may load `@lugos/*` (ADR 0005, amendment 11). */
 const LUGOS_ENTRY = '@belisama/ai ./lugos'
