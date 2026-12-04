@@ -2,7 +2,8 @@
 // Organisms of the demo: the formatting toolbar (WAI-ARIA APG toolbar pattern: one tab stop,
 // arrow keys between buttons), the link panel (a disclosure), the slash-menu renderer, and since
 // M6-T16 the block handle with its actions menu (APG menu button) and the selection toolbar
-// (ADR 0009, sections 4 to 6). They drive the editor through its public API only.
+// (ADR 0009, sections 4 to 6), and since M6-T28 the code block's language field (ADR 0010,
+// section 3: the language is the host's UI). They drive the editor through its public API only.
 import { type Editor, type MenuState, selectionInfo } from '@belisama/core'
 import type {
   BlockActionsController,
@@ -268,6 +269,51 @@ export function linkPanel(getEditor: () => Editor | undefined): LinkPanel {
     }
   })
   return { element, trigger, toggle: () => (element.hidden ? open() : close()) }
+}
+
+export type CodeLanguageField = { readonly element: HTMLElement; update(): void }
+
+/**
+ * The language of the code block holding the caret, shown only there: a host's field for
+ * `setCodeLanguage` (`@belisama/blocks`). Enter sets it and gives the focus back; Escape gives it
+ * back unchanged. An invalid language becomes none, as the command reads foreign text.
+ */
+export function codeLanguageField(getEditor: () => Editor | undefined): CodeLanguageField {
+  const element = document.createElement('form')
+  element.id = 'code-language'
+  element.className = 'panel code-language'
+  element.setAttribute('aria-label', 'Code block')
+  element.hidden = true
+  const field = formField('code-language-input', 'Code language', 'ts')
+  element.append(field.element)
+  const back = () => getEditor()?.view.focus()
+  element.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const outcome = getEditor()?.run('setCodeLanguage', field.input.value.trim())
+    if (outcome === 'refused') field.error('Put the caret in a code block first.')
+    else {
+      field.error(null)
+      back()
+    }
+  })
+  element.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    field.error(null)
+    back()
+  })
+  return {
+    element,
+    update() {
+      const editor = getEditor()
+      const parent = editor?.view.state.selection.$from.parent
+      const code = parent?.type.name === 'code_block' && editor?.view.editable === true
+      element.hidden = !code
+      if (code && document.activeElement !== field.input) {
+        field.input.value = String(parent.attrs.language ?? '')
+      }
+    },
+  }
 }
 
 /** Renders the headless slash menu under the `/`, or above it, inside the viewport. */

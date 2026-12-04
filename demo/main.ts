@@ -7,8 +7,10 @@
 // renderer stays in the demo). Since M5-T6, the suggestion and dictation panels (review.ts), fed by
 // fake sources (fakes.ts). Since M6-T16, the block actions (ADR 0009): a block handle with its
 // actions menu and a selection toolbar (organisms.ts), and a fake file port for dropped or pasted
-// pictures (media.ts). Offline: no request leaves the page.
-import { blocks } from '@belisama/blocks'
+// pictures (media.ts). Since M6-T28, lot 3 (ADR 0010): the code block of `blocks()` coloured by a
+// fake highlighter (fakes.ts) through `codeHighlight`, with a language field (organisms.ts), the
+// task list of `./tasks` and the tables of `./tables`. Offline: no request leaves the page.
+import { blocks, codeHighlight } from '@belisama/blocks'
 import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
 import {
   type BlockActionsController,
@@ -20,7 +22,10 @@ import { filesFeature } from '@belisama/core/files'
 import { renderHTML } from '@belisama/core/html'
 import { getMarkdown } from '@belisama/core/markdown'
 import { type SuggestionEvent, suggestions } from '@belisama/core/suggestions'
+import { tables } from '@belisama/core/tables'
+import { tasksFeature } from '@belisama/core/tasks'
 import { button } from './atoms.ts'
+import { fakeHighlighter } from './fakes.ts'
 import {
   fakeEmbedPicker,
   fakeFilePort,
@@ -33,6 +38,7 @@ import {
 import { selectField } from './molecules.ts'
 import {
   blockControls,
+  codeLanguageField,
   editorToolbar,
   linkPanel,
   selectionToolbar,
@@ -61,6 +67,7 @@ const figure = (sample: Sample): NodeJSON => {
   }
 }
 const [sea, forest, dunes] = pictures
+const table = tables()
 const extensions = [
   sampleBlock,
   ...blocks({
@@ -68,7 +75,26 @@ const extensions = [
     pickEmbed: fakeEmbedPicker,
     embedPolicy: placeholderPolicy,
   }),
+  ...table.definitions,
 ]
+
+const item = (checked: boolean | null, value: string): NodeJSON => ({
+  type: 'list_item',
+  ...(checked !== null && { attrs: { checked } }),
+  content: [paragraph(text(value))],
+})
+type Align = 'left' | 'center' | 'right'
+const cell = (type: string, align: Align, ...content: NodeJSON[]): NodeJSON => ({
+  type,
+  attrs: { colspan: 1, rowspan: 1, colwidth: null, align },
+  content: [paragraph(...content)],
+})
+const ALIGNS: readonly Align[] = ['left', 'center', 'right']
+const row = (type: string, cells: ReadonlyArray<NodeJSON[]>): NodeJSON => ({
+  type: type === 'table_header' ? 'table_head' : 'table_row',
+  content: cells.map((content, index) => cell(type, ALIGNS[index] ?? 'left', ...content)),
+})
+const entry = (name: string) => [text(name, [{ type: 'code' }])]
 
 const CONTENT: NodeJSON = {
   type: 'doc',
@@ -129,6 +155,44 @@ const CONTENT: NodeJSON = {
       ],
     },
     { type: 'embed', attrs: { url: 'https://example.org/videos/1', title: 'A talk (a link)' } },
+    paragraph(
+      text('Code, tasks and tables: type '),
+      text('```ts', [{ type: 'code' }]),
+      text(' and a space, '),
+      text('[ ]', [{ type: 'code' }]),
+      text(' and a space, or '),
+      text('/table', [{ type: 'code' }]),
+      text(
+        '. Ctrl+Enter leaves a code block or a table; in a table, Tab and Shift-Tab move between ' +
+          'cells and the arrows leave it at its edges; Escape then Tab leaves the editor.',
+      ),
+    ),
+    {
+      type: 'code_block',
+      attrs: { language: 'ts' },
+      content: [
+        text(
+          "// Greets someone\nconst greet = (name: string) => 'Hello, ' + name\nexport default greet",
+        ),
+      ],
+    },
+    {
+      type: 'bullet_list',
+      content: [
+        item(null, 'Plain items and tasks mix in one list'),
+        item(true, 'Write the demo'),
+        item(false, 'Check it by keyboard'),
+      ],
+    },
+    {
+      type: 'table',
+      content: [
+        row('table_header', [[text('Block')], [text('Entry')], [text('In this page')]]),
+        row('table_cell', [[text('Code block')], entry('@belisama/blocks'), [text('1')]]),
+        row('table_cell', [[text('Task')], entry('@belisama/core/tasks'), [text('2')]]),
+        row('table_cell', [[text('Table')], entry('@belisama/core/tables'), [text('1')]]),
+      ],
+    },
     paragraph(),
   ].map((node) => (node.content?.length === 0 ? { type: node.type } : node)),
 }
@@ -143,7 +207,7 @@ title.textContent = 'belisama'
 const intro = document.createElement('p')
 intro.className = 'page-intro'
 intro.textContent =
-  'A free rich-text editor core. Type / for the insert menu. Escape marks a block; Shift+F10 or the handle beside it opens its actions. Drop or paste a picture file.'
+  'A free rich-text editor core. Type / for the insert menu. Escape marks a block; Shift+F10 or the handle beside it opens its actions. Drop or paste a picture file. Code blocks, task lists and tables are near the end.'
 header.append(title, intro)
 
 // Theme switcher: a brand sets belisama's tokens on <html>; the scheme sets `color-scheme`.
@@ -170,6 +234,7 @@ themes.append(brand.element, scheme.element)
 header.append(themes)
 
 const link = linkPanel(() => editor)
+const language = codeLanguageField(() => editor)
 const mount = document.createElement('div')
 mount.id = 'article'
 mount.className = 'surface'
@@ -255,6 +320,9 @@ editor = createEditor({
     dictationFeature(),
     blockActionsFeature({ onHandle: block.onHandle, onMenu: block.onMenu }),
     filesFeature({ accept: PICTURE_TYPES, maxSize: 5_000_000, onFiles: fakeFilePort }),
+    codeHighlight(fakeHighlighter),
+    tasksFeature(),
+    table.feature,
   ],
   strings: { editorLabel: 'Article body' },
   onMenu: slashMenu(layer, () => editor),
@@ -267,12 +335,13 @@ editor = createEditor({
   onUpdate: () => {
     toolbar?.update()
     floating.update()
+    language.update()
     refresh()
   },
 })
 actions = blockActions(editor)
 toolbar = editorToolbar(editor, link)
-bar.append(toolbar.element, link.element)
+bar.append(toolbar.element, link.element, language.element)
 const say = speaker(mount)
 const suggestionReview = suggestionPanel(editor, say, events)
 const dictating = dictationPanel(editor, say)

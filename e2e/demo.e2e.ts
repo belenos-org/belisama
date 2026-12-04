@@ -1686,3 +1686,177 @@ describe('M6-T16: block actions in the demo by touch (360 × 800)', () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
   })
 })
+
+// ─── M6-T28: lot 3's blocks in the demo ───────────────────────────────────────────────────────
+
+/** Text of one text node of the code block (the highlighter splits it around its tokens). */
+const CODE = 'greet = (name'
+/** The code block's language, the tasks' states and the alignments of the table's header row. */
+const lot3 = (document: Json) => {
+  const nodes: Json[] = []
+  const walk = (node: Json) => {
+    nodes.push(node)
+    for (const child of node.content ?? []) walk(child)
+  }
+  walk(document)
+  return {
+    languages: nodes
+      .filter((node) => node.type === 'code_block')
+      .map((node) => node.attrs?.language),
+    tasks: nodes
+      .filter((node) => node.type === 'list_item')
+      .map((node) => node.attrs?.checked ?? null),
+    aligns: nodes
+      .filter((node) => node.type === 'table_header')
+      .map((node) => node.attrs?.align ?? null),
+  }
+}
+/** The text of the table cell holding the selection's anchor, or `null` outside a cell. */
+const cellText = () =>
+  page.evaluate<string | null>(
+    "getSelection().anchorNode?.parentElement?.closest('th, td')?.textContent ?? null",
+  )
+/** The text and class of each highlighted span in the editor's code blocks. */
+const highlighted = () =>
+  page.evaluate<string[][]>(
+    "[...document.querySelectorAll('.belisama-editor pre.belisama-code [class^=tok-]')].map((span) => [span.textContent, span.className])",
+  )
+
+describe('M6-T28: code block, task list and table in the demo (1280 × 800)', () => {
+  beforeAll(async () => {
+    await open()
+  })
+
+  it('M6-T28-1: the demo shows a code block with its language, a list mixing tasks and plain items, and an aligned table; the outputs hold them; no console problem', async () => {
+    const { languages, tasks, aligns } = lot3(await json())
+    expect(languages).toEqual(['ts'])
+    expect(tasks.filter((state) => state !== null)).toEqual([true, false])
+    expect(tasks.filter((state) => state === null).length).toBeGreaterThan(0)
+    expect(aligns).toEqual(['left', 'center', 'right'])
+    expect(await attribute('.belisama-editor .belisama-code-view', 'role')).toBe('group')
+    expect(await attribute('.belisama-editor .belisama-code-view', 'aria-label')).toBe('Code, ts')
+    expect(
+      await page.evaluate<number>(
+        "document.querySelectorAll('.belisama-editor ul > li[data-checked] input[type=checkbox]').length",
+      ),
+    ).toBe(2)
+    expect(await attribute('.belisama-editor .belisama-table th:last-child', 'data-align')).toBe(
+      'right',
+    )
+    const markdown = await page.evaluate<string>(
+      "document.querySelectorAll('.outputs pre')[1].textContent",
+    )
+    expect(markdown).toContain('```ts\n// Greets')
+    expect(markdown).toMatch(/^\* \[x\] /m)
+    expect(markdown).toMatch(/^\| :-- \| :-: \| --: \|$/m)
+    const html = await page.evaluate<string>(
+      "document.querySelectorAll('.outputs pre')[2].textContent",
+    )
+    expect(html).toMatch(/<pre [^>]*data-language="ts"/)
+    expect(html).toContain('<li data-checked="true">')
+    expect(html).toContain('<th scope="col" data-align="right">')
+    expect(page.foreign).toEqual([])
+    expect(page.errors).toEqual([])
+  })
+
+  it('M6-T28-2: the fake highlighter colours the code block through codeHighlight, and a line typed in it is highlighted too', async () => {
+    const spans = await highlighted()
+    expect(spans).toContainEqual(['const', 'tok-keyword'])
+    expect(spans).toContainEqual(['// Greets someone', 'tok-comment'])
+    expect(spans.some(([, name]) => name === 'tok-string')).toBe(true)
+    const keyword = await page.evaluate<string>(
+      "getComputedStyle(document.querySelector('.belisama-editor .tok-keyword')).color",
+    )
+    const text = await page.evaluate<string>(
+      "getComputedStyle(document.querySelector('.belisama-editor pre.belisama-code')).color",
+    )
+    expect(keyword).not.toBe(text)
+    await caretAfter(' greet', 'last')
+    await key('Enter')
+    await page.type('let shown = 1')
+    await until('the typed keyword highlighted', highlighted, (now) =>
+      now.some(([value, name]) => value === 'let' && name === 'tok-keyword'),
+    )
+    expect(lot3(await json()).languages).toEqual(['ts'])
+    for (let step = 0; step < 2; step++) await key('z', ['Control'])
+    expect(allText(await json())).not.toContain('let shown')
+    expect(page.errors).toEqual([])
+  })
+
+  it('M6-T28-3: the language field shows in a code block; Shift-Tab reaches it, Enter sets the language and renames the group, the focus comes back', async () => {
+    await caretAfter('Plain items')
+    expect(await page.evaluate('document.querySelector("#code-language").hidden')).toBe(true)
+    await caretAfter(CODE)
+    await page.waitFor('!document.querySelector("#code-language").hidden')
+    expect(await page.evaluate('document.querySelector("#code-language-input").value')).toBe('ts')
+    await key('Tab', ['Shift'])
+    expect(await focused()).toBe('Code language')
+    await page.evaluate('document.querySelector("#code-language-input").select()')
+    await page.type('js')
+    await key('Enter')
+    expect(lot3(await json()).languages).toEqual(['js'])
+    expect(await attribute('.belisama-editor .belisama-code-view', 'aria-label')).toBe('Code, js')
+    expect(await focused()).toBe('editor')
+    await key('z', ['Control'])
+    expect(lot3(await json()).languages).toEqual(['ts'])
+  })
+
+  it('M6-T28-4: a click on a task’s checkbox toggles it as one undo step; the caret stays where it was', async () => {
+    await caretAfter('Plain items')
+    const before = lot3(await json()).tasks
+    expect(await attribute('.belisama-editor li[data-checked="false"] input', 'aria-label')).toBe(
+      'Done: Check it by keyboard',
+    )
+    const box = '.belisama-editor li[data-checked="false"] input'
+    await page.evaluate(`document.querySelector('${box}').scrollIntoView({ block: 'center' })`)
+    await click(await page.centre(box))
+    await until(
+      'the task checked',
+      async () => lot3(await json()).tasks,
+      (tasks) => tasks.filter((state) => state === true).length === 2,
+    )
+    expect(
+      await page.evaluate(
+        'document.querySelector(".belisama-editor li[data-checked] input:not(:checked)")',
+      ),
+    ).toBe(null)
+    await caretAfter('Plain items')
+    await key('z', ['Control'])
+    expect(lot3(await json()).tasks).toEqual(before)
+    expect(page.errors).toEqual([])
+  })
+
+  it('M6-T28-5: Tab and Shift-Tab move between the table’s cells; the focus stays in the editor', async () => {
+    await caretAfter('Block')
+    expect(await cellText()).toBe('Block')
+    await key('Tab')
+    expect(await cellText()).toBe('Entry')
+    await key('Tab')
+    expect(await cellText()).toBe('In this page')
+    await key('Tab', ['Shift'])
+    expect(await cellText()).toBe('Entry')
+    expect(await focused()).toBe('editor')
+    expect(lot3(await json()).aligns).toEqual(['left', 'center', 'right'])
+  })
+})
+
+describe('M6-T28: code block and table at 320 × 640 with touch', () => {
+  it('M6-T28-6: the page never scrolls sideways; code lines wrap and the table scrolls in its own wrapper', async () => {
+    await open(320, 640, { mobile: true, touch: true })
+    const { scrollWidth, clientWidth } = await noHorizontalScroll()
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+    const code = await page.evaluate<{ scroll: number; client: number; wrap: string }>(`(() => {
+      const pre = document.querySelector('.belisama-editor pre.belisama-code')
+      return { scroll: pre.scrollWidth, client: pre.clientWidth, wrap: getComputedStyle(pre).whiteSpace }
+    })()`)
+    expect(code.wrap).toBe('pre-wrap')
+    expect(code.scroll).toBeLessThanOrEqual(code.client)
+    const table = await page.evaluate<{ overflow: string; right: number }>(`(() => {
+      const wrapper = document.querySelector('.belisama-editor .belisama-table')
+      return { overflow: getComputedStyle(wrapper).overflowX, right: wrapper.getBoundingClientRect().right }
+    })()`)
+    expect(table.overflow).toBe('auto')
+    expect(table.right).toBeLessThanOrEqual(320)
+    expect(page.errors).toEqual([])
+  })
+})
