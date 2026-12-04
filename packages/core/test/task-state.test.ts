@@ -60,9 +60,24 @@ describe('task state', () => {
     const editor = open(doc(ul(task(true, p('Done')), task(false, p('To do')), li(p('Plain')))))
     const toDOM = editor.view.state.schema.nodes.list_item?.spec.toDOM
     const { schema } = editor.view.state
-    const item = (checked: boolean | null) =>
-      schema.node('list_item', { checked }, schema.node('paragraph'))
+    const item = (checked: boolean | null, text = '') =>
+      schema.node(
+        'list_item',
+        { checked },
+        schema.node('paragraph', null, text ? schema.text(text) : undefined),
+      )
     expect(toDOM?.(item(null))).toEqual(['li', 0])
+    // Named by its first paragraph, for ./html output and editors without ./tasks (WCAG 4.1.2).
+    expect(toDOM?.(item(true, 'Milk'))).toEqual([
+      'li',
+      { 'data-checked': 'true' },
+      [
+        'span',
+        { contenteditable: 'false', class: 'belisama-task' },
+        ['input', { type: 'checkbox', disabled: '', checked: '', 'aria-label': 'Milk' }],
+      ],
+      ['div', 0],
+    ])
     expect(toDOM?.(item(false))).toEqual([
       'li',
       { 'data-checked': 'false' },
@@ -76,7 +91,7 @@ describe('task state', () => {
     const [done, todo, plain] = editor.view.dom.querySelectorAll('li')
     expect(done?.outerHTML).toBe(
       '<li data-checked="true"><span contenteditable="false" class="belisama-task">' +
-        '<input type="checkbox" disabled="" checked=""></span><div><p>Done</p></div></li>',
+        '<input type="checkbox" disabled="" checked="" aria-label="Done"></span><div><p>Done</p></div></li>',
     )
     expect(todo?.querySelector('input')?.hasAttribute('checked')).toBe(false)
     expect(plain?.outerHTML).toBe('<li><p>Plain</p></li>')
@@ -86,7 +101,7 @@ describe('task state', () => {
     const html = renderHTML(doc(ul(task(true, p('Done')), li(p('Plain')))))
     expect(html).toBe(
       '<ul><li data-checked="true"><span contenteditable="false" class="belisama-task">' +
-        '<input type="checkbox" disabled="" checked=""></span><div><p>Done</p></div></li>' +
+        '<input type="checkbox" disabled="" checked="" aria-label="Done"></span><div><p>Done</p></div></li>' +
         '<li><p>Plain</p></li></ul>',
     )
   })

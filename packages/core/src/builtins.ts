@@ -278,7 +278,7 @@ const listItem = defineNode({
     content: 'paragraph block*',
     defining: true,
     parseDOM: [{ tag: 'li', getAttrs: taskState, priority: 51 }, { tag: 'li' }],
-    toDOM: ({ attrs: { checked } }) =>
+    toDOM: ({ attrs: { checked }, firstChild }) =>
       checked === null
         ? ['li', 0]
         : [
@@ -287,7 +287,16 @@ const listItem = defineNode({
             [
               'span',
               { contenteditable: 'false', class: 'belisama-task' },
-              ['input', { type: 'checkbox', disabled: '', ...(checked && { checked: '' }) }],
+              [
+                'input',
+                // Named by its first paragraph where ./tasks does not name it (WCAG 4.1.2).
+                {
+                  type: 'checkbox',
+                  disabled: '',
+                  ...(checked && { checked: '' }),
+                  ...(firstChild?.textContent && { 'aria-label': firstChild.textContent }),
+                },
+              ],
             ],
             ['div', 0],
           ],

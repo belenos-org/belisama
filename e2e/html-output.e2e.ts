@@ -61,10 +61,9 @@ describe('M6-T29: tasks in ./html output', () => {
       ['true', true],
     ])
     expect((await live('listitem')).length).toBe(3)
-    // Without `./tasks`, as in ./html output, the box has no accessible name (ADR 0010, section 4
-    // names it in `./tasks` only): measured here so that a change is seen; reported at M6-T29 for
-    // the maintainer's decision.
-    expect(boxes.map(name)).toEqual(['', ''])
+    // Without `./tasks`, as in ./html output, the box is named by its item's first paragraph
+    // (ADR 0010, section 4, amended at M6-T29: WCAG 4.1.2).
+    expect(boxes.map(name)).toEqual(['Milk', 'Eggs'])
   })
 })
 
