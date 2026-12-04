@@ -113,7 +113,7 @@ On `main`, local, not pushed:
 
 ## What remains for the maintainer
 
-1. **MC-5** (M4-T8; its steps, and one session for MC-1 to MC-5, in [manual-checks.md](manual-checks.md), 2026-12-02 15:55): a screen reader (Orca or NVDA) on the demo, an operating-system IME or French dead keys in Firefox as well as Chromium, and the features added since M2. MC-1 to MC-3 keep their milestones; MC-4 covers the M5 entries.
+1. ~~**MC-5**~~ — passed, reported by the maintainer on 2026-12-04 at 16:33; recorded in [manual-checks.md](manual-checks.md#evidence). (M4-T8; its steps, and one session for MC-1 to MC-5, in [manual-checks.md](manual-checks.md), 2026-12-02 15:55): a screen reader (Orca or NVDA) on the demo, an operating-system IME or French dead keys in Firefox as well as Chromium, and the features added since M2. MC-1 to MC-3 keep their milestones; MC-4 covers the M5 entries.
 2. **M3, the Vue adapter**, his code; then M4-T7's Vue part, end-to-end tests of `@belisama/vue`, which an agent may write against his adapter.
 3. ~~**Acceptance of this report**~~ — accepted on 2026-12-02 at 15:40; his veto on any decision above. M4 exits when M4-T7 is done for what exists, MC-5 is recorded and he accepts this report.
 
