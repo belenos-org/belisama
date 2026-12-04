@@ -158,6 +158,34 @@ export type ByteShare = {
 const gzip = (text: string) => gzipSync(text, { level: 9 }).length
 const utf8 = (text: string) => Buffer.byteLength(text, 'utf8')
 
+/**
+ * The shares of several scripts (the demo's entry and its chunks, since 2026-12-04) by group, a
+ * group found in several scripts added up, the largest first. The sums of gzip alone and marginal
+ * are per script: an approximation of the group's cost across scripts.
+ */
+export function mergeShares(shares: readonly ByteShare[]): ByteShare[] {
+  const merged = new Map<string, ByteShare>()
+  for (const share of shares) {
+    const seen = merged.get(share.group)
+    if (seen === undefined) {
+      merged.set(share.group, share)
+      continue
+    }
+    const executed =
+      seen.executed === undefined && share.executed === undefined
+        ? undefined
+        : (seen.executed ?? 0) + (share.executed ?? 0)
+    merged.set(share.group, {
+      group: share.group,
+      bytes: seen.bytes + share.bytes,
+      gzipAlone: seen.gzipAlone + share.gzipAlone,
+      gzipMarginal: seen.gzipMarginal + share.gzipMarginal,
+      ...(executed !== undefined && { executed }),
+    })
+  }
+  return [...merged.values()].sort((a, b) => b.bytes - a.bytes)
+}
+
 /** The bundle's bytes by group (largest first), with gzip alone and marginal, and executed bytes. */
 export function byteBreakdown(
   code: string,

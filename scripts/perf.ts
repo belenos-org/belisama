@@ -34,6 +34,7 @@ import {
   inclusiveTime,
   interactionPhases,
   mainThread,
+  mergeShares,
   originalAt,
   type Phases,
   type ProfileTimes,
@@ -380,7 +381,7 @@ type AttributionRun = {
   typing?: Times
   /** --coverage: the bytes of the page's bundle by package, and those that ran at load. */
   bytes?: ByteShare[]
-  /** --coverage: the whole bundle gzipped (level 9). */
+  /** --coverage: the scripts loaded at start-up, each gzipped (level 9), added up. */
   gzip?: number
 }
 
@@ -442,7 +443,7 @@ function describeFrame(node: CpuProfile['nodes'][number]): FrameInfo {
   const bundle = bundleFor(url)
   const at = bundle && originalAt(bundle.lines, lineNumber, columnNumber)
   if (bundle === undefined) return { group: url, label: `${url}:${lineNumber + 1}` }
-  // The bundle's own function (an IIFE) runs the top level of every module.
+  // The bundle's own function (an IIFE), or an ES module's unmapped top level.
   if (at === undefined) return { group: '(bundle top level)', label: '(bundle top level)' }
   const group = bundle.groupOf(at.source)
   const line = (bundle.text(at.source)[at.line] ?? '').trim().slice(0, 60)
@@ -612,13 +613,16 @@ async function measure(url: string, profile: Profile, mode?: Attribution): Promi
       attribution.load = timesOf(profileTimes(load, describeFrame))
     } else if (mode === 'coverage') {
       const { result } = await send<{ result: ScriptCoverage[] }>('Profiler.takePreciseCoverage')
-      attribution.bytes = result.flatMap((script) => {
-        const bundle = bundleFor(script.url)
-        if (bundle === undefined) return []
-        attribution.gzip = gzipSync(bundle.code, { level: 9 }).length
-        const mask = executedMask(bundle.code.length, script.functions)
-        return byteBreakdown(bundle.code, bundle.spans, (i) => bundle.groupOf(i), mask)
-      })
+      // The demo's entry and its start-up chunk (ES modules with code splitting since 2026-12-04).
+      attribution.bytes = mergeShares(
+        result.flatMap((script) => {
+          const bundle = bundleFor(script.url)
+          if (bundle === undefined) return []
+          attribution.gzip = (attribution.gzip ?? 0) + gzipSync(bundle.code, { level: 9 }).length
+          const mask = executedMask(bundle.code.length, script.functions)
+          return byteBreakdown(bundle.code, bundle.spans, (i) => bundle.groupOf(i), mask)
+        }),
+      )
     }
     const { metrics } = await send<{ metrics: { name: string; value: number }[] }>(
       'Performance.getMetrics',
@@ -959,7 +963,7 @@ function coverageReport(rows: readonly Row[]): string {
           ['Group', 'Minified', 'gzip alone', 'gzip marginal', 'Ran at load'],
           [
             ...shares.filter((s) => s.bytes >= 256).map((s) => line(cell(s.group), s)),
-            line('whole bundle', {
+            line('all scripts at load', {
               bytes: sum((s) => s.bytes),
               gzipAlone: runs[0]?.attribution?.gzip ?? 0,
               gzipMarginal: sum((s) => s.gzipMarginal),

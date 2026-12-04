@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkDemoPage, stripDebugId } from '../lib/demo.ts'
+import { checkDemoPage, checkModuleScripts, stripDebugId } from '../lib/demo.ts'
 
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
@@ -74,6 +74,20 @@ describe('checkDemoPage', () => {
   it('accepts the demo page (demo/index.html)', () => {
     const html = readFileSync(resolve(import.meta.dirname, '../../demo/index.html'), 'utf8')
     expect(checkDemoPage(html)).toEqual([])
+  })
+})
+
+describe('checkModuleScripts (2026-12-04, the demo as ES modules)', () => {
+  it('demo-lazy-md-8: refuses a classic script: the demo is built as ES modules with code splitting', () => {
+    expect(checkModuleScripts('<script src="./demo.js"></script>')).toEqual([
+      'the script ./demo.js must be a module (type="module"): the demo is built as ES modules',
+    ])
+    expect(checkModuleScripts("<script defer type='module' src=./demo.js></script>")).toEqual([])
+  })
+
+  it('accepts the demo page (demo/index.html)', () => {
+    const html = readFileSync(resolve(import.meta.dirname, '../../demo/index.html'), 'utf8')
+    expect(checkModuleScripts(html)).toEqual([])
   })
 })
 
