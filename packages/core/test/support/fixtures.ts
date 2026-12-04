@@ -55,6 +55,12 @@ export const HOSTILE_PASTE: Record<string, string> = {
     '<figure><img src="data:text/html,x" alt="bad data"><figcaption>cap</figcaption></figure>',
     '</article>',
   ].join(''),
+  // belisama-d2c: a cell or a line of a cell that ends with `!` before a link; written to
+  // Markdown, the `!` must never glue to the link into an image that loads the address.
+  'a bang before a link in a table': [
+    '<table><tr><th>a!</th><th><a href="https://tracker.invalid/pixel.gif">l</a></th></tr>',
+    '<tr><td>b!<br><a href="https://tracker.invalid/pixel.gif">m</a></td><td>c!</td></tr></table>',
+  ].join(''),
 }
 
 /** Paste fixtures for the M1 built-ins that the spike did not have (FR-P1). */

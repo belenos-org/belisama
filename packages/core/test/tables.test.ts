@@ -33,6 +33,7 @@ import {
   type,
   ul,
 } from './support/editing.ts'
+import { HOSTILE_PASTE } from './support/fixtures.ts'
 
 afterEach(closeAll)
 
@@ -433,6 +434,52 @@ describe('Markdown', () => {
     const editor = withTables(undefined, { maxColumns: 2 })
     expect(setMarkdown(editor, '| a | b | c |\n| - | - | - |\n| 1 | 2 | 3 |\n\nAfter')).toBe('done')
     expect(editor.getJSON()).toEqual(doc(p('a b c 1 2 3'), p('After')))
+  })
+
+  describe('a link after a cell or a line of a cell that ends with `!` (belisama-d2c)', () => {
+    const LINK = 'https://e.example'
+    const linked = (label: string): NodeJSON => p(text(label, link(LINK)))
+    const bangs = table(
+      head(th('a!'), th(linked('l'))),
+      tr(td(p('b!', br, text('m', link(LINK)))), td('c!')),
+    )
+    const written =
+      '| a! | [l](https://e.example) |\n| --- | --- |\n| b! [m](https://e.example) | c! |'
+    /** The labels of the links of `json`, and whether it holds an image. */
+    const links = (json: NodeJSON): string[] =>
+      json.type === 'image'
+        ? ['an image']
+        : json.marks?.some((mark) => mark.type === 'link')
+          ? [json.text ?? '']
+          : (json.content ?? []).flatMap(links)
+    for (const [place, content, before] of [
+      ['at the start', doc(bangs), ''],
+      ['after a paragraph', doc(p('Intro'), bangs), 'Intro\n\n'],
+      ['in a list item', doc(ul(li(p('item'), bangs))), '* item\n\n'],
+    ] as const) {
+      it(`FR-M1: ${place}, is written as a link and read back as one, never an image`, () => {
+        const editor = withTables(content)
+        const markdown = getMarkdown(editor)
+        const indent = place === 'in a list item' ? '  ' : ''
+        expect(markdown).toBe(before + written.replace(/^/gm, indent))
+        expect(markdown).not.toContain('![')
+        expect(setMarkdown(editor, markdown)).toBe('done')
+        expect(links(editor.getJSON())).toEqual(['l', 'm'])
+        expect(getMarkdown(editor)).toBe(markdown)
+      })
+    }
+
+    it('FR-P1: hostile: a pasted table with a bang before a link keeps it a link in Markdown', () => {
+      const editor = withTables(doc(p('Start'), p()))
+      const { view } = editor
+      view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)))
+      view.pasteHTML(HOSTILE_PASTE['a bang before a link in a table'] ?? '')
+      const markdown = getMarkdown(editor)
+      expect(markdown).not.toContain('![')
+      expect(setMarkdown(editor, markdown)).toBe('done')
+      expect(links(editor.getJSON())).toEqual(['l', 'm'])
+      expect(editor.view.dom.querySelectorAll('img')).toHaveLength(0)
+    })
   })
 
   it('FR-M2: raw HTML in a cell stays text, written escaped', () => {

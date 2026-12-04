@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-C
 // The Markdown writer of tables (beads belisama-xgb): its work grows with the table, not with the
-// Markdown written before it, and its output is byte for byte the one of the first writer.
+// Markdown written before it, and its output is byte for byte the one of the first writer, except
+// for a link after a cell or segment that ends with `!`, which stays a link (belisama-d2c).
 import './support/dom.ts' // first: the DOM globals exist before ProseMirror is evaluated
 import { MarkdownSerializerState } from 'prosemirror-markdown'
 import { Fragment, type Node } from 'prosemirror-model'
@@ -52,9 +53,14 @@ function table(rows: NodeJSON[][][], aligns: readonly Align[] = []): NodeJSON {
 /**
  * The writer as it was before belisama-xgb, kept verbatim as the reference of the output. It
  * shortened `state.out` back to the table's start after each cell, copying the whole document
- * written before the table once or twice per cell.
+ * written before the table once or twice per cell. With `fixed`, the expected output since
+ * belisama-d2c: the same, except that the serializer reads a space last before each segment, as it
+ * stands in the line, never the `!` that ended the previous one.
  */
-function referenceWriter(state: MarkdownWriterState, node: Node): void {
+function writerOf(fixed: boolean) {
+  return (state: MarkdownWriterState, node: Node): void => referenceWriter(state, node, fixed)
+}
+function referenceWriter(state: MarkdownWriterState, node: Node, fixed = false): void {
   const DELIMITERS: Record<string, string> = { left: ':--', center: ':-:', right: '--:' }
   state.write()
   const start = state.out.length
@@ -71,6 +77,7 @@ function referenceWriter(state: MarkdownWriterState, node: Node): void {
     })
     return segments
       .map((segment) => {
+        if (fixed) (state as MarkdownWriterState & { last: string }).last = ' '
         state.renderInline(paragraph.copy(Fragment.from(segment)))
         const written = state.out.slice(start)
         state.out = state.out.slice(0, start)
@@ -101,7 +108,7 @@ function referenceWriter(state: MarkdownWriterState, node: Node): void {
 }
 
 /** The tables' definitions, the table's Markdown writer replaced by `writer` when given. */
-function definitions(writer?: typeof referenceWriter): NodeDefinition[] {
+function definitions(writer?: (state: MarkdownWriterState, node: Node) => void): NodeDefinition[] {
   const made = tables()
   return made.definitions.map((definition) =>
     writer && definition.name === 'table' && definition.markdown
@@ -113,16 +120,18 @@ function definitions(writer?: typeof referenceWriter): NodeDefinition[] {
   ) as NodeDefinition[]
 }
 
-/** The Markdown of `content` with the current writer and with the reference one. */
-function both(content: NodeJSON): [string, string] {
+/** The Markdown of `content` with the current writer, the reference one and the expected one. */
+function both(content: NodeJSON): [string, string, string] {
   const feature = tables().feature
-  const current = open(content, { extensions: definitions(), features: [feature] })
-  const reference = open(content, {
-    extensions: definitions(referenceWriter),
-    features: [feature],
-  })
-  return [getMarkdown(current), getMarkdown(reference)]
+  const [current, reference, expected] = [undefined, writerOf(false), writerOf(true)].map(
+    (writer) =>
+      getMarkdown(open(content, { extensions: definitions(writer), features: [feature] })),
+  ) as [string, string, string]
+  return [current, reference, expected]
 }
+
+/** An unescaped `!` before `[`: an image, not a link. */
+const IMAGE = /(^|[^\\])(\\\\)*!\[/
 
 /**
  * Golden outputs, written by the reference writer on 2026-12-04: tables at the start of the
@@ -278,37 +287,46 @@ describe('the table writer and the document before it (belisama-xgb)', () => {
 
   it('writes the golden outputs, the same as the reference writer', () => {
     for (const [name, content, golden] of GOLDEN) {
-      const [current, reference] = both(content)
+      const [current, reference, expected] = both(content)
       expect(reference, name).toBe(golden)
+      expect(expected, name).toBe(reference)
       expect(current, name).toBe(reference)
     }
   })
 
-  it('never changes the Markdown before the table, which the reference writer could do', () => {
+  it('never changes the Markdown before the table, nor makes an image of a link (belisama-d2c)', () => {
     // A segment that starts with a link, after one that ends with `!`: the serializer escapes the
     // `!` that it believes precedes the link, the last character of its output. The reference
     // writer had cut its output back to the table's start, so that character was the last one
-    // before the table: here the indentation of the list item, turned into a backslash.
+    // before the table: here the indentation of the list item, turned into a backslash. The
+    // writer of belisama-xgb turned it into the `!` of an image, `![l](…)`.
     const bang = [text('!')]
     const linked = [text('l', link('https://example.org/'))]
+    const broken = [text('a!'), br, ...linked]
     const content = doc(
       ul(
         li(
           p('item'),
           table([
             [bang, linked],
-            [[text('1')], [text('2')]],
+            [broken, [text('2')]],
           ]),
         ),
       ),
     )
-    const [current, reference] = both(content)
+    const [current, reference, expected] = both(content)
     expect(reference.startsWith('* item\n\n \\| ! |')).toBe(true)
-    expect(current.startsWith('* item\n\n  | ! | ')).toBe(true)
-    expect(current.split('\n').slice(3)).toEqual(['  | --- | --- |', '  | 1 | 2 |'])
+    expect(current).toBe(expected)
+    expect(current.split('\n')).toEqual([
+      '* item',
+      '',
+      '  | ! | [l](https://example.org/) |',
+      '  | --- | --- |',
+      '  | a! [l](https://example.org/) | 2 |',
+    ])
   })
 
-  it('writes what the reference writer wrote, for 200 seeded random documents', () => {
+  it('writes what the reference writer wrote, but links after a `!`, for 200 seeded random documents', () => {
     // A seeded generator (mulberry32): the same documents on every run.
     let seed = 0x5eed
     const random = (): number => {
@@ -318,9 +336,11 @@ describe('the table writer and the document before it (belisama-xgb)', () => {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
     const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T
-    // No `!`: after a segment that ends with one, the reference writer could replace the last
-    // character before the table (see the test above); `!` within a segment is in GOLDEN.
+    // After a segment that ends with `!`, a link differs from the reference writer's (see the test
+    // above): the expected writer is the reference one with that fixed.
     const PIECES = [
+      '!',
+      'a!',
       'a',
       'word',
       ' ',
@@ -366,10 +386,15 @@ describe('the table writer and the document before it (belisama-xgb)', () => {
       (t: NodeJSON) => doc(quote(t, t)),
       (t: NodeJSON) => doc(quote(ul(li(p('x'), ul(li(p('y'), t)))))),
     ]
+    let differ = 0
     for (let i = 0; i < 200; i++) {
       const document = pick(PLACES)(randomTable())
-      const [current, reference] = both(document)
-      expect(current, JSON.stringify(document)).toBe(reference)
+      const [current, reference, expected] = both(document)
+      expect(current, JSON.stringify(document)).toBe(expected)
+      expect(current, JSON.stringify(document)).not.toMatch(IMAGE)
+      if (reference !== expected) differ++
     }
+    expect(differ).toBeGreaterThan(0)
+    expect(differ).toBeLessThan(200)
   })
 })
