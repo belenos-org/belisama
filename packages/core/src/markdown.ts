@@ -15,6 +15,7 @@ import type { Outcome } from './composition.ts'
 import { type CustomMarkdown, metaOf, refusalIn } from './definitions.ts'
 import type { Editor } from './editor.ts'
 import { DocumentError } from './errors.ts'
+import { documentToJSON } from './json.ts'
 import { clean } from './paste.ts'
 
 /** Markdown import and export for one schema. */
@@ -84,7 +85,7 @@ const fenceFor = (text: string) =>
 
 /** A fenced block: an info string `belisama:<name>` and one line of canonical JSON. */
 const writeFenced: NodeWriter = (state, node) => {
-  const { type: _, ...body } = node.toJSON() as { type: string }
+  const { type: _, ...body } = documentToJSON(node)
   const json = JSON.stringify(body)
   const fence = fenceFor(json)
   state.write(`${fence}belisama:${node.type.name}\n`)

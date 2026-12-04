@@ -29,8 +29,12 @@ export function clean(fragment: Fragment, schema: Schema): Fragment {
     if (acceptable(node)) {
       const content = clean(node.content, schema)
       // Content that cleaning changed must still fit its node; else the node keeps its text only.
-      if (content.eq(node.content) || node.type.validContent(content)) {
-        nodes.push(node.type.create(node.attrs, content, marks))
+      const built =
+        (content.eq(node.content) || node.type.validContent(content)) &&
+        node.type.create(node.attrs, content, marks)
+      // Checked again with its cleaned content (ADR 0010, section 2).
+      if (built && acceptable(built)) {
+        nodes.push(built)
         return
       }
     }

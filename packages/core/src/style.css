@@ -56,6 +56,8 @@
     --belisama-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.16);
     /* Target size of belisama's controls (D-8): 44 CSS pixels; a host may lower it to 24. */
     --belisama-target-size: 44px;
+    /* The checkbox of a task item (ADR 0010, section 4): the size of the text. */
+    --belisama-task-box: 1em;
   }
 
   /* Browsers without light-dark() (before Chrome 123, Firefox 120 and Safari 17.5) keep the light
@@ -366,6 +368,33 @@
   .belisama-files-pending {
     color: var(--belisama-files-pending-color, var(--belisama-color-muted));
     font-style: italic;
+  }
+
+  /*
+   * A task item (ADR 0010, section 4): its disabled checkbox hangs before the text, where the list
+   * marker would be, aligned on the first line's baseline; it adds no height to the line.
+   */
+  li[data-checked] {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    list-style: none;
+  }
+
+  li[data-checked] > .belisama-task {
+    flex: none;
+    margin-inline-start: calc(-0.5em - var(--belisama-task-box));
+  }
+
+  li[data-checked] > .belisama-task > input {
+    inline-size: var(--belisama-task-box);
+    block-size: var(--belisama-task-box);
+    margin: 0;
+  }
+
+  li[data-checked] > div {
+    flex: 1;
+    min-inline-size: 0;
   }
 
   /* Forced colours drop backgrounds and recolour text: the lines stay, in system colours. */

@@ -7,7 +7,6 @@ import { Fragment, type MarkType, type NodeType } from 'prosemirror-model'
 import {
   bulletList as bulletListSpec,
   liftListItem,
-  listItem as listItemSpec,
   orderedList as orderedListSpec,
   sinkListItem,
   splitListItem,
@@ -261,16 +260,53 @@ const orderedList = defineNode({
   ],
 })
 
+/**
+ * The state of a task item, from `data-checked` or from a leading checkbox, as GitHub writes it
+ * (ADR 0010, section 4); `false` for a plain item.
+ */
+const taskState = (dom: HTMLElement) => {
+  const box = dom.firstElementChild
+  if (dom.hasAttribute('data-checked')) return { checked: dom.dataset.checked === 'true' }
+  return box?.matches('input[type=checkbox]') ? { checked: box.hasAttribute('checked') } : false
+}
+
 const listItem = defineNode({
   name: 'list_item',
-  spec: { ...listItemSpec, content: 'paragraph block*' },
+  spec: {
+    // `checked`: null for a plain item, a boolean for a task (ADR 0010, section 2 point 6).
+    attrs: { checked: { default: null } },
+    content: 'paragraph block*',
+    defining: true,
+    parseDOM: [{ tag: 'li', getAttrs: taskState, priority: 51 }, { tag: 'li' }],
+    toDOM: ({ attrs: { checked } }) =>
+      checked === null
+        ? ['li', 0]
+        : [
+            'li',
+            { 'data-checked': String(checked) },
+            [
+              'span',
+              { contenteditable: 'false', class: 'belisama-task' },
+              ['input', { type: 'checkbox', disabled: '', ...(checked && { checked: '' }) }],
+            ],
+            ['div', 0],
+          ],
+  },
   markdown: { commonmark: 'list_item' },
+  validate: ({ checked }) =>
+    checked === null || typeof checked === 'boolean' ? null : 'checked must be null or a boolean',
   commands: {
     sinkListItem: () => inList(onNode('list_item', sinkListItem)),
     liftListItem: () => inList(onNode('list_item', liftListItem)),
   },
   keymap: {
-    Enter: inList(onNode('list_item', (type) => splitListItem(type))),
+    // A task splits into an unchecked task, a plain item into a plain item.
+    Enter: inList(
+      onNode('list_item', (type) => (state, dispatch) => {
+        const checked = state.selection.$from.node(-1)?.attrs.checked
+        return splitListItem(type, { checked: checked == null ? null : false })(state, dispatch)
+      }),
+    ),
     Tab: inList(onNode('list_item', sinkListItem)),
     'Shift-Tab': inList(onNode('list_item', liftListItem)),
   },
