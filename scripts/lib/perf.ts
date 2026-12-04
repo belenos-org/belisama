@@ -229,14 +229,27 @@ export type Arguments = {
   readonly pages: readonly string[]
   readonly profiles: readonly ProfileName[]
   readonly json: boolean
+  /** The attribution runs asked for, in this order (beads belisama-bpg). */
+  readonly attribution: readonly Attribution[]
 }
 
-/** `--runs N`, `--pages a,b`, `--profiles mobile,desktop` (also as `--name=value`) and `--json`. */
+/**
+ * `--trace`: a Chromium trace and the Event Timing phases of the typing; `--profile`: CPU profiles
+ * of the load and of the typing; `--coverage`: the bytes by package and how many ran at load.
+ */
+export const ATTRIBUTIONS = ['trace', 'profile', 'coverage'] as const
+export type Attribution = (typeof ATTRIBUTIONS)[number]
+
+/**
+ * `--runs N`, `--pages a,b`, `--profiles mobile,desktop` (also as `--name=value`), `--json`, and
+ * the attribution flags `--trace`, `--profile` and `--coverage`.
+ */
 export function parseArguments(argv: readonly string[], pages: readonly string[]): Arguments {
   let runs = 5
   let chosen: readonly string[] = pages
   let profiles: readonly ProfileName[] = ['mobile', 'desktop']
   let json = false
+  const asked = new Set<string>()
   const list = (value: string | undefined) => (value ?? '').split(',').filter(Boolean)
   for (let i = 0; i < argv.length; i++) {
     const [name, inline] = (argv[i] as string).split('=', 2) as [string, string | undefined]
@@ -257,9 +270,17 @@ export function parseArguments(argv: readonly string[], pages: readonly string[]
       profiles = names as ProfileName[]
     } else if (name === '--json') {
       json = true
+    } else if (ATTRIBUTIONS.some((flag) => name === `--${flag}`)) {
+      asked.add(name.slice(2))
     } else {
       throw new Error(`unknown option "${name}"`)
     }
   }
-  return { runs, pages: chosen, profiles, json }
+  return {
+    runs,
+    pages: chosen,
+    profiles,
+    json,
+    attribution: ATTRIBUTIONS.filter((a) => asked.has(a)),
+  }
 }

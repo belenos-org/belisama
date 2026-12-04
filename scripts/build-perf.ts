@@ -2,12 +2,13 @@
 // Usage: bun scripts/build-perf.ts — build the packages first. Builds the minimal hosts of the
 // load and interaction baseline (scripts/perf.ts) from perf/ into dist/perf/, offline: checks the
 // Content-Security-Policy of each page as the demo's (scripts/lib/demo.ts), bundles each script
-// minified for the browser as the demo is (scripts/build-demo.ts), and copies the pages and the
+// minified for the browser as the demo is (scripts/build-demo.ts), with an unlinked source map
+// beside it, and copies the pages and the
 // stylesheets of core and blocks (as blocks.css). The demo itself is built by build-demo.ts.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { checkDemoPage } from './lib/demo.ts'
+import { checkDemoPage, stripDebugId } from './lib/demo.ts'
 
 const PAGES = 'perf'
 const OUT = 'dist/perf'
@@ -32,10 +33,14 @@ for (const name of scripts) {
       '--minify',
       '--target=browser',
       '--format=iife',
-      `--outfile=${join(OUT, `${basename(name, '.ts')}.js`)}`,
+      `--outdir=${OUT}`,
+      // An unlinked map for the cost attribution (scripts/perf.ts --profile, --coverage).
+      '--sourcemap=external',
     ],
     { stdio: ['ignore', 'ignore', 'inherit'] },
   )
+  const bundle = join(OUT, `${basename(name, '.ts')}.js`)
+  writeFileSync(bundle, stripDebugId(readFileSync(bundle, 'utf8')))
 }
 for (const name of pages) copyFileSync(join(PAGES, name), join(OUT, name))
 copyFileSync('packages/core/dist/style.css', join(OUT, 'style.css'))

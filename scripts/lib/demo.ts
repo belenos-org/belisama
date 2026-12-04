@@ -58,3 +58,11 @@ export function checkDemoPage(html: string): string[] {
   }
   return violations
 }
+
+/**
+ * The bundle without the `//# debugId=` comment that `bun build --sourcemap=external` appends
+ * (beads belisama-bpg): the page does not link its map, and its bytes stay those of a build
+ * without one.
+ */
+export const stripDebugId = (code: string): string =>
+  code.replace(/\n\/\/# debugId=[0-9A-F]+\n$/, '')
