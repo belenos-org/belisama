@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   classify,
+  clickEvents,
   compositionCommands,
   contentTypeOf,
   dragStartEvents,
@@ -193,6 +194,16 @@ describe('touchEvents', () => {
   })
 })
 
+describe('clickEvents', () => {
+  it('clicks a point: a move there, then a press and a release of the left button', () => {
+    expect(clickEvents({ x: 10, y: 20 })).toEqual([
+      { type: 'mouseMoved', x: 10, y: 20, button: 'none', buttons: 0 },
+      { type: 'mousePressed', x: 10, y: 20, button: 'left', buttons: 1, clickCount: 1 },
+      { type: 'mouseReleased', x: 10, y: 20, button: 'left', buttons: 0, clickCount: 1 },
+    ])
+  })
+})
+
 describe('dragStartEvents', () => {
   it('presses the mouse on the source, then moves it at the same height with the button held', () => {
     expect(dragStartEvents({ x: 10, y: 20 })).toEqual([
@@ -291,6 +302,16 @@ describe('keyEvents', () => {
       key: '*',
       code: 'Digit8',
       windowsVirtualKeyCode: 56,
+      modifiers: 10,
+    })
+  })
+
+  it('reports Ctrl+Shift+9 as a US layout does: the key "(" with the code and key code of 9', () => {
+    expect(keyEvents('(', ['Control', 'Shift'])[0]).toEqual({
+      type: 'rawKeyDown',
+      key: '(',
+      code: 'Digit9',
+      windowsVirtualKeyCode: 57,
       modifiers: 10,
     })
   })
