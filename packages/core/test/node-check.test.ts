@@ -106,15 +106,15 @@ describe('node checks', () => {
   it('FR-P1: paste and parseHTML keep the text of a node that fails its check', () => {
     const editor = withPair(doc(p()))
     const html = '<section class="test-pair"><p>a</p><p>b</p><p>c</p></section>'
-    // As any refused block: a paragraph of its text.
-    expect(parseHTML(editor, html)).toEqual(doc(p('abc')))
+    // As any refused block: a paragraph of its text, its blocks joined by spaces (M6-T26).
+    expect(parseHTML(editor, html)).toEqual(doc(p('a b c')))
     expect(parseHTML(editor, '<section class="test-pair"><p>a</p><p>b</p></section>')).toEqual(
       doc(pair('a', 'b')),
     )
     editor.view.pasteHTML(html)
     const json = JSON.stringify(editor.getJSON())
     expect(json).not.toContain('test_pair')
-    expect(editor.view.state.doc.textContent).toBe('abc')
+    expect(editor.view.state.doc.textContent).toBe('a b c')
   })
 
   it('FR-M2: Markdown import keeps the text of a node that fails its check, and never throws', () => {

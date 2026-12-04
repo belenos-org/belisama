@@ -44,7 +44,7 @@ const vue = (overrides: Partial<WorkspacePackage> = {}): WorkspacePackage => ({
 })
 
 describe('the repository graph', () => {
-  it('FR-G4, NFR-S4: allows core exactly the prosemirror-* modules of ADR 0002, section 2, and prosemirror-changeset (ADR 0005, section 8)', () => {
+  it('FR-G4, NFR-S4: allows core exactly the prosemirror-* modules of ADR 0002, section 2, prosemirror-changeset (ADR 0005, section 8) and prosemirror-tables (ADR 0010, section 1)', () => {
     const repository = JSON.parse(
       readFileSync(resolve(import.meta.dirname, '../../dependency-graph.json'), 'utf8'),
     ) as Graph
@@ -60,6 +60,7 @@ describe('the repository graph', () => {
       'prosemirror-schema-basic',
       'prosemirror-schema-list',
       'prosemirror-state',
+      'prosemirror-tables',
       'prosemirror-transform',
       'prosemirror-view',
     ])

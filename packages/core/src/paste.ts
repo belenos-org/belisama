@@ -2,7 +2,14 @@
 // Cleaned paste (ADR 0003, section 3; AGENTS.md principle 11). ProseMirror parses pasted HTML
 // through the schema only; this plugin then drops each node or mark that fails its validator or
 // whose render the registry refuses, and keeps its text.
-import { Fragment, type Mark, type Node, type Schema, Slice } from 'prosemirror-model'
+import {
+  Fragment,
+  type Mark,
+  type Node,
+  type ResolvedPos,
+  type Schema,
+  Slice,
+} from 'prosemirror-model'
 import { type EditorState, Plugin, type Transaction } from 'prosemirror-state'
 import { ownRefusal } from './definitions.ts'
 import { ConfigurationError } from './errors.ts'
@@ -50,10 +57,12 @@ function textOf(node: Node, marks: readonly Mark[], schema: Schema): Node[] {
   const paragraph = schema.nodes.paragraph
   if (!paragraph) return []
   const content = node.isTextblock ? clean(node.content, schema) : Fragment.empty
+  // A leaf's text is its `leafText`; another block's blocks are joined by spaces.
+  const text = node.isLeaf ? node.textContent : node.textBetween(0, node.content.size, ' ')
   return [
     paragraph.validContent(content) && content.size > 0
       ? paragraph.create(null, content)
-      : paragraph.create(null, schema.text(node.textContent)),
+      : paragraph.create(null, schema.text(text)),
   ]
 }
 
@@ -71,15 +80,25 @@ function openDepth(fragment: Fragment, side: 'first' | 'last', wanted: number): 
 /**
  * Blocks pasted into an isolating textblock such as a caption (ADR 0004, section 5) become its
  * inline content, one block after another with a space between, so that the caption is never
- * split; marks and inline nodes the caption does not allow keep their text only.
+ * split; marks and inline nodes the caption does not allow keep their text only. Into the one
+ * textblock that an isolating node holds, such as a table cell's paragraph, they are joined with
+ * hard breaks (ADR 0010, section 6); a slice holding isolating nodes, such as cells, is left whole.
  */
-function inlineIn(slice: Slice, parent: Node, schema: Schema): Slice {
-  if (!parent.isTextblock || !parent.type.spec.isolating) return slice
-  return inlineFor(slice, parent, schema)
+function inlineIn(slice: Slice, $from: ResolvedPos, schema: Schema): Slice {
+  const { parent } = $from
+  if (parent.isTextblock && parent.type.spec.isolating) return inlineFor(slice, parent, schema)
+  if ($from.depth === 0 || !$from.node(-1).type.spec.isolating) return slice
+  const only = $from.node(-1).type.contentMatch.matchType(parent.type)
+  if (!parent.isTextblock || !only?.validEnd || only.edgeCount > 0) return slice
+  let whole = false
+  slice.content.descendants((node) => {
+    whole ||= node.type.spec.isolating === true
+  })
+  return whole ? slice : inlineFor(slice, parent, schema, schema.nodes.hard_break?.create())
 }
 
-/** The inline content of a slice's blocks, joined by spaces, as `parent` allows it. */
-function inlineFor(slice: Slice, parent: Node, schema: Schema): Slice {
+/** The inline content of a slice's blocks, joined by `separator` or spaces, as `parent` allows it. */
+export function inlineFor(slice: Slice, parent: Node, schema: Schema, separator?: Node): Slice {
   let blocks = false
   slice.content.forEach((node) => {
     blocks ||= node.isBlock
@@ -101,7 +120,7 @@ function inlineFor(slice: Slice, parent: Node, schema: Schema): Slice {
   collect(slice.content)
   const nodes: Node[] = []
   for (const group of groups.filter((nodesOf) => nodesOf.length > 0)) {
-    if (nodes.length > 0) nodes.push(schema.text(' '))
+    if (nodes.length > 0) nodes.push(separator ?? schema.text(' '))
     for (const node of group) {
       const marks = node.marks.filter((mark) => parent.type.allowsMarkType(mark.type))
       if (node.isText) nodes.push(node.mark(marks))
@@ -174,7 +193,7 @@ export function cleanPaste(schema: Schema): Plugin {
               openDepth(content, 'first', slice.openStart),
               openDepth(content, 'last', slice.openEnd),
             )
-        return inlineIn(cleaned, view.state.selection.$from.parent, schema)
+        return inlineIn(cleaned, view.state.selection.$from, schema)
       },
     },
   })

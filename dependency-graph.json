@@ -1,5 +1,5 @@
 {
-  "$comment": "Allowed dependency edges (ADR 0001, section 8), mirrored by the README diagram. 'belisama' lists allowed @belisama/* packages, 'external' allowed third-party packages (dependencies, peers and optional dependencies) and 'peer' third-party packages allowed only as peer dependencies. core may only list the prosemirror-* modules approved by ADR 0002 (section 2), prosemirror-changeset included since ADR 0005 (section 8), which only its ./suggestions entry uses, and blocks only prosemirror-* modules with the ranges core declares (ADR 0004, section 1); each package.json declares, as caret ranges on the versions locked in bun.lock, only those its sources import (FR-G4 as amended by ADR 0006, section 2). An @belisama/* edge is a peer dependency, \"workspace:^\". core, blocks and vue never depend on @lugos/* or an AI SDK. ai, the optional AI package (ADR 0005, section 7), depends on core, and on @lugos/core as an optional peer dependency that only its ./lugos entry imports (ADR 0005, amendment 11): its model and recogniser are ports the host supplies. lugos never depends on belisama. A package missing here fails the check: adding one needs an ADR.",
+  "$comment": "Allowed dependency edges (ADR 0001, section 8), mirrored by the README diagram. 'belisama' lists allowed @belisama/* packages, 'external' allowed third-party packages (dependencies, peers and optional dependencies) and 'peer' third-party packages allowed only as peer dependencies. core may only list the prosemirror-* modules approved by ADR 0002 (section 2), prosemirror-changeset included since ADR 0005 (section 8), which only its ./suggestions entry uses, and prosemirror-tables since ADR 0010 (section 1), which only its ./tables entry uses, and blocks only prosemirror-* modules with the ranges core declares (ADR 0004, section 1); each package.json declares, as caret ranges on the versions locked in bun.lock, only those its sources import (FR-G4 as amended by ADR 0006, section 2). An @belisama/* edge is a peer dependency, \"workspace:^\". core, blocks and vue never depend on @lugos/* or an AI SDK. ai, the optional AI package (ADR 0005, section 7), depends on core, and on @lugos/core as an optional peer dependency that only its ./lugos entry imports (ADR 0005, amendment 11): its model and recogniser are ports the host supplies. lugos never depends on belisama. A package missing here fails the check: adding one needs an ADR.",
   "packages": {
     "@belisama/core": {
       "belisama": [],
@@ -15,6 +15,7 @@
         "prosemirror-schema-basic",
         "prosemirror-schema-list",
         "prosemirror-state",
+        "prosemirror-tables",
         "prosemirror-transform",
         "prosemirror-view"
       ]

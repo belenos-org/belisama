@@ -800,10 +800,12 @@ export type OutlineEntry = {
 /** Every `heading` node of the document, nested ones included, in document order. */
 export declare function outline(state: EditorState): readonly OutlineEntry[];
 // paste.d.ts
-import { Fragment, type Schema } from 'prosemirror-model';
+import { Fragment, type Node, type Schema, Slice } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 /** Drops what fails a validator or the render check, keeping its text (paste and Markdown import). */
 export declare function clean(fragment: Fragment, schema: Schema): Fragment;
+/** The inline content of a slice's blocks, joined by `separator` or spaces, as `parent` allows it. */
+export declare function inlineFor(slice: Slice, parent: Node, schema: Schema, separator?: Node): Slice;
 export declare function cleanPaste(schema: Schema): Plugin;
 // placeholder.d.ts
 import type { Node } from 'prosemirror-model';
@@ -1166,6 +1168,44 @@ export declare function suggestions(options?: SuggestionsOptions): Feature;
  * current one. Empty without the plugin.
  */
 export declare function suggestionsOf(state: EditorState): SuggestionInfo[];
+// tables.d.ts
+import { type NodeDefinition } from './definitions.ts';
+import type { Feature } from './editor.ts';
+/** The texts of the entry; not part of core's `Strings` (ADR 0010, section 7). */
+export type TableStrings = {
+    /** The name of a read-only table's scrolling region. */
+    readonly tableRegion: (rows: number, columns: number) => string;
+    /** Announced when a row is added (its number, from 1, the header row included) or deleted. */
+    readonly tableRowAdded: (row: number) => string;
+    readonly tableRowDeleted: string;
+    /** Announced when a column is added (its number, from 1) or deleted. */
+    readonly tableColumnAdded: (column: number) => string;
+    readonly tableColumnDeleted: string;
+    /** Announced when a table command is refused. */
+    readonly tableRefused: string;
+    /** The label of the slash entry that inserts a table. */
+    readonly slashTable: string;
+};
+export type TablesOptions = {
+    /** The most rows a table may have, its header row included: 100 by default, at least 2. */
+    readonly maxRows?: number;
+    /** The most columns a table may have: 20 by default, at least 1. */
+    readonly maxColumns?: number;
+    /** Texts merged over `defaultTableStrings`. */
+    readonly strings?: Partial<TableStrings>;
+};
+/** What `tables()` gives: the definitions for `extensions`, the feature for `features`. */
+export type Tables = {
+    readonly definitions: readonly NodeDefinition[];
+    readonly feature: Feature;
+};
+export declare const defaultTableStrings: Readonly<TableStrings>;
+/**
+ * GFM tables for `createEditor({ extensions: definitions, features: [feature] })`. Throws a
+ * `ConfigurationError` for bounds that are not whole numbers (at least 2 rows and 1 column) or
+ * strings of the wrong kind.
+ */
+export declare function tables(options?: TablesOptions): Tables;
 // tasks.d.ts
 import type { Feature } from './editor.ts';
 /** The texts of the entry; not part of core's `Strings` (ADR 0010, section 7). */

@@ -32,7 +32,7 @@
   /*
    * Theming (packages/core/README.md, "Theming"). Semantic tokens hold plain values, so that a
    * host can redefine them for a brand or a scheme on any element around the editor. Component
-   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`) are not declared: rules read them with the
+   * tokens (`--belisama-menu-*`, `--belisama-active-*`, `--belisama-suggestion-*`, `--belisama-dictation-*`, `--belisama-block-*`, `--belisama-table-*`) are not declared: rules read them with the
    * semantic token as default. Colours follow the `color-scheme` of the page through light-dark().
    */
   :root {
@@ -417,6 +417,57 @@
     min-inline-size: 0;
   }
 
+  /*
+   * A table (@belisama/core/tables, ADR 0010, section 6): its wrapper scrolls a table wider than
+   * the column (WCAG 1.4.10 lets tables scroll); alignment comes from data-align, never from style.
+   * prosemirror-tables marks the cells of a cell selection with `selectedCell`: an outline, so that
+   * the text keeps its contrast.
+   */
+  .belisama-table {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  .belisama-table > table {
+    border-collapse: collapse;
+  }
+
+  .belisama-table th,
+  .belisama-table td {
+    position: relative;
+    border: 1px solid var(--belisama-table-border, var(--belisama-color-border));
+    padding: var(--belisama-space) calc(2 * var(--belisama-space));
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .belisama-table th {
+    background: var(--belisama-table-header-background, var(--belisama-color-raised));
+    font-weight: bold;
+  }
+
+  .belisama-table th > p,
+  .belisama-table td > p {
+    margin-block: 0;
+  }
+
+  .belisama-table [data-align="left"] {
+    text-align: left;
+  }
+
+  .belisama-table [data-align="center"] {
+    text-align: center;
+  }
+
+  .belisama-table [data-align="right"] {
+    text-align: right;
+  }
+
+  .belisama-table .selectedCell {
+    outline: 2px solid var(--belisama-table-cell-selected, var(--belisama-color-selection));
+    outline-offset: -2px;
+  }
+
   /* Forced colours drop backgrounds and recolour text: the lines stay, in system colours. */
   @media (forced-colors: active) {
     .belisama-suggestion-deleted {
@@ -429,6 +480,10 @@
     }
 
     .belisama-suggestion-current {
+      outline-color: Highlight;
+    }
+
+    .belisama-table .selectedCell {
       outline-color: Highlight;
     }
   }
