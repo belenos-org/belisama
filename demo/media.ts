@@ -19,7 +19,7 @@ import { button } from './atoms.ts'
  * The sample pictures' size and JPEG quality (beads belisama-i43, option 2 of
  * docs/reports/performance.md, "Attribution"). As 640 × 400 PNGs they weighed 360–400 kB each,
  * and every output of the document copied them; as 480 × 300 JPEGs at quality 0.7 they weigh
- * about 10 kB each and still survive JSON and Markdown export and import, which a `blob:` URL
+ * about 4–5 kB each and still survive JSON and Markdown export and import, which a `blob:` URL
  * would not (and the page's Content-Security-Policy allows only `data:` images).
  */
 const WIDTH = 480
