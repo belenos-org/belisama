@@ -32,6 +32,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   './block-actions': 6_100,
   /** Measured the same way (ADR 0009, section 7): 2,258 B on 2026-12-03, plus 20 %. */
   './files': 2_800,
+  /** Measured the same way (ADR 0010, section 1): a ceiling set before measurement. */
+  './tasks': 3_000,
 }
 /** Code lines of core at the M1 exit (ADR 0002, section 5), for the modules of its existing entries. */
 export const LINE_TARGET = 3_000
@@ -46,6 +48,8 @@ export const ENTRY_LINE_TARGETS: Readonly<Record<string, number>> = {
   './block-actions': 900,
   /** 240 lines on 2026-12-03, plus 20 %, rounded up to the next 10. */
   './files': 290,
+  /** ADR 0010, section 1: a ceiling set before measurement, lowered at lot 3's exit. */
+  './tasks': 250,
 }
 export const OWN_ENTRIES = Object.keys(ENTRY_LINE_TARGETS)
 

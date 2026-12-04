@@ -1,6 +1,6 @@
 # @belisama/core
 
-> **Status: pre-alpha, `0.x`.** Every minor version may break the API until `1.0`; see [CHANGELOG.md](https://github.com/belenos-org/belisama/blob/main/packages/core/CHANGELOG.md). Milestone M1: automated part done ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m1--specification-approved), [ADR 0003](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0003-core-design.md), [M1 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m1-report.md)); its exit waits for the maintainer's manual checks and acceptance (M1-T13). Milestone M5 ([ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), [M5 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m5-report.md)): the entries `./suggestions` and `./dictation` are written and tested, after the `0.1.0` tag, so they come with the next minor version; the agent's part is done, and M5's exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance. Milestone M6 ([ADR 0009](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0009-block-manipulation.md), [guide](https://github.com/belenos-org/belisama/blob/main/docs/guides/block-actions.md)): lot 1 (read-only mode, placeholder, `countText`, `outline`, `parseHTML`, the host keymap) is closed; lot 2's entries `./block-actions` and `./files` and the main entry's `selectionInfo` are written, tested and shown in the demo, and come with the next minor version; the lot waits for an independent judge and the maintainer's manual check MC-7. The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries.
+> **Status: pre-alpha, `0.x`.** Every minor version may break the API until `1.0`; see [CHANGELOG.md](https://github.com/belenos-org/belisama/blob/main/packages/core/CHANGELOG.md). Milestone M1: automated part done ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m1--specification-approved), [ADR 0003](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0003-core-design.md), [M1 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m1-report.md)); its exit waits for the maintainer's manual checks and acceptance (M1-T13). Milestone M5 ([ADR 0005](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0005-suggestions-dictation-ai.md), [M5 report](https://github.com/belenos-org/belisama/blob/main/docs/reports/m5-report.md)): the entries `./suggestions` and `./dictation` are written and tested, after the `0.1.0` tag, so they come with the next minor version; the agent's part is done, and M5's exit waits for an independent judge, the maintainer's manual check MC-4 and his acceptance. Milestone M6 ([ADR 0009](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0009-block-manipulation.md), [guide](https://github.com/belenos-org/belisama/blob/main/docs/guides/block-actions.md)): lot 1 (read-only mode, placeholder, `countText`, `outline`, `parseHTML`, the host keymap) is closed; lot 2's entries `./block-actions` and `./files` and the main entry's `selectionInfo` are written, tested and shown in the demo, and come with the next minor version; the lot waits for an independent judge and the maintainer's manual check MC-7. Lot 3 ([ADR 0010](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0010-new-blocks.md)) is under way: the task state on list items and the entry `./tasks` are written and tested. The editor mounts, loads and saves canonical JSON and accepts node and mark definitions; its base schema has headings, quotes, lists, rules, hard breaks, strong, emphasis, inline code and links, with commands, a keymap, input rules, history, cleaned paste, a headless slash menu, a stylesheet, and separate Markdown and HTML entries.
 
 ## Purpose
 
@@ -111,7 +111,7 @@ A link's `href` must be `http:`, `https:`, `mailto:` or a relative URL, without 
 
 ### Task items
 
-A list item whose `checked` is a boolean is a task. It renders `<li data-checked="true|false">` holding a native, disabled checkbox (`<span contenteditable="false" class="belisama-task"><input type="checkbox" disabled checked?></span>`) and its content in a `<div>`, in the editor and in [`./html`](#html-for-the-server-belisamacorehtml) output, so that screen readers get the state; a plain item renders `<li>` as before. Pasted or imported HTML gives a task from `li[data-checked]` or from an `li` whose first element is a checkbox, as GitHub writes it (`<li class="task-list-item"><input type="checkbox" checked> done</li>`); the checkbox itself never enters the document. Any value of `checked` other than `null`, `true` or `false` is refused in JSON. Enter splits a task into an unchecked task and a plain item into a plain item; nesting and lifting keep the state. In mixed lists, plain items and tasks sit side by side. A plain item's `checked: null` is omitted from canonical JSON (see `NodeJSON`). The main entry does not toggle tasks; Markdown export writes a task item as a plain item, its text kept.
+A list item whose `checked` is a boolean is a task. It renders `<li data-checked="true|false">` holding a native, disabled checkbox (`<span contenteditable="false" class="belisama-task"><input type="checkbox" disabled checked?></span>`) and its content in a `<div>`, in the editor and in [`./html`](#html-for-the-server-belisamacorehtml) output, so that screen readers get the state; a plain item renders `<li>` as before. Pasted or imported HTML gives a task from `li[data-checked]` or from an `li` whose first element is a checkbox, as GitHub writes it (`<li class="task-list-item"><input type="checkbox" checked> done</li>`); the checkbox itself never enters the document. Any value of `checked` other than `null`, `true` or `false` is refused in JSON. Enter splits a task into an unchecked task and a plain item into a plain item; nesting and lifting keep the state. In mixed lists, plain items and tasks sit side by side. A plain item's `checked: null` is omitted from canonical JSON (see `NodeJSON`). The main entry does not toggle tasks: [`@belisama/core/tasks`](#tasks-belisamacoretasks) does. Markdown export writes a task item as a plain item, its text kept.
 
 ### Commands
 
@@ -145,7 +145,7 @@ Run with `editor.run(name, ...args)`. Each returns `done`, `queued` or `refused`
 | `Mod-Shift-8` | `toggleBulletList` |
 | `Mod-Shift-7` | `toggleOrderedList` |
 | `Mod-Shift-b` | `toggleBlockquote` |
-| `Shift-Enter`, `Mod-Enter` | `insertHardBreak`, except in a code textblock (see below) |
+| `Shift-Enter`, `Mod-Enter` | `insertHardBreak`, except in a code textblock (see below); with [`./tasks`](#tasks-belisamacoretasks), `Mod-Enter` in a task toggles it |
 | `Enter` | In a list item: split it. Elsewhere: ProseMirror's base behaviour (split the block). In an isolating textblock, such as a figure's caption, neither runs: the block's own keys do. |
 | `Tab`, `Shift-Tab` | In a list item: `sinkListItem`, `liftListItem`. Elsewhere, and in an isolating textblock, they are left to the browser, so focus can leave the editor or reach a block's fields. In [block mode](#block-mode-and-keys) they are always left to the browser, unless the host's keymap binds them. |
 | `Mod-z` | `undo` |
@@ -574,6 +574,43 @@ const editor = createEditor({
 - **Placeholder.** When files are taken, a widget `<div class="belisama-files-pending">` with `Strings.filesPending(count)` shows at a **top-level boundary**, so nothing is split: for a drop, `dropBoundary` at the pointer; for a paste, the boundary after the selection's top-level block, or the place of that block when it is an empty paragraph, which the blocks then replace. It is announced, mapped through every transaction, and never in the document nor the undo history. Several placeholders may be pending; each inserts at its own boundary.
 - **Insertion.** The answer is untrusted: each block is parsed through the schema and the node validators, so an image source still passes the image allow-list (`http`, `https`, raster `data:`, and the `imageProtocols` the host adds). Blocks that are refused, or that cannot stand at the top level, are dropped and counted in `filesRefused`. The others are inserted at the placeholder's boundary as **one undo step** through `runCommand`, after `compositionend` if a composition is open, and announced with `Strings.filesInserted(count)`.
 - **Previews.** A host that shows a `blob:` preview while it uploads adds `'blob'` to `imageProtocols` and revokes its object URLs itself.
+
+## Tasks: `@belisama/core/tasks`
+
+A separate entry ([ADR 0010](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0010-new-blocks.md), section 4; milestone M6, not in `0.1.0`): the writer ticks, makes and unmakes [task items](#task-items) by pointer, key, input rule or screen reader. The task state stays core's `checked` attribute; without this entry a task shows a disabled checkbox.
+
+<!-- example-prelude
+declare const mount: HTMLElement
+-->
+```ts
+import { createEditor } from '@belisama/core'
+import { tasksFeature } from '@belisama/core/tasks'
+
+const editor = createEditor({
+  mount,
+  content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Milk' }] }] },
+  features: [tasksFeature({ strings: { taskCheckbox: (text) => `Fait : ${text}` } })],
+})
+editor.run('setTask') // 'done': a bullet list holding one unchecked task, the caret in it
+editor.run('toggleTask') // 'done': Milk is checked, one undo step, announced "Task done"
+```
+
+| Export | Kind | Description |
+|---|---|---|
+| `tasksFeature(options?)` | function | The `Feature` to give `createEditor({ features })`: the checkbox node view, the commands, the keys and the input rules below. `options.strings` is merged over `defaultTaskStrings`. `options.onReadOnlyToggle(index, checked)`: see read-only below. Throws a `ConfigurationError` for a string of the wrong kind or a hook that is not a function. |
+| `defaultTaskStrings` | constant | The English texts: `taskCheckbox(text)` ("Done: Milk", the checkbox's accessible name from the text of the task's first paragraph), `taskDone` ("Task done") and `taskNotDone` ("Task not done"), the announcements of a toggle. Not part of core's `Strings`. |
+| `TasksOptions`, `TaskStrings` | type | The options and the texts above. |
+
+| Command | Description |
+|---|---|
+| `toggleTask` | Checks or unchecks the innermost list item holding the caret; refused when it is a plain item, and when code or an isolating node (a caption, a table cell) lies between the caret and the item. **One undo step**, closed on both sides, announced politely with `taskDone` or `taskNotDone`. During a composition it is queued and acts after `compositionend`. |
+| `setTask` | Makes the current list item an unchecked task, or wraps a paragraph that is in no list in a bullet list holding one unchecked task; refused for a task, in code and where a list cannot go. |
+| `unsetTask` | Makes the current task a plain item (`checked: null`); refused for a plain item. |
+
+- **Checkbox.** A task item renders as in the main entry, but its native checkbox is enabled, named by `taskCheckbox(text)` and out of the tab order (`tabindex="-1"`) while editable: the editor stays one Tab stop. A click, a tap, or a screen reader's activation runs `toggleTask` on that item through the composition guard; a pointer press on it never moves the selection. The document decides the box's state: the box shows a toggle once the toggle is applied. Its wrapper `.belisama-task` is the hit area, `--belisama-target-size` high (44 CSS pixels by default) through padding taken back by a negative margin, so the line keeps its height. Plain items render exactly as before.
+- **Keys** (a feature's `keymap`, freed or rebound by the host's `keymap`): `Mod-Enter` runs `toggleTask` when the innermost list item holding the caret is a task, outside code and isolating nodes; anywhere else it keeps its meaning (a hard break, or leaving a code block). `Mod-Shift-9` makes or unmakes a task (`unsetTask`, else `setTask`). `Shift-Enter` stays a hard break. None runs during a composition.
+- **Input rules.** `[ ] ` or `[x] ` (`[X] `) typed at the start of a list item's first paragraph makes the item a task, unchecked or checked; `[ ] ` or `[] ` at the start of a paragraph that is in no list makes a one-item bullet list holding an unchecked task. `Backspace` right after gives the typed text back. No rule applies during a composition or in code.
+- **Read-only.** belisama never changes a read-only document: the checkboxes are disabled. With `onReadOnlyToggle(index, checked)`, they are enabled tab stops (`tabindex="0"`) in read-only mode instead: a toggle calls the hook with the task's index in document order (from 0, counting tasks only) and the state the reader asked for, and the box keeps the document's state. The host decides and loads its updated document with `setJSON`; focus then returns to the checkbox of the same index if it exists, else to the editor. While editable, the hook is not called.
 
 ## Slash menu
 

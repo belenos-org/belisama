@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: CECILL-C
+// M6-T25 (ADR 0010, sections 1 and 4): @belisama/core/tasks is exported, and its sources name
+// no network API; the size check measures it within its own budgets.
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { specifiersOf } from '../lib/deps.ts'
+import { networkApis } from '../lib/size.ts'
+
+const src = resolve(import.meta.dirname, '../../packages/core/src')
+
+/** The module and the core modules it imports, transitively. */
+function modulesOf(file: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(file)) return seen
+  seen.add(file)
+  for (const specifier of specifiersOf(file, readFileSync(join(src, file), 'utf8'))) {
+    if (specifier.startsWith('./')) modulesOf(specifier.slice(2), seen)
+  }
+  return seen
+}
+
+describe('M6-T25-13: the tasks entry', () => {
+  it('M6-T25-13: is exported, and its sources name no network API', () => {
+    const manifest = JSON.parse(readFileSync(resolve(src, '../package.json'), 'utf8'))
+    expect(manifest.exports['./tasks']).toEqual({
+      types: './dist/tasks.d.ts',
+      default: './dist/tasks.js',
+    })
+    const modules = [...modulesOf('tasks.ts')]
+    expect(modules).toContain('runner.ts')
+    for (const file of modules) {
+      const source = readFileSync(join(src, file), 'utf8')
+      expect([file, networkApis(source), /createObjectURL|FileReader/.test(source)]).toEqual([
+        file,
+        [],
+        false,
+      ])
+    }
+  })
+})

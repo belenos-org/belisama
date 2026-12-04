@@ -127,7 +127,13 @@ describe('the suggestions entry (ADR 0005, section 8)', () => {
   })
 
   it('NFR-S3: an entry with its own budget is measured apart, with the modules of . external', () => {
-    expect(OWN_ENTRIES).toEqual(['./suggestions', './dictation', './block-actions', './files'])
+    expect(OWN_ENTRIES).toEqual([
+      './suggestions',
+      './dictation',
+      './block-actions',
+      './files',
+      './tasks',
+    ])
   })
 })
 
@@ -257,6 +263,30 @@ describe('the files entry (ADR 0009, section 7)', () => {
     expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 290 } })).toEqual([])
     expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './files': 291 } })).toEqual([
       './files sources: 291 code lines, above the target of 290',
+    ])
+  })
+})
+
+describe('the tasks entry (ADR 0010, section 1)', () => {
+  it('M6-T25-13: refuses ./tasks above 3,000 B, and network APIs in it', () => {
+    const report: SizeReport = {
+      bundles: [
+        bundle({ name: './tasks', gzip: 3_000 }),
+        bundle({ name: './tasks', gzip: 3_001, code: 'navigator.sendBeacon(u)' }),
+      ],
+      codeLines: 10,
+    }
+    expect(checkSize(report)).toEqual([
+      './tasks: 3001 bytes minified and gzip -9, above the target of 3000',
+      './tasks: names network APIs: sendBeacon',
+    ])
+  })
+
+  it('M6-T25-13: counts the lines of ./tasks apart, against its own budget of 250', () => {
+    expect(OWN_ENTRIES).toContain('./tasks')
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tasks': 250 } })).toEqual([])
+    expect(checkSize({ bundles: [], codeLines: 3_000, entryLines: { './tasks': 251 } })).toEqual([
+      './tasks sources: 251 code lines, above the target of 250',
     ])
   })
 })

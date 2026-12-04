@@ -1149,6 +1149,32 @@ export declare function suggestions(options?: SuggestionsOptions): Feature;
  * current one. Empty without the plugin.
  */
 export declare function suggestionsOf(state: EditorState): SuggestionInfo[];
+// tasks.d.ts
+import type { Feature } from './editor.ts';
+/** The texts of the entry; not part of core's `Strings` (ADR 0010, section 7). */
+export type TaskStrings = {
+    /** The accessible name of a task's checkbox, from the text of the task's first paragraph. */
+    readonly taskCheckbox: (text: string) => string;
+    /** Announced when a toggle checks a task, and when it unchecks one. */
+    readonly taskDone: string;
+    readonly taskNotDone: string;
+};
+export type TasksOptions = {
+    /** Texts merged over `defaultTaskStrings`. */
+    readonly strings?: Partial<TaskStrings>;
+    /**
+     * In read-only mode, makes the checkboxes enabled tab stops: a toggle calls this with the task's
+     * index in document order (from 0) and the state asked for, and changes nothing. After the next
+     * `setJSON`, focus returns to the checkbox of the same index, or to the editor.
+     */
+    readonly onReadOnlyToggle?: (index: number, checked: boolean) => void;
+};
+export declare const defaultTaskStrings: Readonly<TaskStrings>;
+/**
+ * The tasks feature for `createEditor({ features })`. Throws a `ConfigurationError` for strings
+ * of the wrong kind or an `onReadOnlyToggle` that is not a function.
+ */
+export declare function tasksFeature(options?: TasksOptions): Feature;
 // urls.d.ts
 /** Whether a link may point to a URL. */
 export type LinkCheck = (url: unknown) => url is string;
