@@ -8,7 +8,6 @@ import {
   type EditorState,
   NodeSelection,
   Plugin,
-  PluginKey,
   Selection,
   TextSelection,
   type Transaction,
@@ -32,6 +31,7 @@ import { blockKeys, blockModePlugin } from './block-mode.ts'
 import { nodeRefusal } from './definitions.ts'
 import type { Editor, Feature, FeatureContext } from './editor.ts'
 import { ConfigurationError } from './errors.ts'
+import { BLOCK_MODE } from './plugins.ts'
 import { runCommand } from './runner.ts'
 import type { Strings } from './strings.ts'
 
@@ -68,7 +68,7 @@ type Block = { readonly index: number; readonly pos: number; readonly node: Node
 /** A change to dispatch and its announcement; a text alone is a refusal to announce. */
 type Plan = { readonly tr: Transaction; readonly text: string } | string | undefined
 
-const KEY = new PluginKey<Mode>('belisama-block-actions')
+const KEY = BLOCK_MODE
 
 const specOf = (state: EditorState) => KEY.get(state)?.spec as Spec | undefined
 const isIndex = (value: unknown, last: number): value is number =>

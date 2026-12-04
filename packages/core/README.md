@@ -80,9 +80,10 @@ editor.run('insertNote', 'Remember') // 'done', 'queued' or 'refused'
 | `parseHTML(editor, html)` | function | The document that `html` gives in the editor's schema, as canonical JSON for `setJSON`, through the [paste](#paste) cleaning; never throws for markup; throws a `DocumentError` for a value that is not a string. See [HTML import](#html-import). |
 | `outline(state)`, `OutlineEntry` | function, type | The headings of a ProseMirror state, such as `editor.view.state`, in document order, nested ones included: `{ level, text, pos }`; see [Outline](#outline). |
 | `countText(doc)`, `TextCount` | function, type | The words and characters of a ProseMirror document, such as `editor.view.state.doc`: `{ words, characters }`, the same in every runtime; see [Counts](#counts). |
+| `isBlockMode(state)` | function | Whether [block mode](#block-mode-and-keys) of `./block-actions` is on in a ProseMirror state, such as `editor.view.state`; always `false` without `blockActionsFeature()`. For a feature's keys that leave Tab to the browser in block mode, as core's do. |
 | `selectionInfo(editor)`, `SelectionInfo`, `SelectionRect` | function, type | The state of a selection toolbar, read without dispatching (also during a composition): `{ empty, from, to, rect, marks, link }`; see [Selection toolbar](#selection-toolbar). |
 | `defineNode(definition)`, `defineMark(definition)` | function | Return a frozen `NodeDefinition` or `MarkDefinition`: `name`, `spec` (a ProseMirror `NodeSpec` or `MarkSpec`), `markdown` (mandatory), `validate?`, `commands?`, `keymap?` (when several definitions bind a key, their commands are tried in registration order), `inputRules?` (made from the editor's node or mark type), and for nodes `nodeView?`, `slash?` (slash-menu entries, see `SlashEntry`) and `resources?` (node attributes that hold a URL: `'image'` or `'link'`, see [Images](#images)). |
-| `SlashEntry` | type | `id` (letters, digits, `-` and `_`, unique in the editor), `label` (a literal, or a function of the `Strings`), `keywords?` (also matched by the query), `icon?` (an id the renderer interprets), `command` (a ProseMirror command, run once `/query` is removed). |
+| `SlashEntry` | type | `id` (letters, digits, `-` and `_`, unique in the editor), `label` (a literal, or a function of the `Strings`), `keywords?` (also matched by the query), `icon?` (an id the renderer interprets), `command` (a ProseMirror command, run once `/query` is removed), `when?(state)` (whether the entry is listed, on the state where the menu opens; see [Slash menu](#slash-menu)). |
 | `MenuState`, `MenuItem` | type | The slash menu's state: `open`, `query`, `from` (the position of `/`, to place the listbox), `items` (each with `id`, `label`, `icon`, `active` and the option's `attributes`: `id`, `class`, `role`, `aria-selected`) and the listbox's `attributes` (`id`, `class`, `role`, `aria-label`). |
 | `baseDefinitions(options?)`, `SchemaOptions` | function, type | The built-in definitions for the schema options (`headingLevels`, `linkProtocols`, `imageProtocols`), as `createEditor` registers them before the extensions. Throws a `ConfigurationError` for invalid options. |
 | `NodeDefinition`, `MarkDefinition`, `Definition` | type | What `defineNode` and `defineMark` return, frozen deeply. `spec.toDOM` must return the array form (`['tag', attributes?, ...children]`), with no DOM node, no `style` attribute, no `on*` handler, no namespaced tag or attribute, no element that runs code, styles or loads resources (`script`, `style`, `iframe`, `frame`, `frameset`, `object`, `embed`, `applet`, `link`, `meta`, `base`), no element whose content a browser reads as raw text (`textarea`, `title`, `noscript`, `xmp`, `noembed`, `noframes`, `plaintext`, `template`), where an attribute value could close it, no foreign content (`svg`, `math`, `animate`, `set`) and no resource attribute (`src`, `srcset`, `srcdoc`, `poster`, `action`, `formaction`, `background`, `data`, `ping`), so that the same definition can render on a server. Every render is checked. |
@@ -140,14 +141,16 @@ Run with `editor.run(name, ...args)`. Each returns `done`, `queued` or `refused`
 | `Mod-Shift-8` | `toggleBulletList` |
 | `Mod-Shift-7` | `toggleOrderedList` |
 | `Mod-Shift-b` | `toggleBlockquote` |
-| `Shift-Enter`, `Mod-Enter` | `insertHardBreak` |
+| `Shift-Enter`, `Mod-Enter` | `insertHardBreak`, except in a code textblock (see below) |
 | `Enter` | In a list item: split it. Elsewhere: ProseMirror's base behaviour (split the block). In an isolating textblock, such as a figure's caption, neither runs: the block's own keys do. |
-| `Tab`, `Shift-Tab` | In a list item: `sinkListItem`, `liftListItem`. Elsewhere, and in an isolating textblock, they are left to the browser, so focus can leave the editor or reach a block's fields. |
+| `Tab`, `Shift-Tab` | In a list item: `sinkListItem`, `liftListItem`. Elsewhere, and in an isolating textblock, they are left to the browser, so focus can leave the editor or reach a block's fields. In [block mode](#block-mode-and-keys) they are always left to the browser, unless the host's keymap binds them. |
 | `Mod-z` | `undo` |
 | `Shift-Mod-z`, `Mod-y` | `redo` |
 | `Backspace` | Right after an input rule: undo the rule and keep the typed text. |
 
 Keys that belong to an input-method composition (`isComposing`, or key code 229) are left to the input method: no binding runs.
+
+**Code textblocks and isolating nodes** (ADR 0010, section 2). In a textblock whose spec has `code: true`, such as a code block a host or `@belisama/blocks` defines, `insertHardBreak` is refused (`Shift-Enter` and `Mod-Enter` never split it; `Mod-Enter` then runs ProseMirror's `exitCode`), and the list keys and commands (`Enter`'s split, `Tab`, `Shift-Tab`, `sinkListItem`, `liftListItem`, `toggleBulletList`, `toggleOrderedList` and their keys) are refused, so that `Enter` inserts a newline in code inside a list item. The list keys and commands are also refused when an isolating node, such as a table cell, lies between the caret and the nearest list: they never act on the list outside it.
 
 ### Host keymap
 
@@ -448,6 +451,8 @@ Each command that changes the document is **one undo step**, closed on both side
 
 The keys are the feature's [`keymap`](#host-keymap): the host's `keymap` rebinds or frees each of them, and none runs during a composition. On macOS, F-keys need Fn: a host may bind another key to open the menu, such as `'Mod-Alt-m'` through a feature or its own handler calling `blockActions(editor).open()`. Moving a block from the keyboard: Escape, then Mod-Shift-arrows, then any key back to the text; or Shift-F10, then Move up or Move down.
 
+**Escape then Tab leaves the editor.** In block mode, Tab and Shift-Tab go to the browser, before the features' and core's keys (a list item's Tab does not sink it): the focus moves on, and the blur ends block mode. A Tab or Shift-Tab the host's `keymap` binds still runs. `isBlockMode(state)`, from the main entry, tells a feature whether block mode is on.
+
 **Escape in a dialog.** While the editor is editable and no slash menu is open, Escape enters or ends block mode and is consumed, so it never reaches an ancestor; in read-only it is not taken. In a `<dialog>` or a modal that closes on Escape, free it (`keymap: { Escape: false }`), and give block mode another key if you want one (`keymap: { Escape: false, 'Mod-Alt-b': 'selectBlock' }`); Shift-F10 and the handle still reach the block actions.
 
 ### Actions menu
@@ -574,6 +579,7 @@ The menu is headless: belisama keeps its state, handles its keys and sets the AR
 - **Query.** The text between `/` and the caret filters the entries by their label and keywords, ignoring case and accents (`legende` finds "Légende"), in registration order. The menu closes when the query starts with white space, when the caret leaves it, when `/` is deleted, on `Escape`, on `editor.menu.close()`, on `setJSON` (and so `setMarkdown`) and when the editable area loses the focus. Text is never removed by closing. Typing after a selection starts a new undo step.
 - **Keys** (only while open, and never for a key flagged `isComposing`): `ArrowDown` and `ArrowUp` move the active entry and stop at the first and last one; `Enter` runs the active entry; `Escape` closes the menu and leaves `/query`. `Home`, `End` and every other key stay with the caret. With no result, `Enter` and the arrows go to the document. Focus stays in the editable area.
 - **Selection.** `Enter` or `editor.menu.select(id)` (for a pointer click) removes `/query` and runs the entry's command in one transaction, which starts a new undo step: one undo brings back `/query`. `select` returns an `Outcome`: `refused` for an entry that is not listed, `queued` during a composition, and the queued selection runs on the range as it moved meanwhile.
+- **Applicable entries.** An entry with `when(state)` is listed only when it holds on the state where the menu opens. An entry without it is listed except where the caret's nearest isolating ancestor (not its textblock) cannot hold any block of the group `block` other than the caret's textblock's type, such as a table cell that holds one paragraph: there, the entries without `when`, which would insert a block after the cell's table, are hidden.
 - **Built-in entries**, in order: `paragraph`, `heading-<level>` for each allowed level, `blockquote`, `bullet-list`, `ordered-list`, `horizontal-rule`; their labels come from the strings.
 
 | ARIA | While open | When closed |

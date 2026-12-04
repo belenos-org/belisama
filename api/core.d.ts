@@ -248,6 +248,7 @@ export declare function countText(doc: Node): TextCount;
 // definitions.d.ts
 import type { InputRule } from 'prosemirror-inputrules';
 import type { Mark, MarkSpec, MarkType, Node, NodeSpec, NodeType, Schema } from 'prosemirror-model';
+import type { EditorState } from 'prosemirror-state';
 import { type Command } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { Outcome } from './composition.ts';
@@ -321,6 +322,9 @@ type Common = {
  * An entry of the slash menu (ADR 0003, section 3). `id` is unique in the editor and becomes part
  * of a DOM id; `label` is a literal or is read from the strings port; `keywords` also match the
  * query; `icon` is an id that the renderer interprets; `command` runs once `/query` is removed.
+ * `when`, if given, tells on the state where the menu opens whether the entry is listed; an entry
+ * without it is listed except where the caret's nearest isolating ancestor cannot hold another
+ * block, such as a table cell (ADR 0010, section 2).
  */
 export type SlashEntry = {
     readonly id: string;
@@ -328,6 +332,7 @@ export type SlashEntry = {
     readonly keywords?: readonly string[];
     readonly icon?: string;
     readonly command: Command;
+    readonly when?: (state: EditorState) => boolean;
 };
 export type NodeDefinition = Common & {
     readonly kind: 'node';
@@ -660,7 +665,7 @@ export { parseHTML } from './html-import.ts';
 export type { NodeJSON } from './json.ts';
 export type { MenuItem, MenuState } from './menu.ts';
 export { type OutlineEntry, outline } from './outline.ts';
-export type { KeyBinding } from './plugins.ts';
+export { isBlockMode, type KeyBinding } from './plugins.ts';
 export type { EmbedChoice, EmbedPicker, EmbedPolicy, ImageChoice, ImagePicker, } from './ports.ts';
 export { runCommand } from './runner.ts';
 export { type SelectionInfo, type SelectionRect, selectionInfo } from './selection-info.ts';
@@ -673,6 +678,8 @@ import type { Command, EditorState } from 'prosemirror-state';
 export declare function touchesIsolating(state: EditorState): boolean;
 /** `command`, refused when the selection touches an isolating textblock. */
 export declare const outsideIsolating: (command: Command) => Command;
+/** A list key or command, refused where `outsideList` holds or the selection is isolating. */
+export declare const inList: (command: Command) => Command;
 // json.d.ts
 import { Fragment, type Node, type Schema } from 'prosemirror-model';
 /** The JSON form of a node, as `getJSON` returns it and `setJSON` accepts it. */
@@ -780,8 +787,15 @@ export declare function isEmptyDocument(doc: Node): boolean;
 export declare function placeholderPlugin(text: string): Plugin;
 // plugins.d.ts
 import type { Schema } from 'prosemirror-model';
-import { type Command, Plugin } from 'prosemirror-state';
+import { type Command, type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { CommandFactory, Definition } from './definitions.ts';
+/**
+ * The key of block mode's state, owned by `./block-actions` (ADR 0009, section 3): its block's
+ * position, or `null` when off. Here so that core's keys can read it (ADR 0010, section 2).
+ */
+export declare const BLOCK_MODE: PluginKey<number | null>;
+/** Whether block mode (`./block-actions`) is on in `state`. */
+export declare const isBlockMode: (state: EditorState) => boolean;
 /** What a host binds a key to: a command name, a name with its arguments, or `false`. */
 export type KeyBinding = string | readonly [string, ...unknown[]] | false;
 /** The host's keymap, checked: commands made from their names, and the keys it frees. */
@@ -808,7 +822,7 @@ export declare function hostOwns(host: HostKeys): (key: string) => boolean;
  * Input rules first, then the `inner` plugins (the slash menu, whose keys come before the others),
  * the host's keys, the features' keys (in their order), the frame's keys, the definitions' keys and
  * ProseMirror's base keys; a key the host binds or frees skips the last four, and a freed key goes
- * on to the browser.
+ * on to the browser, as Tab and Shift-Tab the host does not bind go in block mode.
  */
 export declare function pluginsOf(schema: Schema, definitions: readonly Definition[], inner?: readonly Plugin[], host?: HostKeys, features?: readonly Readonly<Record<string, Command>>[]): Plugin[];
 // ports.d.ts

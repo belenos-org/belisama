@@ -12,6 +12,7 @@ import type {
   ResolvedPos,
   Schema,
 } from 'prosemirror-model'
+import type { EditorState } from 'prosemirror-state'
 import { type Command, NodeSelection, Selection, type Transaction } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import type { Outcome } from './composition.ts'
@@ -106,6 +107,9 @@ type Common = {
  * An entry of the slash menu (ADR 0003, section 3). `id` is unique in the editor and becomes part
  * of a DOM id; `label` is a literal or is read from the strings port; `keywords` also match the
  * query; `icon` is an id that the renderer interprets; `command` runs once `/query` is removed.
+ * `when`, if given, tells on the state where the menu opens whether the entry is listed; an entry
+ * without it is listed except where the caret's nearest isolating ancestor cannot hold another
+ * block, such as a table cell (ADR 0010, section 2).
  */
 export type SlashEntry = {
   readonly id: string
@@ -113,6 +117,7 @@ export type SlashEntry = {
   readonly keywords?: readonly string[]
   readonly icon?: string
   readonly command: Command
+  readonly when?: (state: EditorState) => boolean
 }
 
 export type NodeDefinition = Common & {

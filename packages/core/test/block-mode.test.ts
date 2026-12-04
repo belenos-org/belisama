@@ -11,11 +11,24 @@ import {
   defaultStrings,
   type Editor,
   type EditorOptions,
+  isBlockMode,
   type KeyBinding,
   type NodeJSON,
 } from '../src/index.ts'
 import { testWindow } from './support/dom.ts'
-import { closeAll, doc, hr, type Keys, open, p, press, select, type } from './support/editing.ts'
+import {
+  closeAll,
+  doc,
+  hr,
+  type Keys,
+  li,
+  open,
+  p,
+  press,
+  select,
+  type,
+  ul,
+} from './support/editing.ts'
 import { compose } from './support/suggestions.ts'
 
 afterEach(closeAll)
@@ -351,5 +364,48 @@ describe('M6-T12-6: keys: false and the host keymap', () => {
       if (name === 'Escape') expect(marked(editor)).toEqual([])
       closeAll()
     }
+  })
+})
+
+describe('M6-T21: block mode lets Tab through (ADR 0010, section 2.5)', () => {
+  const list = () => doc(ul(li(p('Alpha')), li(p('Bravo'))), p('Charlie'))
+
+  it('isBlockMode tells whether block mode is on', () => {
+    const { editor } = editorWith(list())
+    select(editor, 'Bravo', 2)
+    expect(isBlockMode(editor.view.state)).toBe(false)
+    press(editor, ESCAPE)
+    expect(isBlockMode(editor.view.state)).toBe(true)
+    press(editor, ESCAPE)
+    expect(isBlockMode(editor.view.state)).toBe(false)
+  })
+
+  it('isBlockMode is false without the block-actions feature', () => {
+    expect(isBlockMode(open(list()).view.state)).toBe(false)
+  })
+
+  it('in block mode, Tab and Shift-Tab in a list item are not handled and change nothing', () => {
+    for (const keys of [{ key: 'Tab' }, { key: 'Tab', shift: true }] as Keys[]) {
+      const { editor } = editorWith(list())
+      select(editor, 'Bravo', 2)
+      // Out of block mode, Tab sinks the item: it is handled.
+      if (!keys.shift) {
+        expect(press(editor, keys)).toBe(true)
+        editor.run('undo')
+        select(editor, 'Bravo', 2)
+      }
+      press(editor, ESCAPE)
+      const before = JSON.stringify(editor.getJSON())
+      expect(press(editor, keys), JSON.stringify(keys)).toBe(false)
+      expect(JSON.stringify(editor.getJSON())).toBe(before)
+      closeAll()
+    }
+  })
+
+  it('a key the host binds to Tab still wins in block mode', () => {
+    const { editor } = editorWith(list(), { keymap: { Tab: 'sinkListItem' } })
+    select(editor, 'Bravo', 2)
+    press(editor, ESCAPE)
+    expect(press(editor, { key: 'Tab' })).toBe(true)
   })
 })
