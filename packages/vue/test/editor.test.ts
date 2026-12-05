@@ -3,13 +3,16 @@
 // between server and browser). Written by an agent before the component, test first, at the
 // maintainer's request of 2026-12-04; the component itself is the maintainer's (AGENTS.md,
 // *Authorship rule*). Its API shape was decided by the agent under the rule of 2026-11-30, 10:36,
-// open to his veto (docs/context/decisions.md, 2026-12-04): `BelisamaEditor`, exported by the
+// open to his veto (docs/context/decisions.md, 2026-12-05 07:49): `BelisamaEditor`, exported by the
 // package's entry, with `v-model` (`modelValue`, `update:modelValue`), an `options` prop holding
 // `createEditor`'s options except `mount` and `content`, and a `ready` event that gives the
 // `Editor` once it is mounted. FR-VU8's import and server rendering without a DOM are checked in
-// a child process: scripts/test/vue-entry.test.ts.
+// a child process: scripts/test/vue-entry.test.ts. The lifecycle cases L1 to L14 of ADR 0008,
+// section 9 (2026-12-05 09:03) have their tests here too; Vue warnings fail every test (L14).
+import './support/dom.ts' // first: the DOM globals exist before Vue is evaluated (Vitest)
 
 import {
+  DocumentError,
   defineNode,
   type Editor,
   type EditorOptions,
@@ -18,11 +21,22 @@ import {
   type NodeJSON,
 } from '@belisama/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createSSRApp, defineComponent, h, type Ref, ref, toRaw } from 'vue'
+import {
+  createApp,
+  createSSRApp,
+  defineComponent,
+  h,
+  KeepAlive,
+  type Ref,
+  ref,
+  type ShallowRef,
+  shallowRef,
+  toRaw,
+} from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { BelisamaEditor } from '../src/index.ts'
 import { testWindow } from './support/dom.ts'
-import { type Mounted, mount, nextTick } from './support/mount.ts'
+import { type Mounted, mount, nextTick, vueWarnings, watchWarnings } from './support/mount.ts'
 
 type HostOptions = Omit<EditorOptions, 'mount' | 'content'>
 
@@ -41,24 +55,31 @@ type Host = {
   readonly editor: Editor
   /** How many times `ready` was emitted. */
   readonly ready: number
+  /** The `options` prop; a new value re-renders the component with it. */
+  options: ShallowRef<HostOptions | undefined>
+  /** The component's `key`; a new value asks Vue for a new instance. */
+  key: Ref<number>
 }
 
 let hosts: Mounted[] = []
 
-function host(initial: NodeJSON, options?: HostOptions): Host {
+function host(initial: NodeJSON, initialOptions?: HostOptions): Host {
   const model = ref(initial) as Ref<NodeJSON>
+  const options = shallowRef(initialOptions)
+  const key = ref(0)
   const emitted: NodeJSON[] = []
   let editor: Editor | undefined
   let ready = 0
   const Page = defineComponent({
     setup: () => () =>
       h(BelisamaEditor, {
+        key: key.value,
         modelValue: model.value,
         'onUpdate:modelValue': (value: NodeJSON) => {
           emitted.push(value)
           model.value = value
         },
-        ...(options ? { options } : {}),
+        ...(options.value ? { options: options.value } : {}),
         onReady: (value: Editor) => {
           editor = value
           ready++
@@ -78,8 +99,23 @@ function host(initial: NodeJSON, options?: HostOptions): Host {
     get ready() {
       return ready
     },
+    options,
+    key,
   }
 }
+
+/** Types `value` as the browser's input handling would: input rules first, then insertion. */
+function typeText(editor: Editor, value: string): void {
+  const { view } = editor
+  for (const char of value) {
+    const { from, to } = view.state.selection
+    const insert = () => view.state.tr.insertText(char, from, to)
+    const handled = view.someProp('handleTextInput', (f) => f(view, from, to, char, insert))
+    if (!handled) view.dispatch(insert())
+  }
+}
+
+const emptyDocument: NodeJSON = { type: 'doc', content: [{ type: 'paragraph' }] }
 
 /** Types `text` at the end of the document's last textblock, as one transaction. */
 function typeAtEnd(editor: Editor, text: string): void {
@@ -95,6 +131,7 @@ function compose(editor: Editor, phase: 'compositionstart' | 'compositionend'): 
 afterEach(() => {
   for (const mounted of hosts) mounted.unmount()
   hosts = []
+  expect(vueWarnings.splice(0)).toEqual([]) // L14: a Vue warning is a failure
 })
 
 describe('BelisamaEditor: mount and unmount (FR-VU1)', () => {
@@ -270,22 +307,26 @@ describe('BelisamaEditor: server rendering and hydration (FR-VU8)', () => {
     container.innerHTML = html
     document.body.append(container)
     const element = container.firstElementChild
-    const warnings: unknown[] = []
-    const warn = console.warn
-    console.warn = (...args: unknown[]) => warnings.push(args)
+    const logged: unknown[] = []
+    const { warn, error } = console
+    console.warn = (...args: unknown[]) => logged.push(args)
+    console.error = (...args: unknown[]) => logged.push(args)
     let editor: Editor | undefined
-    const app = createSSRApp(
-      Page((value) => {
-        editor = value
-      }),
+    const app = watchWarnings(
+      createSSRApp(
+        Page((value) => {
+          editor = value
+        }),
+      ),
     )
     try {
       app.mount(container)
     } finally {
       console.warn = warn
+      console.error = error
     }
     try {
-      expect(warnings.filter((args) => String(args).includes('Hydration'))).toEqual([])
+      expect(logged).toEqual([]) // hydration mismatches are logged, not thrown
       expect(container.firstElementChild).toBe(element) // hydrated, not replaced
       expect(editor?.idPrefix).toBe(id)
       expect(editor?.view.dom.parentElement).toBe(element)
@@ -293,5 +334,179 @@ describe('BelisamaEditor: server rendering and hydration (FR-VU8)', () => {
       app.unmount()
       container.remove()
     }
+  })
+})
+
+describe('BelisamaEditor: lifecycle contract (ADR 0008, section 9)', () => {
+  it('L2, L6: a new options object with the same values keeps the editor and its DOM', async () => {
+    const page = host(paragraphs('Hello'), { idPrefix: 'article' })
+    const { editor } = page
+    const { dom } = editor.view
+    page.options.value = { idPrefix: 'article' } // re-renders the component
+    await nextTick()
+    expect(page.ready).toBe(1)
+    expect(page.editor).toBe(editor)
+    expect(editor.view.dom).toBe(dom)
+    expect(page.mounted.element.contains(dom)).toBe(true)
+    expect(editor.getJSON()).toEqual(paragraphs('Hello'))
+  })
+
+  it("L4: an invalid document reaches Vue's error handling; no ready, nothing mounted", () => {
+    const element = document.createElement('div')
+    document.body.append(element)
+    const errors: unknown[] = []
+    let ready = 0
+    const invalid = { type: 'doc', content: [{ type: 'no_such_node' }] } as NodeJSON
+    const app = watchWarnings(
+      createApp(BelisamaEditor, { modelValue: invalid, onReady: () => ready++ }),
+    )
+    app.config.errorHandler = (error) => {
+      errors.push(error)
+    }
+    try {
+      app.mount(element)
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toBeInstanceOf(DocumentError)
+      expect(ready).toBe(0)
+      expect(element.querySelector('[contenteditable]')).toBeNull()
+      expect(() => app.unmount()).not.toThrow() // unmounting without an editor does nothing
+    } finally {
+      element.remove()
+    }
+  })
+
+  it('L5: a host copy equal to the current document replaces nothing', async () => {
+    const page = host(paragraphs('Hello'))
+    typeAtEnd(page.editor, '!')
+    await nextTick()
+    const selection = page.editor.view.state.selection.toJSON()
+    page.model.value = structuredClone(toRaw(page.model.value)) // a store that keeps copies
+    await nextTick()
+    expect(page.editor.can('undo')).toBe(true)
+    expect(page.editor.view.state.selection.toJSON()).toEqual(selection)
+    expect(page.emitted).toHaveLength(1)
+  })
+
+  it('L5: its own value given back costs no second reading of the document', async () => {
+    // The structural comparison is paid only for a host's own value, not on each keystroke.
+    const page = host(paragraphs('Hello'))
+    const { editor } = page
+    const getJSON = editor.getJSON.bind(editor)
+    let reads = 0
+    editor.getJSON = () => {
+      reads++
+      return getJSON()
+    }
+    typeAtEnd(editor, '!')
+    await nextTick()
+    expect(page.emitted).toEqual([paragraphs('Hello!')])
+    expect(reads).toBeLessThanOrEqual(1) // at most the reading that the emitted value needs
+  })
+
+  it('L5: an undefined modelValue after mount changes nothing', async () => {
+    const page = host(paragraphs('Hello'))
+    page.model.value = undefined as unknown as NodeJSON
+    await nextTick()
+    expect(page.editor.getJSON()).toEqual(paragraphs('Hello'))
+    expect(page.emitted).toEqual([])
+  })
+
+  it('L6: editable is applied to the running editor', async () => {
+    const page = host(paragraphs('Hello'), { editable: true })
+    page.options.value = { editable: false }
+    await nextTick()
+    expect(page.ready).toBe(1)
+    expect(page.editor.view.dom.getAttribute('contenteditable')).toBe('false')
+    page.options.value = { editable: true }
+    await nextTick()
+    expect(page.editor.view.dom.getAttribute('contenteditable')).toBe('true')
+  })
+
+  it('L6: callbacks are read when called: a new onChange replaces the old one', async () => {
+    const calls = { first: 0, second: 0 }
+    const page = host(paragraphs('Hello'), { onChange: () => calls.first++ })
+    page.options.value = { onChange: () => calls.second++ }
+    await nextTick()
+    typeAtEnd(page.editor, '!')
+    await nextTick()
+    expect(calls).toEqual({ first: 0, second: 1 })
+    expect(page.ready).toBe(1)
+    expect(page.emitted).toEqual([paragraphs('Hello!')])
+  })
+
+  it('L6: a new key gives a new editor with the same document; the old one is destroyed', async () => {
+    const page = host(paragraphs('Hello'))
+    typeAtEnd(page.editor, '!')
+    await nextTick()
+    const old = page.editor
+    page.key.value++
+    await nextTick()
+    expect(page.ready).toBe(2)
+    expect(page.editor).not.toBe(old)
+    expect(page.editor.getJSON()).toEqual(paragraphs('Hello!'))
+    expect(old.setJSON(paragraphs('After'))).toBe('refused')
+  })
+
+  it('L7: KeepAlive keeps the editor and its history, and closes the slash menu', async () => {
+    const show = ref(true)
+    const editors: Editor[] = []
+    const Page = defineComponent({
+      setup: () => () =>
+        h(KeepAlive, null, {
+          default: () =>
+            show.value
+              ? h(BelisamaEditor, {
+                  modelValue: emptyDocument,
+                  onReady: (editor: Editor) => editors.push(editor),
+                })
+              : h('p', 'Another tab'),
+        }),
+    })
+    const mounted = mount(Page)
+    hosts.push(mounted)
+    const [editor] = editors
+    if (!editor) throw new Error('ready was not emitted')
+    typeText(editor, '/')
+    expect(editor.menu.state().open).toBe(true) // precondition
+    show.value = false
+    await nextTick()
+    expect(editor.menu.state().open).toBe(false)
+    expect(editor.can('undo')).toBe(true) // not destroyed
+    show.value = true
+    await nextTick()
+    expect(editors).toHaveLength(1)
+    expect(mounted.element.contains(editor.view.dom)).toBe(true)
+    expect(JSON.stringify(editor.getJSON())).toContain('/')
+    expect(editor.can('undo')).toBe(true)
+  })
+
+  it('L8: unmounting during a composition drops the queued host value and emits nothing', async () => {
+    const page = host(paragraphs('Hello'))
+    const { editor } = page
+    compose(editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+    page.mounted.unmount()
+    hosts = hosts.filter((mounted) => mounted !== page.mounted)
+    expect(() => compose(editor, 'compositionend')).not.toThrow()
+    await Promise.resolve()
+    expect(page.emitted).toEqual([])
+    expect(editor.setJSON(paragraphs('After'))).toBe('refused')
+  })
+
+  it('L8, L9: 100 mounts and unmounts destroy every editor and leave nothing behind', () => {
+    const before = document.body.children.length
+    const editors: Editor[] = []
+    for (let index = 0; index < 100; index++) {
+      const mounted = mount(BelisamaEditor, {
+        modelValue: paragraphs(`Draft ${index}`),
+        onReady: (editor: Editor) => editors.push(editor),
+      })
+      mounted.unmount()
+    }
+    expect(editors).toHaveLength(100)
+    expect(editors.every((editor) => editor.setJSON(paragraphs('x')) === 'refused')).toBe(true)
+    expect(document.body.children.length).toBe(before)
+    expect(document.querySelector('.belisama-live, [contenteditable]')).toBeNull()
   })
 })

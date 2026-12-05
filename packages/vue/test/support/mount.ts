@@ -7,6 +7,21 @@ import { type App, type Component, createApp } from 'vue'
 
 export { nextTick } from 'vue'
 
+/**
+ * Every Vue warning given to an application made by `mount` or `watchWarnings`, in order. Vue
+ * warnings fail the tests (ADR 0008, section 9, L14): a test file checks it is empty after each
+ * test and empties it.
+ */
+export const vueWarnings: string[] = []
+
+/** Sends `app`'s Vue warnings to `vueWarnings` instead of the console. */
+export function watchWarnings(app: App): App {
+  app.config.warnHandler = (message) => {
+    vueWarnings.push(message)
+  }
+  return app
+}
+
 export type Mounted = {
   /** The element the component is mounted in, attached to the test document's body. */
   element: HTMLElement
@@ -22,7 +37,7 @@ export type Mounted = {
 export function mount(component: Component, props: Record<string, unknown> = {}): Mounted {
   const element = document.createElement('div')
   document.body.append(element)
-  const app = createApp(component, props)
+  const app = watchWarnings(createApp(component, props))
   app.mount(element)
   return {
     element,
