@@ -144,6 +144,7 @@ const Page = defineComponent({
 - The arrow keys, `Enter` and `Escape` stay in the editable area, which keeps the focus; the menu follows. A click or a tap on an option chooses it through `editor.menu.select`, and its `mousedown` is prevented so that the focus does not leave the editor. The selected option is scrolled into view.
 - While the menu stays open, the listbox and the options of the entries that stay listed are the same elements, so a screen reader announces the next option, not a new list.
 - Slots: `option` (`{ item }`) replaces an option's content (an icon beside the label, for example), `empty` follows the empty listbox when nothing matches.
+- `anchor` is measured when the editor's state changes. If the page scrolls or resizes while the menu is open, a host that places it with `position: fixed` measures again itself (or closes the menu).
 - **Your own markup.** Render `menu.state` yourself, with `v-bind="menu.listProps()"` on the listbox and `v-bind="menu.optionProps(item)"` on each option, keyed by `item.id`: the attributes and the choosing stay `core`'s.
 - **With a toolbar.** Both bindings are needed on one component: `h(BelisamaEditor, mergeProps(toolbar.bind, menu.bind, { … }))`, or `v-bind="mergeProps(toolbar.bind, menu.bind)"` in a template. Vue's `mergeProps` keeps both listeners of an event, where a spread keeps the last one.
 

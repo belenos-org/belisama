@@ -168,6 +168,24 @@ describe('Showing the slash menu', () => {
     expect(page.listbox()?.nextElementSibling?.textContent).toBe('No result')
   })
 
+  it('shows the empty slot only when nothing matches, in the same listbox (FR-VU6)', async () => {
+    const page = useMenuPage({ slots: { empty: () => [h('p', 'No result')] } })
+    typeText(page.editor, '/')
+    await nextTick()
+    const listbox = page.listbox()
+    expect(listbox?.nextElementSibling).toBeNull()
+
+    typeText(page.editor, 'zzz')
+    await nextTick()
+    expect(page.listbox()).toBe(listbox)
+
+    page.editor.view.dispatch(page.editor.view.state.tr.delete(2, 5)) // back to "/": all listed
+    await nextTick()
+    expect(page.options().length).toBeGreaterThan(0)
+    expect(page.listbox()).toBe(listbox)
+    expect(listbox?.nextElementSibling).toBeNull()
+  })
+
   it("closes with core's menu: Escape removes the listbox (FR-VU6)", async () => {
     const page = useMenuPage()
     typeText(page.editor, '/')
@@ -207,6 +225,26 @@ describe('Following the keys', () => {
 
     expect(page.listbox()).toBe(listbox)
     expect(page.options()[0]).toBe(heading)
+  })
+
+  it('brings the selected option into view when the menu opens (FR-VU6)', async () => {
+    const page = useMenuPage()
+    const scrolled: string[] = []
+    const prototype = testWindow.HTMLElement.prototype as unknown as {
+      scrollIntoView: (this: HTMLElement, options?: unknown) => void
+    }
+    const original = prototype.scrollIntoView
+    prototype.scrollIntoView = function () {
+      scrolled.push(this.id)
+    }
+    try {
+      typeText(page.editor, '/')
+      await nextTick()
+    } finally {
+      prototype.scrollIntoView = original
+    }
+
+    expect(scrolled).toEqual([page.options()[0]?.id])
   })
 
   it('brings the selected option into view (FR-VU6)', async () => {
@@ -274,18 +312,28 @@ describe('Placing the menu', () => {
 
   it('gives the coordinates of the slash while open, and null when closed (FR-VU6)', async () => {
     const page = useMenuPage()
+    // A test DOM lays nothing out: each position gets coordinates of its own here.
+    const at = (pos: number) => ({
+      left: 10 * pos,
+      right: 10 * pos + 8,
+      top: pos,
+      bottom: pos + 20,
+    })
+    page.editor.view.coordsAtPos = (pos: number) => at(pos)
     expect(page.menu.anchor.value).toBeNull()
 
     typeText(page.editor, '/')
     await nextTick()
-
-    const from = page.menu.state.value?.from ?? -1
-    const { left, right, top, bottom } = page.editor.view.coordsAtPos(from)
-    expect(page.menu.anchor.value).toEqual({ left, right, top, bottom })
+    expect(page.menu.state.value?.from).toBe(1)
+    expect(page.menu.anchor.value).toEqual(at(1))
 
     press(page.editor, 'Escape')
     await nextTick()
     expect(page.menu.anchor.value).toBeNull()
+
+    typeText(page.editor, ' /') // a new menu, two characters further
+    await nextTick()
+    expect(page.menu.anchor.value).toEqual(at(3))
   })
 })
 
@@ -386,6 +434,30 @@ describe('With a toolbar beside it', () => {
     expect(toolbar?.editor.value).toBe(editor)
     expect(menu?.state.value?.open).toBe(true)
     expect(toolbar?.state.value?.menu.open).toBe(true)
+  })
+})
+
+describe('The menu event', () => {
+  // <BelisamaEditor :options="{ onMenu }" @menu="render" />
+
+  it("is emitted after the host's own options.onMenu, at each change of the menu (FR-VU6)", async () => {
+    const calls: string[] = []
+    const Page = defineComponent({
+      setup: () => () =>
+        h(BelisamaEditor, {
+          modelValue: emptyDocument,
+          options: { onMenu: (state: { open: boolean }) => calls.push(`options ${state.open}`) },
+          onMenu: (state: { open: boolean }) => calls.push(`event ${state.open}`),
+          onReady: (editor: Editor) => {
+            typeText(editor, '/')
+            press(editor, 'Escape')
+          },
+        }),
+    })
+    track(mount(Page))
+    await nextTick()
+
+    expect(calls).toEqual(['options true', 'event true', 'options false', 'event false'])
   })
 })
 

@@ -60,7 +60,8 @@ export function useSlashMenu(): SlashMenuHandle {
   const state = shallowRef<MenuState>()
   const anchor = shallowRef<MenuAnchor | null>(null)
   const editor = shallowRef<Editor>()
-  // core calls onMenu while the view updates, before its DOM is: the `/` is measured after.
+  // Measured in onUpdate, which core calls after every state, once ProseMirror has scrolled the
+  // selection into view: the coordinates are then the ones the writer sees.
   const measure = (current: Editor) => {
     const menu = state.value
     if (!menu?.open || menu.from === null) {
