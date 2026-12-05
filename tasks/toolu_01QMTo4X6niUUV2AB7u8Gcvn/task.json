@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01QMTo4X6niUUV2AB7u8Gcvn",
+  "agent_id": "ae8ed23fc0cee2076",
+  "subagent_type": "general-purpose",
+  "task_description": "Judge the Vue demo page",
+  "token_usage": {
+    "input_tokens": 72,
+    "cache_creation_tokens": 101811,
+    "cache_read_tokens": 2562263,
+    "output_tokens": 25402,
+    "api_call_count": 36
+  },
+  "started_at": "2026-12-05T22:59:19.363545941+01:00",
+  "completed_at": "2026-12-05T23:06:17.289102927+01:00"
+}
