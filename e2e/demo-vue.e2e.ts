@@ -277,3 +277,79 @@ describe('The adapter in a real browser (M4-T7, Vue part)', () => {
     expect(callouts.map(textOf)).toContain('Inside')
   })
 })
+
+describe('Suggestion and dictation controls on the Vue demo (M5-T7)', () => {
+  const role = (node: AXNode) => String(node.role?.value ?? '')
+  const name = (node: AXNode) => String(node.name?.value ?? '')
+  const property = (node: AXNode, key: string) =>
+    node.properties?.find((candidate) => candidate.name === key)?.value.value
+
+  /** Puts the focus on a button of the review panel, then presses `key` on it, as a keyboard does. */
+  async function pressButton(label: string, key: 'Enter' | ' ' = 'Enter'): Promise<void> {
+    await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll('.review-panel button')]
+        .find((one) => one.textContent === ${JSON.stringify(label)})
+      button.scrollIntoView({ block: 'center' })
+      button.focus()
+    })()`)
+    await page.waitFor(`document.activeElement?.textContent === ${JSON.stringify(label)}`)
+    await page.press(key)
+  }
+  const rows = () => page.evaluate<number>("document.querySelectorAll('.suggestion-item').length")
+
+  it('E2E FR-VS3, FR-VS4: reaches a suggestion, applies it as one undo step and ignores another, by keyboard', async () => {
+    await pressButton('Add hand-written suggestions')
+    await page.waitFor("document.querySelectorAll('.suggestion-item').length === 2")
+    expect(textOf((await model()) as Json)).toContain('A list item') // nothing applied yet
+
+    await pressButton('Next')
+    await page.waitFor("document.activeElement?.classList.contains('belisama-editor')")
+    await page.waitFor("document.querySelector('.suggestion-item[aria-current=true]') !== null")
+
+    await pressButton('Apply current')
+    const applied = await modelWhere((d) => JSON.stringify(d).includes('An item of the list'))
+    expect(JSON.stringify(applied)).not.toContain('A list item')
+    await page.waitFor("document.activeElement?.classList.contains('belisama-editor')")
+    await page.press('z', ['Control']) // one undo step brings the text back
+    await modelWhere((d) => JSON.stringify(d).includes('A list item'))
+
+    await pressButton('Ignore: Clearer', ' ')
+    await page.waitFor("!document.body.textContent.includes('Ignore: Clearer')")
+    expect(textOf((await model()) as Json)).toContain('A quote.')
+    expect(await rows()).toBe(0)
+  })
+
+  it('E2E FR-VD1: shows the interim words, then inserts the dictated phrase at the caret', async () => {
+    await caretAtEnd()
+    const blocks = (await model()).content?.length
+
+    await pressButton('Start dictation')
+    await page.waitFor(
+      "document.querySelector('.belisama-dictation-interim')?.textContent === ' The exhibition'",
+    )
+    expect((await model()).content?.length).toBe(blocks) // interim words change nothing
+
+    await pressButton('Commit the phrase')
+    const doc = await modelWhere((d) =>
+      JSON.stringify(d).includes('The exhibition opens on Friday.'),
+    )
+    expect(textOf(doc.content?.at(-1) as Json)).toBe(' The exhibition opens on Friday.')
+    expect(await page.evaluate("document.querySelector('.belisama-dictation-interim')")).toBeNull()
+  })
+
+  it('E2E FR-VS4: names the review controls, and says which are unavailable', async () => {
+    const nodes = (await page.axTree()).filter((node) => !node.ignored)
+    const named = nodes.map((node) => `${role(node)}: ${name(node)}`)
+    expect(named).toEqual(
+      expect.arrayContaining([
+        'toolbar: Review',
+        'toolbar: Dictation',
+        'button: Next',
+        'button: Apply all',
+        'button: Start dictation',
+      ]),
+    )
+    const next = nodes.find((node) => role(node) === 'button' && name(node) === 'Next')
+    expect(next && property(next, 'disabled')).toBe(true) // no suggestion held yet
+  })
+})

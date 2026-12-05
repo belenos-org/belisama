@@ -1,4 +1,37 @@
 // SPDX-License-Identifier: CECILL-C
+// dictation.d.ts
+import type { Editor, Outcome } from '@belisama/core';
+import { type ShallowRef } from 'vue';
+/** The listeners `useDictation` needs on `BelisamaEditor`: spread them on the component. */
+export type DictationBinding = {
+    readonly onReady: (editor: Editor) => void;
+    readonly onDestroy: () => void;
+};
+/** What `useDictation` returns. Each call returns core's `Outcome`. */
+export type DictationHandle = {
+    /** Whether a dictation started by `start` is held. */
+    readonly active: Readonly<ShallowRef<boolean>>;
+    /** The editor, from ready until it is destroyed. */
+    readonly editor: Readonly<ShallowRef<Editor | undefined>>;
+    /** Spread on `BelisamaEditor`. */
+    readonly bind: DictationBinding;
+    /** Starts a dictation at the selection of this moment, replacing the one held. */
+    start(): Outcome;
+    /** Shows words not final yet at the insertion point; the document does not change. */
+    interim(text: string): Outcome;
+    /** Inserts a final phrase, as one undo step. */
+    commit(text: string): Outcome;
+    /** Hides the interim words. */
+    cancel(): Outcome;
+    /** Ends the dictation. */
+    stop(): Outcome;
+};
+/**
+ * Drives core's dictation from Vue. Spread `bind` on `BelisamaEditor`, whose options include
+ * core's `dictationFeature()`. The dictation ends with the editor, and when the scope that called
+ * `useDictation` (a component) is disposed.
+ */
+export declare function useDictation(): DictationHandle;
 // editor.d.ts
 import { type Editor, type EditorOptions, type MenuState, type NodeJSON, type NodeViewFactory } from '@belisama/core';
 import { type PropType } from 'vue';
@@ -257,3 +290,52 @@ export declare function useEditorState<T>(read: (editor: Editor) => T): EditorSt
  * as `{ bold: ['toggleStrong'], h1: ['setHeading', 1] }`.
  */
 export declare function toolbarState<K extends string>(editor: Editor, commands: Readonly<Record<K, CommandCall>>): ToolbarState<K>;
+// suggestions.d.ts
+import type { Editor, Outcome } from '@belisama/core';
+import { type SuggestionInfo } from '@belisama/core/suggestions';
+import { type ShallowRef } from 'vue';
+import type { EditorBinding } from './state.ts';
+/** What a review control does, each through one of core's commands. */
+export type SuggestionAction = 'next' | 'previous' | 'apply' | 'ignore' | 'applyAll' | 'ignoreAll';
+/** A held suggestion (core's `SuggestionInfo`) and whether `applySuggestion` would run on it now. */
+export type SuggestionRow = SuggestionInfo & {
+    readonly applicable: boolean;
+};
+/** What `useSuggestions` reads: plain values only. */
+export type SuggestionReview = {
+    /** The held suggestions, in document order. */
+    readonly suggestions: readonly SuggestionRow[];
+    /** The id of the suggestion the actions take when given no id, otherwise `null`. */
+    readonly current: string | null;
+    /** For each action given no id, whether it would run now. */
+    readonly can: Readonly<Record<SuggestionAction, boolean>>;
+};
+export type SuggestionsOptions = {
+    /** Whether a button gives the focus back to the editor after its action; `true` by default. */
+    readonly focusEditor?: boolean;
+};
+/** The props `buttonProps` gives a native `button`. */
+export type SuggestionButtonProps = {
+    readonly type: 'button';
+    readonly 'aria-disabled': 'true' | 'false';
+    readonly onMousedown: (event: MouseEvent) => void;
+    readonly onClick: () => void;
+};
+/** What `useSuggestions` returns. */
+export type SuggestionsHandle = {
+    /** The review, replaced only when it changes; `undefined` before ready and after destroy. */
+    readonly state: Readonly<ShallowRef<SuggestionReview | undefined>>;
+    /** The editor, from ready until it is destroyed. */
+    readonly editor: Readonly<ShallowRef<Editor | undefined>>;
+    /** Spread on `BelisamaEditor`. */
+    readonly bind: EditorBinding;
+    /** Runs an action through `editor.run`; `'refused'` before the editor is ready. */
+    run(action: SuggestionAction, id?: string): Outcome;
+    /** The props of a button that runs `action`, on the suggestion `id` or on the current one. */
+    buttonProps(action: SuggestionAction, id?: string): SuggestionButtonProps;
+};
+/**
+ * Follows the suggestions an editor holds and runs core's review commands, for a Vue panel.
+ * Spread `bind` on `BelisamaEditor`, whose options include core's `suggestions()` feature.
+ */
+export declare function useSuggestions(options?: SuggestionsOptions): SuggestionsHandle;

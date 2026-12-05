@@ -126,12 +126,14 @@ const VUE = 'packages/vue'
 const vueManifest = JSON.parse(readFileSync(join(VUE, 'package.json'), 'utf8')) as {
   peerDependencies?: Record<string, string>
 }
+const vuePeers = Object.keys(vueManifest.peerDependencies ?? {}).flatMap((name) => [
+  name,
+  `${name}/*`,
+])
 bundles.push(
-  measure(
-    '@belisama/vue .',
-    join(VUE, 'dist/index.js'),
-    Object.keys(vueManifest.peerDependencies ?? {}).flatMap((name) => [name, `${name}/*`]),
-  ),
+  measure('@belisama/vue .', join(VUE, 'dist/index.js'), vuePeers),
+  measure('@belisama/vue ./suggestions', join(VUE, 'dist/suggestions.js'), vuePeers),
+  measure('@belisama/vue ./dictation', join(VUE, 'dist/dictation.js'), vuePeers),
 )
 
 const sources = (directory: string): string[] =>

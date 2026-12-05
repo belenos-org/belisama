@@ -28,4 +28,25 @@ describe('@belisama/vue sources', () => {
       .map(({ path, line, text }) => `${path.slice(SRC.length + 1)}:${line}: ${text.trim()}`)
     expect(found).toEqual([])
   })
+
+  it("NFR-VS1: the main entry never reaches the suggestion or dictation controls, nor core's entries for them", () => {
+    const seen = new Set<string>()
+    const reached: string[] = []
+    const visit = (path: string) => {
+      if (seen.has(path)) return
+      seen.add(path)
+      for (const [, target] of readFileSync(path, 'utf8').matchAll(/from ['"]([^'"]+)['"]/g)) {
+        if (!target) continue
+        if (target.startsWith('.')) visit(resolve(path, '..', target))
+        else reached.push(target)
+      }
+    }
+    visit(join(SRC, 'index.ts'))
+    const files = [...seen].map((path) => path.slice(SRC.length + 1))
+    expect(files).not.toContain('suggestions.ts')
+    expect(files).not.toContain('dictation.ts')
+    expect(
+      reached.filter((target) => /^@belisama\/core\/(suggestions|dictation)$/.test(target)),
+    ).toEqual([])
+  })
 })

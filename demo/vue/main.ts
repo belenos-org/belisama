@@ -2,10 +2,13 @@
 // The Vue demo page (M3-T7, FR-VU9; MC-6): the editor mounted through @belisama/vue, with the
 // generic blocks of @belisama/blocks (fake pickers, placeholder embed policy, media.ts), a toolbar
 // from `toolbarState`, the default slash menu, and the demo's host-defined block shown by a Vue
-// node view (test-block-view.ts). The document is `v-model`, shown as JSON. Render functions, no
+// node view (test-block-view.ts), and a review panel for suggestions and dictation (review.ts,
+// M5-T7). The document is `v-model`, shown as JSON. Render functions, no
 // template compiler (the page's Content-Security-Policy forbids it, ADR 0008). Offline.
 import { blocks } from '@belisama/blocks'
 import type { NodeJSON } from '@belisama/core'
+import { dictationFeature } from '@belisama/core/dictation'
+import { suggestions } from '@belisama/core/suggestions'
 import {
   BelisamaEditor,
   BelisamaSlashMenu,
@@ -17,6 +20,8 @@ import {
   useSlashMenu,
   vueNodeView,
 } from '@belisama/vue'
+import { useDictation } from '@belisama/vue/dictation'
+import { useSuggestions } from '@belisama/vue/suggestions'
 import {
   createApp,
   defineComponent,
@@ -32,6 +37,7 @@ import {
 import { fakeEmbedPicker, fakeImagePicker, placeholderPolicy, samples } from '../media.ts'
 import { sampleBlock } from '../sample-block.ts'
 import { CalloutView, callout } from './callout.ts'
+import { ReviewPanel } from './review.ts'
 import { TestBlockView, tonesKey } from './test-block-view.ts'
 
 const pictures = samples()
@@ -235,9 +241,12 @@ const Page = defineComponent({
     const doc = shallowRef<NodeJSON>(CONTENT)
     const toolbar = useEditorState((editor) => toolbarState(editor, COMMANDS))
     const menu = useSlashMenu()
+    const review = useSuggestions()
+    const voice = useDictation()
     const options = {
       strings: { editorLabel: 'Article body' },
       extensions,
+      features: [suggestions(), dictationFeature()],
       nodeViews: { test_block: vueNodeView(TestBlockView), callout: vueNodeView(CalloutView) },
     }
     return () => [
@@ -252,7 +261,7 @@ const Page = defineComponent({
       h('div', { class: 'bar' }, [h(Toolbar, { toolbar })]), // sticky, as in the DOM demo
       h(
         BelisamaEditor,
-        mergeProps(toolbar.bind, menu.bind, {
+        mergeProps(toolbar.bind, menu.bind, review.bind, voice.bind, {
           class: 'surface',
           modelValue: doc.value,
           'onUpdate:modelValue': (value: NodeJSON) => (doc.value = value),
@@ -260,6 +269,7 @@ const Page = defineComponent({
         }),
       ),
       h(Teleport, { to: 'body' }, [h(MenuLayer, { menu })]),
+      h(ReviewPanel, { review, voice }),
       h('section', { class: 'outputs' }, [
         h('details', [
           h('summary', 'Document (v-model, JSON)'),

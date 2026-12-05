@@ -1,6 +1,6 @@
 # @belisama/vue
 
-> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5), the slash menu (M3-T6), Vue node views and the Vue demo page (M3-T7) are written and tested end to end in Chromium (M3-T9). Its first release is a later decision of the maintainer.
+> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5), the slash menu (M3-T6), Vue node views and the Vue demo page (M3-T7) are written and tested end to end in Chromium (M3-T9); the suggestion and dictation controls (M5-T7) follow ADR 0008, section 13. Its first release is a later decision of the maintainer.
 
 ## Purpose
 
@@ -204,6 +204,74 @@ const Page = defineComponent({
 - **Lifecycle.** The component mounts on the render after ProseMirror creates the node view, and unmounts on the render after ProseMirror destroys it (the node deleted, or replaced by a node of another type), or with the editor component.
 - `vueNodeView(component, { as, contentAs })`: `as` is the node view's element (`div`, `span` for an inline node), `contentAs` the content's (`div`, or `span`). A node view selected as a whole has ProseMirror's `ProseMirror-selectednode` class. Plain `core` node-view factories can sit beside Vue ones in `nodeViews`.
 
+## Suggestion and dictation controls
+
+Two entries of their own, which the main entry never loads: `@belisama/vue/suggestions` over `core`'s `./suggestions`, and `@belisama/vue/dictation` over `core`'s `./dictation` ([ADR 0008, section 13](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)). Give the editor `core`'s features, and spread each composable's `bind` on it:
+
+<!-- example-prelude
+import type { NodeJSON } from '@belisama/core'
+declare const article: NodeJSON
+declare const recogniser: { onWords(words: string): void; onPhrase(phrase: string): void }
+-->
+```ts
+import { dictationFeature } from '@belisama/core/dictation'
+import { suggestions } from '@belisama/core/suggestions'
+import { BelisamaEditor } from '@belisama/vue'
+import { useDictation } from '@belisama/vue/dictation'
+import { useSuggestions } from '@belisama/vue/suggestions'
+import { defineComponent, h, mergeProps } from 'vue'
+
+export const ReviewPage = defineComponent({
+  setup() {
+    const review = useSuggestions()
+    const voice = useDictation()
+    // The host recognises speech; the editor only receives its text.
+    recogniser.onWords = (words) => voice.interim(words)
+    recogniser.onPhrase = (phrase) => voice.commit(phrase)
+    const options = { features: [suggestions(), dictationFeature()] }
+    return () => [
+      h('div', { role: 'toolbar', 'aria-label': 'Review' }, [
+        h('button', review.buttonProps('previous'), 'Previous'),
+        h('button', review.buttonProps('next'), 'Next'),
+        h('button', review.buttonProps('apply'), 'Apply'),
+        h('button', review.buttonProps('ignore'), 'Ignore'),
+        h('button', { type: 'button', onClick: () => voice.start() }, 'Dictate'),
+      ]),
+      h('ul', (review.state.value?.suggestions ?? []).map((row) =>
+        h('li', { key: row.id }, [
+          `${row.deletes} → ${row.inserts}`,
+          h('button', review.buttonProps('apply', row.id), 'Apply'),
+        ]),
+      )),
+      h(BelisamaEditor, mergeProps(review.bind, voice.bind, { modelValue: article, options })),
+    ]
+  },
+})
+```
+
+**Suggestions.** `useSuggestions(options?)` returns `{ state, editor, bind, run, buttonProps }`.
+- **`state`**: a read-only `shallowRef` of the review: `suggestions` (`core`'s `suggestionsOf`, in document order, each with `applicable`, whether it can be applied now), `current` (the id the actions take when given no id, else `null`) and `can` (for each action given no id, whether it would run). It is `undefined` before ready and after `destroy`, and is replaced only when it changes.
+- **Compositions.** While an input method composes, the review is not read: `core` binds the current suggestion to a check made during a composition, and only the person's own calls may bind it. It is read again when the composition ends.
+- **`run(action, id?)`**: `'next'`, `'previous'`, `'apply'`, `'ignore'`, `'applyAll'` or `'ignoreAll'`, through `editor.run` with `core`'s command. It returns `core`'s `Outcome`. An apply is one undo step; during a composition it is `'queued'` and runs when the composition ends.
+- **`buttonProps(action, id?)`**: the props of a native `button`.
+  - `aria-disabled` while the action cannot run, so that the button stays reachable by Tab and is announced as unavailable; a click then does nothing.
+  - A press keeps the editor's selection.
+  - After its action the focus goes back to the editor; `useSuggestions({ focusEditor: false })` keeps it on the button.
+  - Enter and Space are the button's own.
+  - What is applied, ignored or reached is announced by `core`'s polite live region.
+- **No keys are bound**: see `core`'s README for an opt-in keymap.
+- **Who may apply a suggestion is your policy**: show the buttons, or not.
+
+**Dictation.** `useDictation()` returns `{ active, editor, bind, start, interim, commit, cancel, stop }`.
+- **`start()`** begins a dictation at the selection of that moment. A later `start` replaces it.
+- **`interim(text)`** shows words that are not final yet, without changing the document.
+- **`commit(text)`** inserts a phrase as one undo step. During a composition it is `'queued'` and inserted when the composition ends.
+- **`cancel()`** hides the interim words; **`stop()`** ends the dictation.
+- **`active`** says whether a dictation is held.
+- **Refusals and ending.** Every call returns `core`'s `Outcome`, and is `'refused'` before ready or with no dictation. The dictation stops when the editor is destroyed, and when the component that called `useDictation` unmounts.
+- **A new document.** A new `modelValue` from the host, like `setJSON`, ends `core`'s dictation: later calls are then `'refused'` until the next `start()`.
+- **Speech is yours.** Audio capture and speech recognition are the host's: this package captures and sends nothing.
+
 ## How the component behaves
 
 Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md#9-amendment-of-2026-12-05-the-editor-components-lifecycle-contract), and each rule has a test in `test/editor.test.ts`.
@@ -231,6 +299,9 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 | `BelisamaSlashMenu` | component | Prop: `menu` (a `useSlashMenu` handle). Slots: `option` (`{ item }`), `empty`. Renders nothing while the menu is closed. |
 | `vueNodeView(component, options?)` | function | A `VueNodeView` for `options.nodeViews`: the component receives `NodeViewProps`. |
 | `NodeViewContent` | component | Where a node view's component puts the node's content. |
+| `useSuggestions(options?)` | composable, `@belisama/vue/suggestions` | Returns `{ state, editor, bind, run, buttonProps }` (section above). |
+| `useDictation()` | composable, `@belisama/vue/dictation` | Returns `{ active, editor, bind, start, interim, commit, cancel, stop }` (section above). |
+| `SuggestionAction`, `SuggestionReview`, `SuggestionRow`, `SuggestionsOptions`, `SuggestionButtonProps`, `SuggestionsHandle`; `DictationHandle`, `DictationBinding` | type | The types of the two entries. |
 | `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle`, `SlashMenuHandle`, `SlashMenuBinding`, `MenuAnchor`, `NodeViewProps`, `VueNodeView`, `VueNodeViewOptions` | type | The types above. |
 
 The `Editor` given by `ready` is `@belisama/core`'s: run commands with `editor.run`, read the state with `editor.can` and `editor.view.state`. Changes go through `run`, `setJSON` and the menu, never through `view.dispatch`.

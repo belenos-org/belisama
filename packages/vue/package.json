@@ -2,7 +2,7 @@
   "name": "@belisama/vue",
   "version": "0.0.0",
   "private": true,
-  "description": "Vue 3 adapter for the belisama editor: mount, reactive state, a replaceable slash menu and Vue node views, with no component library.",
+  "description": "Vue 3 adapter for the belisama editor: mount, reactive state, a replaceable slash menu, Vue node views and suggestion and dictation controls, with no component library.",
   "type": "module",
   "license": "CECILL-C",
   "author": "Jonathan Mercier",
@@ -20,6 +20,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./suggestions": {
+      "types": "./dist/suggestions.d.ts",
+      "default": "./dist/suggestions.js"
+    },
+    "./dictation": {
+      "types": "./dist/dictation.d.ts",
+      "default": "./dist/dictation.js"
     }
   },
   "files": [

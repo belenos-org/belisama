@@ -21,6 +21,13 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '@belisama/ai .': 8_000,
   /** vue's own code, vue and core excluded (ADR 0002, section 5; ADR 0008, section 1; NFR-VU1). */
   '@belisama/vue .': 10_000,
+  /**
+   * vue's suggestion controls, vue and core with its entries excluded (ADR 0008, section 13;
+   * NFR-VS1): 865 B on 2026-12-06, plus 20 %, rounded up to the next 100.
+   */
+  '@belisama/vue ./suggestions': 1_100,
+  /** vue's dictation controls, measured the same way: 374 B on 2026-12-06, plus 20 %. */
+  '@belisama/vue ./dictation': 500,
   /** ai's lugos adapters, `@lugos/core` excluded (ADR 0005, amendment 11): 559 B measured on 2026-12-03. */
   '@belisama/ai ./lugos': 2_000,
   /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */
