@@ -47,13 +47,17 @@ export const BelisamaEditor = defineComponent({
     // L1: outside Vue's reactivity, which would wrap ProseMirror's objects in proxies.
     let editor: Editor | undefined
     let emitted: NodeJSON | undefined
-    const options = (): BelisamaEditorOptions => props.options ?? {}
+    // L5: host values that core queued during a composition, and the last one, which the
+    // document will hold once they are applied.
+    let waiting = 0
+    let requested: NodeJSON | undefined
+    // L1: the host's own objects, not Vue's proxies of them (a host may keep options in a ref).
+    const options = (): BelisamaEditorOptions => toRaw(props.options) ?? {}
 
     // L3: the DOM exists only from here, and never on a server. L4: an error thrown by
     // createEditor is left to Vue's error handling; `ready` is then not emitted.
     onMounted(() => {
-      const mount = element.value
-      if (!mount) return
+      const mount = element.value as HTMLElement // set by the render below before mounting
       const initial = options()
       const content = props.modelValue === undefined ? undefined : toRaw(props.modelValue)
       editor = createEditor({
@@ -62,12 +66,18 @@ export const BelisamaEditor = defineComponent({
         ...(content === undefined ? {} : { content }),
         // L6: callbacks are read when called, so that the host's latest ones run.
         onChange: (current) => {
-          emitted = current.getJSON()
           options().onChange?.(current)
+          // A change made while a host value waits is replaced by it at the composition's end:
+          // emitting it would leave the host with a document the writer no longer sees.
+          if (waiting > 0) return
+          emitted = current.getJSON()
           emit('update:modelValue', emitted)
         },
         onUpdate: (current) => options().onUpdate?.(current),
-        onSettled: (settled) => options().onSettled?.(settled),
+        onSettled: (settled) => {
+          if (settled.name === 'setJSON' && waiting > 0) waiting--
+          options().onSettled?.(settled)
+        },
         onMenu: (state) => options().onMenu?.(state),
         // Whether onAnnounce is given decides at creation if core makes its own live region.
         ...(initial.onAnnounce ? { onAnnounce: (text) => options().onAnnounce?.(text) } : {}),
@@ -76,15 +86,20 @@ export const BelisamaEditor = defineComponent({
     })
 
     // L5: a host value replaces the document, unless it is the value just emitted (v-model gives
-    // it back as a reactive proxy, hence toRaw) or equal to the current document (a host that
-    // stores copies); setJSON waits for the end of a composition by itself.
+    // it back as a reactive proxy, hence toRaw) or equal to the document the editor will hold: the
+    // current one, or the last host value still waiting for a composition to end (a host that
+    // stores copies, or sets a value back). setJSON waits for the composition by itself.
     watch(
       () => props.modelValue,
       (value) => {
         if (!editor || value === undefined) return
         const raw = toRaw(value)
-        if (raw === emitted || sameJSON(raw, editor.getJSON())) return
-        editor.setJSON(raw)
+        if (raw === emitted) return
+        if (sameJSON(raw, waiting > 0 ? requested : editor.getJSON())) return
+        if (editor.setJSON(raw) === 'queued') {
+          waiting++
+          requested = raw
+        }
       },
     )
 

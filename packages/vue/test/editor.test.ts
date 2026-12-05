@@ -16,7 +16,7 @@ import {
   type NodeJSON,
 } from '@belisama/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, createSSRApp, defineComponent, h, KeepAlive, ref, toRaw } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, isProxy, KeepAlive, ref, toRaw } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { BelisamaEditor } from '../src/index.ts'
 import {
@@ -29,11 +29,12 @@ import {
   typeText,
   unmountAll,
 } from './support/editing.ts'
-import { mount, nextTick, vueWarnings, watchWarnings } from './support/mount.ts'
+import { mount, nextTick, vueErrors, vueWarnings, watchWarnings } from './support/mount.ts'
 
 afterEach(() => {
   unmountAll()
   expect(vueWarnings.splice(0)).toEqual([]) // L14
+  expect(vueErrors.splice(0)).toEqual([]) // an error Vue would only log is a failure too
 })
 
 describe('Mounting an editor', () => {
@@ -192,6 +193,41 @@ describe('Binding the document with v-model', () => {
     expect(page.emitted).toEqual([])
   })
 
+  it('keeps the host model equal to the editor when the writer composes while a host value waits (FR-VU2)', async () => {
+    // The composed text is replaced by the host's value at the end of the composition, so the
+    // component must not emit it: the host would then hold a document the writer no longer sees.
+    const page = host(paragraphs('Hello'))
+    compose(page.editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+
+    typeAtEnd(page.editor, 'あ') // the input method's text, read by ProseMirror
+    await nextTick()
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+
+    expect(page.editor.getJSON()).toEqual(paragraphs('Later'))
+    expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+  })
+
+  it('applies a host value set back during a composition after one that waits (FR-VU2, L5)', async () => {
+    // The host sets a value, then restores the previous one, both while the writer composes.
+    const page = host(paragraphs('Hello'))
+    compose(page.editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+
+    page.model.value = paragraphs('Hello')
+    await nextTick()
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+
+    expect(page.editor.getJSON()).toEqual(paragraphs('Hello'))
+    expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+  })
+
   it('waits for the end of an input-method composition before replacing the document (FR-VU2)', async () => {
     const page = host(paragraphs('Hello'))
     compose(page.editor, 'compositionstart')
@@ -267,6 +303,68 @@ describe('Passing createEditor options', () => {
 
     expect(page.mounted.element.querySelector('.belisama-live')).toBeNull()
     expect(announced).not.toEqual([])
+  })
+
+  it("gives core the host's own objects, not Vue proxies of them (L1)", () => {
+    // A host may keep its options in a ref: core must still see its features and extensions,
+    // whose plugins ProseMirror compares by identity, as the host made them.
+    let receiver: unknown
+    const probe: Feature = {
+      name: 'probe',
+      plugins() {
+        receiver = this
+        return []
+      },
+    }
+    const options = ref({ features: [probe] }) // deep: options.value.features[0] is a proxy
+    host(paragraphs('Hello'), options.value)
+
+    expect(isProxy(receiver)).toBe(false)
+  })
+
+  it('passes onSettled and onMenu, read when called (FR-VU3, L6)', async () => {
+    const seen: string[] = []
+    const page = host(emptyDocument, {
+      onSettled: () => seen.push('first settled'),
+      onMenu: () => seen.push('first menu'),
+    })
+    page.options.value = {
+      onSettled: ({ name, outcome }) => seen.push(`${name} ${outcome}`),
+      onMenu: (menu) => seen.push(`menu ${menu.open}`),
+    }
+    await nextTick()
+
+    typeText(page.editor, '/')
+    compose(page.editor, 'compositionstart')
+    expect(page.editor.run('undo')).toBe('queued')
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+
+    expect(seen).toContain('menu true')
+    expect(seen).toContain('undo done')
+    expect(seen.filter((entry) => entry.startsWith('first'))).toEqual([])
+  })
+
+  it('reads onAnnounce when called: a new one receives the announcements (FR-VU3, L6)', async () => {
+    const announced = { first: 0, second: [] as string[] }
+    const page = host(emptyDocument, { onAnnounce: () => announced.first++ })
+    page.options.value = { onAnnounce: (text) => announced.second.push(text) }
+    await nextTick()
+
+    typeText(page.editor, '/')
+
+    expect(announced.first).toBe(0)
+    expect(announced.second).not.toEqual([])
+  })
+
+  it('makes a read-only editor editable again when new options leave editable out (L6)', async () => {
+    // core's default for editable is true; an options object without it means that default.
+    const page = host(paragraphs('Hello'), { editable: false })
+
+    page.options.value = {}
+    await nextTick()
+
+    expect(page.editor.view.dom.getAttribute('contenteditable')).toBe('true')
   })
 
   it('keeps the same editor and its DOM for a new options object with equal values (L2, L6)', async () => {

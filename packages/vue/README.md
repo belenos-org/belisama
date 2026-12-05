@@ -49,8 +49,8 @@ In a single-file component the same reads `<BelisamaEditor v-model="doc" :option
 
 Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md#9-amendment-of-2026-12-05-the-editor-components-lifecycle-contract), and each rule has a test in `test/editor.test.ts`.
 
-- **The document.** A change made in the editor emits `update:modelValue` once, with the new JSON. A value set by the host replaces the document, without being emitted back; during an input-method composition it waits for the composition to end. Giving back the value the component emitted, or a copy equal to the current document, replaces nothing, so the undo history and the selection are kept.
-- **Options read once.** `idPrefix`, `strings`, `extensions`, `features`, `nodeViews`, `keymap`, `headingLevels`, `linkProtocols`, `imageProtocols`, and whether `onAnnounce` is given, are read when the editor is created. To change one, give the component a new `key`: Vue then makes a new instance, which keeps the document through `v-model` but not the undo history nor the selection. `editable` follows its changes; the callbacks (`onChange`, `onUpdate`, `onSettled`, `onMenu`, `onAnnounce`) are read each time they are called.
+- **The document.** A change made in the editor emits `update:modelValue` once, with the new JSON. A value set by the host replaces the document, without being emitted back. During an input-method composition it waits for the composition to end, then replaces what was composed meanwhile, which is not emitted: the host keeps the document the writer sees. Giving back the value the component emitted, or a JSON-equal copy of the document, replaces nothing, so the undo history and the selection are kept. Change the document through `v-model`, not with `editor.setJSON`, which the component does not see.
+- **Options read once.** `idPrefix`, `strings`, `extensions`, `features`, `nodeViews`, `keymap`, `headingLevels`, `linkProtocols`, `imageProtocols`, and whether `onAnnounce` is given, are read when the editor is created. To change one, give the component a new `key`: Vue then makes a new instance, which keeps the document through `v-model` but not the undo history nor the selection. `editable` follows its changes (options without it mean editable); the callbacks (`onChange`, `onUpdate`, `onSettled`, `onMenu`, `onAnnounce`) are read each time they are called.
 - **`ready`.** Emitted once, with the `Editor`, when it is mounted in the browser; never on a server.
 - **Errors.** An invalid `modelValue` makes `createEditor` throw a `DocumentError`, which reaches Vue's error handling (`onErrorCaptured`, `app.config.errorHandler`); `ready` is then not emitted.
 - **`KeepAlive`.** The editor is kept while the component is deactivated, and its slash menu is closed.
@@ -62,7 +62,7 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 | Export | Kind | Description |
 |---|---|---|
 | `BelisamaEditor` | component | Props: `modelValue?: NodeJSON` (the document; an empty one without it), `options?: BelisamaEditorOptions`. Events: `update:modelValue` (the new `NodeJSON`, once per change made in the editor), `ready` (the `Editor`, once mounted). Renders one `div` with an id and no Vue children: the editor owns its content. |
-| `BelisamaEditorOptions` | type | `createEditor`'s `EditorOptions` without `mount` and `content`. |
+| `BelisamaEditorOptions` | type | `createEditor`'s `EditorOptions` without `mount` and `content`. The component gives `core` the objects themselves, also when the host keeps them in a reactive object. |
 
 The `Editor` given by `ready` is `@belisama/core`'s: run commands with `editor.run`, read the state with `editor.can` and `editor.view.state`. Changes go through `run`, `setJSON` and the menu, never through `view.dispatch`.
 

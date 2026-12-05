@@ -14,10 +14,22 @@ export { nextTick } from 'vue'
  */
 export const vueWarnings: string[] = []
 
-/** Sends `app`'s Vue warnings to `vueWarnings` instead of the console. */
+/**
+ * Every error Vue caught in an application made by `mount` or `watchWarnings` (a throw in a
+ * watcher, a hook or a listener), which Vue would otherwise only log. Checked like `vueWarnings`.
+ */
+export const vueErrors: unknown[] = []
+
+/**
+ * Sends `app`'s Vue warnings to `vueWarnings` and its caught errors to `vueErrors`, instead of
+ * the console. A test that expects an error sets its own `app.config.errorHandler` after this.
+ */
 export function watchWarnings(app: App): App {
   app.config.warnHandler = (message) => {
     vueWarnings.push(message)
+  }
+  app.config.errorHandler = (error) => {
+    vueErrors.push(error)
   }
   return app
 }
