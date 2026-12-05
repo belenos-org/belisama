@@ -76,7 +76,6 @@ const COMPOSITION_EXITS = [
   'touchstart',
   'contextmenu',
 ] as const
-let keys = 0
 
 /**
  * core's node-view factories for `nodeViews`: a `VueNodeView` becomes a factory that adds its
@@ -87,8 +86,9 @@ export function nodeViewFactories(
   entries: ShallowRef<readonly NodeViewEntry[]>,
 ): Record<string, NodeViewFactory> {
   const factories: Record<string, NodeViewFactory> = {}
+  const keys = { next: 0 } // one counter per editor: no state shared between editors
   for (const [name, value] of Object.entries(nodeViews)) {
-    factories[name] = typeof value === 'function' ? value : factory(value, entries)
+    factories[name] = typeof value === 'function' ? value : factory(value, entries, keys)
   }
   return factories
 }
@@ -96,9 +96,11 @@ export function nodeViewFactories(
 function factory(
   registered: VueNodeView,
   entries: ShallowRef<readonly NodeViewEntry[]>,
+  keys: { next: number },
 ): NodeViewFactory {
   return ({ node: first, view, getPos, run }): NodeView => {
     const inline = first.isInline
+    const document = view.dom.ownerDocument // the editor's own document, in a frame too
     const dom = document.createElement(registered.options.as ?? (inline ? 'span' : 'div'))
     const as = registered.options.contentAs ?? (inline ? 'span' : 'div')
     const contentDOM = first.type.isLeaf ? undefined : document.createElement(as)
@@ -118,7 +120,7 @@ function factory(
     }
     for (const type of COMPOSITION_EXITS) view.dom.addEventListener(type, onExit)
     const entry: NodeViewEntry = {
-      key: keys++,
+      key: keys.next++,
       target: dom,
       component: registered.component,
       content: contentDOM ? { element: contentDOM, as } : undefined,
@@ -204,12 +206,13 @@ export const NodeViewHost = defineComponent({
 
 /**
  * The props `component` declares, camel-cased as Vue normalises them, its `extends` and `mixins`
- * included; `undefined` when it declares none (a functional component takes every prop).
+ * included. `undefined` for a functional component that declares none: Vue gives it every
+ * attribute as a prop. A stateful component that declares none receives none.
  */
 function declaredProps(component: Component): ReadonlySet<string> | undefined {
   const names = new Set<string>()
   const visit = (options: unknown) => {
-    if (!options || typeof options !== 'object') return
+    if (!options || (typeof options !== 'object' && typeof options !== 'function')) return
     const {
       props,
       extends: base,
@@ -226,7 +229,7 @@ function declaredProps(component: Component): ReadonlySet<string> | undefined {
     if (Array.isArray(mixins)) for (const mixin of mixins) visit(mixin)
   }
   visit(component)
-  return names.size > 0 ? names : undefined
+  return names.size === 0 && typeof component === 'function' ? undefined : names
 }
 
 const pick = (all: Record<string, unknown>, names: ReadonlySet<string>) =>

@@ -150,6 +150,8 @@ export const BelisamaEditor = defineComponent({
         // Its own value is the current document, unless a host value waits to replace it.
         if (waiting === undefined && raw === emitted) return
         if (sameJSON(raw, waiting ?? editor.getJSON())) return
+        // The document becomes the host's: a value emitted before it is no longer the current one.
+        emitted = undefined
         if (editor.setJSON(raw) === 'queued') waiting = raw
       },
     )

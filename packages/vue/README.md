@@ -1,6 +1,6 @@
 # @belisama/vue
 
-> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5) and the slash menu (M3-T6) and Vue node views (M3-T7) are written; the Vue demo page follows. Its first release is a later decision of the maintainer.
+> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5), the slash menu (M3-T6), Vue node views and the Vue demo page (M3-T7) are written and tested end to end in Chromium (M3-T9). Its first release is a later decision of the maintainer.
 
 ## Purpose
 
@@ -197,7 +197,7 @@ const Page = defineComponent({
 })
 ```
 
-- **Props** (`NodeViewProps`): `node` (the ProseMirror node: read it, never change it), `selected` (the node is selected as a whole), `getPos()`, `run(name, command)` (a ProseMirror command, through `core`'s composition guard) and `setAttrs(attrs)` (merges attributes into the node, as one change: `'done'`, `'queued'` during a composition, `'refused'` once the node is gone). Declare the ones you use: the component receives only those, so the others never become attributes of its element.
+- **Props** (`NodeViewProps`): `node` (the ProseMirror node: read it, never change it), `selected` (the node is selected as a whole), `getPos()`, `run(name, command)` (a ProseMirror command, through `core`'s composition guard) and `setAttrs(attrs)` (merges attributes into the node, as one change: `'done'`, `'queued'` during a composition, `'refused'` once the node is gone). Declare the ones you use: the component receives only those, so the others never become attributes of its element; a component that declares none receives none. A functional component without declared props receives them all, as Vue gives it every attribute.
 - **Updates.** When the node changes, the component re-renders with the new `node`. During an input-method composition the new node waits for the composition to end (however it ends), so nothing around the text being composed changes. A re-render sets your fields' values from the node: keep a field's draft in your own state while it has the focus if the node may change meanwhile.
 - **Content.** For a node with content, put `NodeViewContent` where the text goes, once and unconditionally (not behind `v-if`: hidden, it would take the text out of the editor). It is the same element for the node view's life: a re-render of your component never touches it, nor the selection. Without it, the content comes first in the node view's element.
 - **Your fields.** Events in your component's `input`, `textarea`, `select`, `button` and `contenteditable` elements (outside the content) are theirs, not the editor's: Enter in a field does not split a block. Save a field's value with `setAttrs`.

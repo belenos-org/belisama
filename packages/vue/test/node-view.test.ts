@@ -197,21 +197,46 @@ describe('Registering a Vue component as a node view', () => {
     expect(title?.getAttributeNames()).toEqual(['class'])
   })
 
-  it('reads props declared in kebab case or inherited through extends (FR-VU7)', async () => {
+  it('gives a component that declares no props none of them (FR-VU7)', async () => {
+    const Static = defineComponent({ setup: () => () => h('p', { class: 'static' }, 'Card') })
+    const page = host(cardDocument, {
+      extensions: [card],
+      nodeViews: { card: vueNodeView(Static) },
+    })
+    await nextTick()
+
+    const paragraph = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('.static')
+    expect(paragraph?.getAttributeNames()).toEqual(['class'])
+  })
+
+  it('gives a functional component every prop, as Vue does for one without declared props (FR-VU7)', async () => {
+    const Line = (props: Record<string, unknown>) =>
+      h('p', { class: 'line' }, Object.keys(props).sort().join(' '))
+    const page = host(cardDocument, { extensions: [card], nodeViews: { card: vueNodeView(Line) } })
+    await nextTick()
+
+    const line = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('.line')
+    expect(line?.textContent).toBe('getPos node run selected setAttrs')
+  })
+
+  it('reads props declared in kebab case, as an object, or inherited through extends and mixins (FR-VU7)', async () => {
     const Base = defineComponent({ props: { node: nodeViewProps.node } })
+    const Selectable = { props: { 'get-pos': Function } }
     const Saver = defineComponent({
       extends: Base,
+      mixins: [Selectable],
       props: ['set-attrs'],
       setup: (props) => () => {
-        const { setAttrs, node } = props as Record<string, unknown> // Vue camel-cases 'set-attrs'
-        return h('p', { class: 'saver' }, `${typeof setAttrs} ${typeof node}`)
+        // Vue camel-cases 'set-attrs' and 'get-pos'
+        const { setAttrs, node, getPos } = props as Record<string, unknown>
+        return h('p', { class: 'saver' }, `${typeof setAttrs} ${typeof node} ${typeof getPos}`)
       },
     })
     const page = host(cardDocument, { extensions: [card], nodeViews: { card: vueNodeView(Saver) } })
     await nextTick()
 
     expect((page.editor.view.nodeDOM(8) as HTMLElement).querySelector('.saver')?.textContent).toBe(
-      'function object',
+      'function object function',
     )
   })
 
@@ -390,6 +415,56 @@ describe('When a composition ends without compositionend', () => {
   }
 })
 
+describe('When an event does not end the composition', () => {
+  it('keeps waiting after a key that belongs to the composition (FR-VU7)', async () => {
+    const page = await editorWith(calloutDocument)
+    const { view } = page.editor
+    compose(page.editor, 'compositionstart')
+    view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { tone: 'warning' }))
+    await nextTick()
+
+    // The input method's own key: ProseMirror leaves it to the composition, which goes on.
+    const key = new testWindow.KeyboardEvent('keydown', {
+      key: 'e',
+      bubbles: true,
+      isComposing: true,
+    })
+    view.dom.dispatchEvent(key as unknown as Event)
+    await Promise.resolve()
+    await nextTick()
+
+    expect(view.composing).toBe(true)
+    expect(seen.callouts.at(-1)?.node.attrs.tone).toBe('info')
+  })
+})
+
+describe('When the node view goes', () => {
+  it("removes every listener it added to the editor's element (FR-VU7)", async () => {
+    const page = await editorWith(cardDocument)
+    const { view } = page.editor
+    const added: [string, unknown][] = []
+    const removed: [string, unknown][] = []
+    const add = view.dom.addEventListener.bind(view.dom)
+    const remove = view.dom.removeEventListener.bind(view.dom)
+    view.dom.addEventListener = (type: string, listener: EventListenerOrEventListenerObject) => {
+      added.push([type, listener])
+      add(type, listener)
+    }
+    view.dom.removeEventListener = (type: string, listener: EventListenerOrEventListenerObject) => {
+      removed.push([type, listener])
+      remove(type, listener)
+    }
+
+    view.dispatch(view.state.tr.insert(8, view.state.schema.node('card', { title: 'New' })))
+    await nextTick()
+    expect(added.length).toBeGreaterThan(0)
+    view.dispatch(view.state.tr.delete(8, 9))
+    await nextTick()
+
+    expect(removed).toEqual(expect.arrayContaining(added))
+  })
+})
+
 describe("The component's own fields", () => {
   it("keeps the editor's keys out of its fields: Enter in a field does not split a block (FR-VU7)", async () => {
     const page = await editorWith(cardDocument)
@@ -424,6 +499,35 @@ describe("The component's own fields", () => {
       { type: 'paragraph', content: [{ type: 'text', text: 'Be' }] },
       { type: 'paragraph', content: [{ type: 'text', text: 'fore' }] },
     ])
+  })
+
+  it("leaves ProseMirror the selection of the content, and keeps the field's own to the field (FR-VU7)", async () => {
+    // ProseMirror asks each node view, through its view descriptor, about the DOM changes it sees.
+    const page = await editorWith(cardDocument)
+    const element = page.editor.view.nodeDOM(8) as HTMLElement & {
+      pmViewDesc: { ignoreMutation(mutation: { type: string; target: Node }): boolean }
+    }
+    const input = element.querySelector('input') as HTMLInputElement
+    const label = element.querySelector('label') as HTMLLabelElement
+    const asks = (type: string, target: Node) => element.pmViewDesc.ignoreMutation({ type, target })
+
+    expect(asks('selection', input)).toBe(true) // the caret in the field is the field's
+    expect(asks('selection', label)).toBe(false) // around it, ProseMirror reads the selection
+    expect(asks('childList', label)).toBe(true) // Vue's own rendering
+  })
+
+  it("leaves ProseMirror every change inside the node's content (FR-VU7)", async () => {
+    const page = await editorWith(calloutDocument)
+    const element = page.editor.view.nodeDOM(0) as HTMLElement & {
+      pmViewDesc: { ignoreMutation(mutation: { type: string; target: Node }): boolean }
+    }
+    const content = element.querySelector('.callout-text > *') as HTMLElement
+    const button = element.querySelector('button') as HTMLButtonElement
+    const asks = (type: string, target: Node) => element.pmViewDesc.ignoreMutation({ type, target })
+
+    expect(asks('characterData', content.firstChild as Node)).toBe(false)
+    expect(asks('selection', content)).toBe(false)
+    expect(asks('childList', button)).toBe(true)
   })
 
   it('saves a field through setAttrs, as one change of the document (FR-VU7)', async () => {

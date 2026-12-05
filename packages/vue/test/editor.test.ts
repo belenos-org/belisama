@@ -178,6 +178,22 @@ describe('Binding the document with v-model', () => {
     expect(reads).toBeLessThanOrEqual(1)
   })
 
+  it('applies a value it emitted earlier once the host sets it again after another one (FR-VU2, L5)', async () => {
+    // A "revert to saved" button, or the host's own undo, gives back an object emitted before.
+    const page = host(paragraphs('Hello'))
+    typeAtEnd(page.editor, '!')
+    await nextTick()
+    const saved = page.emitted[0] as NodeJSON
+
+    page.model.value = paragraphs('Other')
+    await nextTick()
+    page.model.value = saved
+    await nextTick()
+
+    expect(page.editor.getJSON()).toEqual(paragraphs('Hello!'))
+    expect(page.emitted).toEqual([saved])
+  })
+
   it('replaces nothing for a host copy equal to the current document (L5)', async () => {
     // A store that keeps copies (structuredClone, JSON round trips) does not lose the history.
     const page = host(paragraphs('Hello'))
