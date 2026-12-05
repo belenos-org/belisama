@@ -38,6 +38,7 @@ Traps with ProseMirror:
 - **The DOM exists only from `onMounted`**, and never on a server (Nuxt): `createEditor` goes there, `destroy` in `onBeforeUnmount`.
 - **`createEditor` needs an id** (`mount.id` or `idPrefix`). Vue 3.5's [`useId()`](https://vuejs.org/api/composition-api-helpers.html#useid) gives ids that are the same on the server and in the browser (FR-VU8).
 - **`v-model` on a component** is a `modelValue` prop plus an `update:modelValue` event ([component v-model](https://vuejs.org/guide/components/v-model.html)). When the host gives back the value the component just emitted, the component must recognise it and not call `setJSON`, which would reset the undo history and the selection (FR-VU2). [`watch`](https://vuejs.org/guide/essentials/watchers.html) on the prop is where that decision is taken.
+- **The whole contract.** [ADR 0008, section 9](../decisions/0008-vue-adapter.md#9-amendment-of-2026-12-05-the-editor-components-lifecycle-contract) says what the component does at each moment (prop changes, `KeepAlive`, hot reload, errors at mount…), each case with its test: read it before writing the component.
 - **Options read once.** Some `createEditor` options cannot change after creation; say so in the README (FR-VU3).
 
 ## 2. Reactive state (M3-T5: FR-VU4, FR-VU5)
