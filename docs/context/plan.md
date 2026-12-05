@@ -333,7 +333,7 @@ M2 exits when every criterion above has a green test under both runners, NFR-B1 
 
 ## M3 — specification
 
-**Status: proposed** by the agent on 2026-12-02 at 16:20 CET with [ADR 0008](../decisions/0008-vue-adapter.md), revised at 16:45 after its independent review, when the maintainer started M3 (15:40). The code of `packages/vue` is the maintainer's (AGENTS.md, *Authorship rule*); the criteria say **what** the adapter does, not how he names or writes it, and the names below are only illustrative. Agents write the `core` change, the tooling, the tests he asks for, the end-to-end tests and the reviews.
+**Status: proposed** by the agent on 2026-12-02 at 16:20 CET with [ADR 0008](../decisions/0008-vue-adapter.md), revised at 16:45 after its independent review, when the maintainer started M3 (15:40). The code of `packages/vue` was the maintainer's until 2026-12-05 at 18:09, when he gave it to agents ("Tu codes toi la bibliothèque et non moi … Tu spécifies, écris les tests puis implémente"): from then on agents write M3-T4 to M3-T7 test-first, the tests reading as developer documentation, and the specification is treated as approved by that order (AGENTS.md, *Authorship of `packages/vue`*). The API is fixed in [decisions](decisions.md) (2026-12-05 07:49) and the lifecycle in [ADR 0008, section 9](../decisions/0008-vue-adapter.md#9-amendment-of-2026-12-05-the-editor-components-lifecycle-contract).
 
 ### Goal
 
@@ -374,10 +374,10 @@ Suggestion and dictation controls (M5-T7, after M3); a styled kit or a component
 | M3-T1 | ADR 0008 and this specification, independently reviewed; the maintainer answers ADR 0008's questions 1 and 2 | Agent, then maintainer | — |
 | M3-T2 | `core`: `onUpdate`, test-first, README and changeset — **done** on 2026-12-02 at 17:05 (8 tests in `packages/core/test/update.test.ts`, red before the change: 7 with no call, and `run` after `destroy` threw `TypeError: null is not an object (evaluating 'this.docView.matchesNode')`; now `refused`, and `can` false, after `destroy`); judged at 17:20 (accept with findings: 0 blockers, 0 major, 5 minor, 3 nits; two mutations survived — the dropped dispatch after `destroy` and `menu.select`'s check — now caught; 11 tests) | Agent | M3-T1 (section 4) |
 | M3-T3 | `packages/vue` tooling: manifest, edges, `tsconfig`, build, size entry, coverage, pack consumer, test helper, the demo page's HTML, policy and build flags (ADR 0008, sections 3 and 7); for option B of section 2, the SFC toolchain — **skeleton done** on 2026-12-02 at 16:50 on the branch `m3-vue` (`89d2e55` before its rebase), without `src/` and README: verified green with a temporary placeholder (not committed: a render-function counter, 212 B minified and gzip -9 with the peers left out; 793 tests under Bun and Node; 66 end-to-end); without them, `typecheck` stops at `TS18003: No inputs were found`, and DOC-1, the API report, size and pack need the maintainer's first files. The demo page's tooling waits for his demo code | Agent | M3-T1 (question 1), the maintainer's first file |
-| M3-T4 | The editor component, content and options (FR-VU1 to FR-VU3) | Maintainer | M3-T3 |
-| M3-T5 | Reactive state and commands (FR-VU4, FR-VU5) | Maintainer | M3-T2, M3-T4 |
-| M3-T6 | Slash-menu component (FR-VU6) | Maintainer | M3-T4 |
-| M3-T7 | Vue node views (FR-VU7), the demo page's Vue code (FR-VU9) and the README (NFR-VU3) | Maintainer | M3-T4 |
+| M3-T4 | The editor component, content and options (FR-VU1 to FR-VU3) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T3 |
+| M3-T5 | Reactive state and commands (FR-VU4, FR-VU5) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T2, M3-T4 |
+| M3-T6 | Slash-menu component (FR-VU6) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T4 |
+| M3-T7 | Vue node views (FR-VU7), the demo page's Vue code (FR-VU9) and the README (NFR-VU3) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T4 |
 | M3-T8 | Tests against the adapter under both runners, as the maintainer asks; reviews of each step | Agent | each of M3-T4 to M3-T7 |
 | M3-T9 | End-to-end tests of the adapter (M4-T7); gates; independent judge; M3 report | Agent | M3-T7 |
 | M3-T10 | MC-6 | Maintainer | M3-T9 |

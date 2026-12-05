@@ -61,13 +61,12 @@ The project is pre-alpha. The README describes the intended features. The curren
 12. **Mechanisms, not policies.** belisama never hard-codes a business rule: what may be published, who may accept a suggestion, which embeds are allowed. It provides the hooks.
 13. **Small core.** No central god-object and no hidden global state. Size targets are set in the ADR that follows the M0 spike. Adding a new package requires an ADR.
 
-## Authorship rule for `packages/vue`
+## Authorship of `packages/vue`
 
-The Vue 3 adapter is **written by the maintainer**, Jonathan Mercier, who is learning Vue 3 through it.
+Since 2026-12-05 at 18:09 the Vue 3 adapter is **written by agents**, like the other packages (maintainer's decision: "Tu codes toi la bibliothèque et non moi"). Until then it was reserved to the maintainer, who was learning Vue 3 through it; [docs/context/m3-learning-path.md](docs/context/m3-learning-path.md) stays as an explanation of the adapter's Vue concepts.
 
-- An agent does **not** write code in `packages/vue` unless the maintainer explicitly asks for it in the current conversation.
-- An agent **may** review it, write or run tests against it, explain Vue concepts, and maintain its tooling (build, lint, type-check configuration).
-- An agent may change `packages/core` or `packages/blocks` so that the adapter can be written; it describes such changes to the maintainer rather than writing the adapter side.
+- Its work follows the same workflow as the rest: specification, tests first (written to read as developer documentation), then the code, then an independent judge.
+- The maintainer keeps the decisions listed under *Asking the maintainer a question* and the manual checks (MC-6).
 
 ## Repository layout (target)
 
