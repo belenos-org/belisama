@@ -48,9 +48,9 @@ async function modelWhere(accept: (doc: Json) => boolean): Promise<Json> {
 }
 
 /** Puts the caret at the end of the document's last paragraph, with a click. */
-async function caretAtEnd(): Promise<void> {
+async function caretAtEnd(where: 'center' | 'end' = 'center'): Promise<void> {
   await page.evaluate(
-    "document.querySelector('.belisama-editor > p:last-child').scrollIntoView({ block: 'center' })",
+    `document.querySelector('.belisama-editor > p:last-child').scrollIntoView({ block: '${where}' })`,
   )
   await page.click(await page.centre('.belisama-editor > p:last-child'))
   await page.waitFor("document.activeElement?.classList.contains('belisama-editor')")
@@ -95,7 +95,7 @@ describe('The Vue demo (FR-VU9)', () => {
     const mapping = await page.evaluate<{
       controls: boolean
       active: boolean
-      below: boolean
+      beside: boolean
     }>(`(() => {
       const area = document.querySelector('.belisama-editor')
       const listbox = document.querySelector('[role=listbox]')
@@ -104,10 +104,13 @@ describe('The Vue demo (FR-VU9)', () => {
       return {
         controls: document.getElementById(area.getAttribute('aria-controls')) === listbox,
         active: active?.getAttribute('aria-selected') === 'true' && listbox.contains(active),
-        below: listbox.getBoundingClientRect().top >= caret.bottom,
+        // under the slash, or above it when there is no room below
+        beside:
+          listbox.getBoundingClientRect().top >= caret.bottom ||
+          listbox.closest('.menu-layer').getBoundingClientRect().bottom <= caret.top,
       }
     })()`)
-    expect(mapping).toEqual({ controls: true, active: true, below: true })
+    expect(mapping).toEqual({ controls: true, active: true, beside: true })
 
     await page.type('quote')
     await page.press('Enter')
@@ -153,5 +156,62 @@ describe('The Vue demo (FR-VU9)', () => {
       tone: 'plain',
     })
     expect(doc.content?.length).toBe(blocks) // Enter in the field split nothing
+  })
+
+  it('keeps the toolbar one Tab stop away, and the focus on a button that becomes unavailable', async () => {
+    await caretAtEnd()
+    await page.press('Tab', ['Shift']) // from the editor back to the toolbar, at load
+    await page.waitFor("document.activeElement?.closest('[role=toolbar]') !== null")
+
+    await page.press('Home')
+    for (let i = 0; i < 5; i++) await page.press('ArrowRight')
+    await page.waitFor("document.activeElement?.textContent === 'Heading 2'")
+    await page.press('Enter') // the last paragraph becomes a heading 2, which it cannot become again
+    await modelWhere((d) => d.content?.at(-1)?.type === 'heading')
+
+    await page.waitFor("document.activeElement?.getAttribute('aria-disabled') === 'true'")
+    expect(await page.evaluate('document.activeElement.textContent')).toBe('Heading 2')
+    await page.press('Enter') // does nothing, and the focus stays
+    expect(await page.evaluate('document.activeElement.textContent')).toBe('Heading 2')
+  })
+
+  it("refuses an empty title in the node view's field, says why, and keeps the saved one", async () => {
+    await page.click(await page.centre('.vue-test-block input'))
+    await page.waitFor("document.activeElement === document.querySelector('.vue-test-block input')")
+    await page.press('a', ['Control'])
+    await page.press('Backspace')
+    await page.press('Tab')
+
+    const error = await page.waitFor<{ text: string; invalid: string }>(`(() => {
+      const input = document.querySelector('.vue-test-block input')
+      const error = document.getElementById(input.getAttribute('aria-describedby') ?? '')
+      return error && { text: error.textContent, invalid: input.getAttribute('aria-invalid') }
+    })()`)
+    expect(error).toEqual({ text: 'A title is required.', invalid: 'true' })
+    const block = (await model()).content?.find((node) => node.type === 'test_block')
+    expect(block?.attrs?.title).toBe('A block of the host, shown by Vue')
+  })
+
+  it('keeps the slash menu inside a narrow screen, above the caret when there is no room below', async () => {
+    await page.viewport(360, 800, { mobile: true, touch: true })
+    await page.open('vue/index.html')
+    await page.waitFor("document.querySelector('.belisama-editor .vue-test-block input') !== null")
+    await caretAtEnd('end')
+    await page.type('Words that push the slash to the right /')
+    await page.waitFor("document.querySelector('[role=listbox]') !== null")
+    await page.evaluate(
+      'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))',
+    )
+
+    const placed = await page.evaluate<Record<string, boolean>>(`(() => {
+      const panel = document.querySelector('.menu-layer').getBoundingClientRect()
+      return {
+        inBody: document.querySelector('.menu-layer').parentElement === document.body,
+        inside: panel.left >= 0 && panel.right <= window.innerWidth,
+        noSideways: document.documentElement.scrollWidth <= window.innerWidth,
+        visible: panel.top >= 0 && panel.bottom <= window.innerHeight,
+      }
+    })()`)
+    expect(placed).toEqual({ inBody: true, inside: true, noSideways: true, visible: true })
   })
 })

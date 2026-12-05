@@ -10,6 +10,7 @@ import {
   BelisamaEditor,
   BelisamaSlashMenu,
   type EditorStateHandle,
+  type SlashMenuHandle,
   type ToolbarState,
   toolbarState,
   useEditorState,
@@ -26,6 +27,7 @@ import {
   ref,
   shallowRef,
   Teleport,
+  watch,
 } from 'vue'
 import { fakeEmbedPicker, fakeImagePicker, placeholderPolicy, samples } from '../media.ts'
 import { sampleBlock } from '../sample-block.ts'
@@ -159,17 +161,60 @@ const Toolbar = defineComponent({
               type: 'button',
               class: 'button',
               tabindex: index === current.value ? 0 : -1,
-              disabled: !state?.can[key],
+              // aria-disabled, not disabled: a button that becomes unavailable keeps the focus,
+              // and the toolbar keeps its Tab stop (as in the DOM demo, organisms.ts).
+              'aria-disabled': state?.can[key] ? undefined : 'true',
               'aria-pressed': pressed && state ? String(pressed(state)) : undefined,
               onFocus: () => (current.value = index),
               onMousedown: (event: MouseEvent) => event.preventDefault(), // the editor keeps the focus
-              onClick: () => props.toolbar.run(name, ...args),
+              onClick: () => {
+                if (props.toolbar.state.value?.can[key]) props.toolbar.run(name, ...args)
+              },
             },
             label,
           )
         }),
       )
     }
+  },
+})
+
+/**
+ * The slash menu under the `/`, or above it when there is no room below, kept inside the viewport
+ * (as the DOM demo's, organisms.ts): placed once Vue has rendered it, from its measured size.
+ */
+const MenuLayer = defineComponent({
+  name: 'DemoMenuLayer',
+  props: { menu: { type: Object as PropType<SlashMenuHandle>, required: true } },
+  setup(props) {
+    const layer = shallowRef<HTMLElement>()
+    watch(
+      () => [props.menu.anchor.value, props.menu.state.value],
+      () => {
+        const element = layer.value
+        const caret = props.menu.anchor.value
+        if (!element || !caret) return
+        const { offsetWidth: width, offsetHeight: height } = element
+        const below = caret.bottom + 4 + height <= window.innerHeight || caret.top - 4 - height < 0
+        const top = below ? caret.bottom + 4 : caret.top - 4 - height
+        const left = Math.max(8, Math.min(caret.left, window.innerWidth - width - 8))
+        element.style.top = `${top + window.scrollY}px`
+        element.style.left = `${left + window.scrollX}px`
+      },
+      { flush: 'post' },
+    )
+    return () =>
+      props.menu.anchor.value
+        ? h('div', { class: 'menu-layer', ref: layer }, [
+            h('div', { class: 'menu-panel' }, [
+              h(
+                BelisamaSlashMenu,
+                { menu: props.menu },
+                { empty: () => h('p', { class: 'menu-empty' }, 'No result') },
+              ),
+            ]),
+          ])
+        : null
   },
 })
 
@@ -207,29 +252,7 @@ const Page = defineComponent({
           options,
         }),
       ),
-      h(Teleport, { to: 'body' }, [
-        menu.anchor.value
-          ? h(
-              'div',
-              {
-                class: 'menu-layer',
-                style: {
-                  top: `${menu.anchor.value.bottom + 4 + window.scrollY}px`,
-                  left: `${Math.max(8, menu.anchor.value.left) + window.scrollX}px`,
-                },
-              },
-              [
-                h('div', { class: 'menu-panel' }, [
-                  h(
-                    BelisamaSlashMenu,
-                    { menu },
-                    { empty: () => h('p', { class: 'menu-empty' }, 'No result') },
-                  ),
-                ]),
-              ],
-            )
-          : null,
-      ]),
+      h(Teleport, { to: 'body' }, [h(MenuLayer, { menu })]),
       h('section', { class: 'outputs' }, [
         h('details', [
           h('summary', 'Document (v-model, JSON)'),

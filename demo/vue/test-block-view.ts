@@ -20,9 +20,17 @@ export const TestBlockView = defineComponent({
     const tones = inject(tonesKey, [])
     const id = useId()
     const error = ref('')
-    const save = (attrs: Record<string, unknown>) => {
-      const outcome = props.setAttrs(attrs)
-      error.value = outcome === 'refused' ? 'A title is required.' : ''
+    // The title being typed, kept while it differs from the node's: a re-render (the node
+    // selected, a change elsewhere) must not overwrite what the writer is typing.
+    const draft = ref<string | null>(null)
+    const saveTitle = (title: string) => {
+      if (title.trim() === '') {
+        error.value = 'A title is required.' // sample-block's validator would refuse it too
+        return
+      }
+      error.value = ''
+      draft.value = null
+      props.setAttrs({ title })
     }
     return () =>
       h(
@@ -39,10 +47,11 @@ export const TestBlockView = defineComponent({
           h('input', {
             id: `${id}-title`,
             class: 'input',
-            value: String(props.node.attrs.title),
+            value: draft.value ?? String(props.node.attrs.title),
             'aria-invalid': error.value ? 'true' : undefined,
             'aria-describedby': error.value ? `${id}-error` : undefined,
-            onChange: (event: Event) => save({ title: (event.target as HTMLInputElement).value }),
+            onInput: (event: Event) => (draft.value = (event.target as HTMLInputElement).value),
+            onChange: (event: Event) => saveTitle((event.target as HTMLInputElement).value),
           }),
           h('label', { class: 'label', for: `${id}-tone` }, 'Tone'),
           h(
@@ -51,7 +60,8 @@ export const TestBlockView = defineComponent({
               id: `${id}-tone`,
               class: 'input',
               value: String(props.node.attrs.tone),
-              onChange: (event: Event) => save({ tone: (event.target as HTMLSelectElement).value }),
+              onChange: (event: Event) =>
+                props.setAttrs({ tone: (event.target as HTMLSelectElement).value }),
             },
             tones.map(([value, label]) => h('option', { value }, label)),
           ),
