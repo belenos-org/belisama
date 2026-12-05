@@ -196,6 +196,38 @@ MC-8 checks lot 3 of M6 ([ADR 0010](../decisions/0010-new-blocks.md), section 8)
 10. In Chrome DevTools device mode at 360 × 800: scroll the page.
     - Expected: the page does not scroll sideways; a wide table scrolls inside its frame.
 
+## MC-6
+
+MC-6 is MC-2's slash-menu steps and MC-3's block steps once more, on the **Vue demo**, by keyboard and with Orca, in Chromium ([plan, M3](../context/plan.md#m3--specification)). It checks that `@belisama/vue` keeps what the DOM demo already passed: the menu's ARIA mapping and speech, the focus, and the blocks' fields, now rendered by Vue (the slash menu by `BelisamaSlashMenu`, the test block by a Vue node view). Anything that differs from the DOM demo is a finding against the adapter.
+
+Build and serve as in [Setup](#setup), then open **http://127.0.0.1:8000/vue/**. Start Orca before Chromium. Use the AZERTY layout. About 15 minutes. `e2e/demo-vue.e2e.ts` pre-checks what a machine can: the v-model, a dead-key composition, the menu's mapping and placement at 360 × 800, the toolbar's Tab stop and focus, the test block's field and its error.
+
+**A. Slash menu** (MC-2's steps; Chromium, keyboard only, then again with Orca)
+
+1. Put the caret at the end of the last paragraph and type `/`.
+   - Expected: the menu opens beside the `/` (below it, or above it near the bottom of the window), inside the window; Orca says *Insert menu, N results* once.
+2. Type `head`, then ArrowDown twice, then ArrowUp.
+   - Expected: the list filters to the headings; each arrow announces the option alone (not the list's name and size again); the highlighted option follows the keys.
+3. Press Enter.
+   - Expected: the block becomes a heading; the menu closes (*Menu closed*); the caret stays in the text; Ctrl+Z brings `/head` back.
+4. Type `/`, then `ti`, then Escape; then type `/` with dead keys in the query (`/tê`).
+   - Expected: Escape closes the menu and leaves `/ti`; the composed character filters the list, with no doubled or lost character.
+5. In DevTools device mode at 360 × 800 with touch: type `/` at the end of a long line, then tap an option.
+   - Expected: the menu stays inside the screen, no sideways scroll; the tap inserts the block and the keyboard focus stays in the editor.
+
+**B. Blocks** (MC-3's steps; Chromium, keyboard only, then with Orca)
+
+1. Type `/image`, Enter, choose a picture in the fake picker with the keyboard, insert it; then `/gallery` with two pictures.
+   - Expected: the picker opens with the focus inside it; the figure and the gallery are inserted; Orca announces the image's alternative text and *Image gallery*.
+2. Reach a figure's alternative-text and credit fields with the keyboard, change them, leave them; press Enter at the end of a caption.
+   - Expected: as in the DOM demo (MC-3 steps 2 and 3); the fields are announced with their labels.
+3. Reach the **Test block (Vue)** with the arrow keys, then its Title field with Tab; type, then Tab to Tone and change it; empty the title and press Tab.
+   - Expected: Orca announces the group *Test block (Vue)*, then *Title*, edit, and *Tone*, combo box; Enter in the title does not split the document; a changed title or tone is kept (the JSON panel shows it); an empty title is refused with *A title is required.*, announced with the field, and the previous title stays saved.
+4. From the Test block's fields, go back to the text (Shift+Tab to the toolbar, then Tab into the editor).
+   - Expected: the focus is never lost (never on the page itself); the toolbar is one Tab stop, its arrows move between buttons, an unavailable button says *dimmed* or *unavailable* and keeps the focus.
+5. With the caret in a paragraph just above the Test block, type `/test`, Enter (a new Test block is inserted where the caret is).
+   - Expected: the caret is not lost when the new block appears (the adapter moves the block's content element once, on creation: bead `belisama-tn4.12`).
+
 ## Evidence
 
 Fill one row per check and part; "notes" holds any finding (it is fixed in `core`, `blocks`, `ai` or the demo first, test-first, then the step is run again). A message to the agent with the same information is enough: the agent records it here.
@@ -234,3 +266,4 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 | 2026-12-04 | MC-8 A (code block) | Chromium; Firefox for the starred steps | desktop window | French AZERTY; Orca | pass | Reported by the maintainer on 2026-12-04 at 16:33 ("MC4, MC5, MC8 ok"); recorded by the agent |
 | 2026-12-04 | MC-8 B (task list) | Chromium; Firefox for the starred steps | desktop window | French AZERTY; Orca | pass | Reported by the maintainer on 2026-12-04 at 16:33 ("MC4, MC5, MC8 ok"); recorded by the agent |
 | 2026-12-04 | MC-8 C (table) | Chromium; Firefox for the starred steps | desktop window, 360 × 800 for step 10 | French AZERTY; Orca | pass | Reported by the maintainer on 2026-12-04 at 16:33 ("MC4, MC5, MC8 ok"); recorded by the agent. MC-8 complete |
+| | MC-6 A and B (Vue demo, keyboard and Orca) | Chromium | desktop window, 360 × 800 | AZERTY, dead keys; Orca | | |
