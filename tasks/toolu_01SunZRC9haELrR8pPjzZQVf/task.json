@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01SunZRC9haELrR8pPjzZQVf",
+  "agent_id": "a359922b11903b5d1",
+  "subagent_type": "general-purpose",
+  "task_description": "Independent judge of M3-T4",
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 80998,
+    "cache_read_tokens": 1103693,
+    "output_tokens": 12751,
+    "api_call_count": 18
+  },
+  "started_at": "2026-12-05T18:13:43.693764824+01:00",
+  "completed_at": "2026-12-05T18:15:59.14675044+01:00"
+}
