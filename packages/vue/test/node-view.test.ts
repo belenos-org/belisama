@@ -184,6 +184,33 @@ describe('Registering a Vue component as a node view', () => {
     expect(roots[0]?.querySelector('.belisama-editor')).not.toBeNull()
   })
 
+  it('gives a component only the props it declares: the others never become attributes (FR-VU7)', async () => {
+    const Title = defineComponent({
+      props: { node: nodeViewProps.node },
+      setup: (props) => () => h('p', { class: 'title' }, String(props.node.attrs.title)),
+    })
+    const page = host(cardDocument, { extensions: [card], nodeViews: { card: vueNodeView(Title) } })
+    await nextTick()
+
+    const title = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('.title')
+    expect(title?.textContent).toBe('Sunflowers')
+    expect(title?.getAttributeNames()).toEqual(['class'])
+  })
+
+  it("keeps the host's own id on the root element (FR-VU7, L2)", async () => {
+    const Page = defineComponent({
+      setup: () => () =>
+        h(BelisamaEditor, {
+          id: 'article',
+          modelValue: calloutDocument,
+          options: { extensions: [callout] },
+        }),
+    })
+    const mounted = track(mount(Page))
+
+    expect(mounted.element.firstElementChild?.id).toBe('article')
+  })
+
   it('leaves a plain node-view factory as it is (FR-VU7)', async () => {
     const page = host(cardDocument, {
       extensions: [card],
@@ -226,6 +253,27 @@ describe("Following the node's changes", () => {
     select(page.editor, { type: 'text', anchor: 1, head: 1 })
     await nextTick()
     expect(seen.cards.at(-1)?.selected).toBe(false)
+    expect(
+      (page.editor.view.nodeDOM(8) as HTMLElement).classList.contains('ProseMirror-selectednode'),
+    ).toBe(false)
+  })
+
+  it("makes a new node view when the node's type changes (FR-VU7)", async () => {
+    const page = await editorWith(calloutDocument)
+    const { view } = page.editor
+    const element = view.nodeDOM(0)
+
+    view.dispatch(
+      view.state.tr.replaceWith(
+        0,
+        view.state.doc.content.size,
+        view.state.schema.nodes.card?.create({ title: 'Was a callout' }) ?? [],
+      ),
+    )
+    await nextTick()
+
+    expect(view.nodeDOM(0)).not.toBe(element)
+    expect((view.nodeDOM(0) as HTMLElement).querySelector('input')?.value).toBe('Was a callout')
   })
 
   it('unmounts the component when its node is deleted (FR-VU7)', async () => {
@@ -296,6 +344,34 @@ describe("The node's content", () => {
   })
 })
 
+describe('When a composition ends without compositionend', () => {
+  // ProseMirror also ends a composition on a key pressed outside it, a click or a tap.
+  for (const [exit, event] of [
+    [
+      'a key',
+      () =>
+        new testWindow.KeyboardEvent('keydown', { key: 'a', bubbles: true, isComposing: false }),
+    ],
+    ['a click', () => new testWindow.MouseEvent('mousedown', { bubbles: true })],
+  ] as const) {
+    it(`catches up with the latest node after ${exit} ends it (FR-VU7)`, async () => {
+      const page = await editorWith(calloutDocument)
+      const { view } = page.editor
+      compose(page.editor, 'compositionstart')
+      view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { tone: 'warning' }))
+      await nextTick()
+      expect(seen.callouts.at(-1)?.node.attrs.tone).toBe('info')
+
+      view.dom.dispatchEvent(event() as unknown as Event)
+      await Promise.resolve()
+      await nextTick()
+
+      expect(view.composing).toBe(false)
+      expect(seen.callouts.at(-1)?.node.attrs.tone).toBe('warning')
+    })
+  }
+})
+
 describe("The component's own fields", () => {
   it("keeps the editor's keys out of its fields: Enter in a field does not split a block (FR-VU7)", async () => {
     const page = await editorWith(cardDocument)
@@ -311,6 +387,25 @@ describe("The component's own fields", () => {
     input.dispatchEvent(event as unknown as Event)
 
     expect(page.editor.getJSON()).toEqual(cardDocument)
+  })
+
+  it("leaves the editor its keys outside the fields, also on an atom's element (FR-VU7)", async () => {
+    const page = await editorWith(cardDocument)
+    const label = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('label')
+    if (!label) throw new Error('no label')
+    select(page.editor, { type: 'text', anchor: 3, head: 3 })
+
+    const event = new testWindow.KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    label.dispatchEvent(event as unknown as Event)
+
+    expect(page.editor.getJSON().content?.slice(0, 2)).toEqual([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Be' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'fore' }] },
+    ])
   })
 
   it('saves a field through setAttrs, as one change of the document (FR-VU7)', async () => {

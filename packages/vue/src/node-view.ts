@@ -63,7 +63,18 @@ export type NodeViewEntry = {
   readonly setAttrs: NodeViewProps['setAttrs']
 }
 
-const FIELDS = 'input, textarea, select, button, [contenteditable]'
+// ProseMirror sets contenteditable="false" on an atom's element: that is not a field.
+const FIELDS = 'input, textarea, select, button, [contenteditable]:not([contenteditable="false"])'
+// The events after which ProseMirror may have ended a composition: core's own list
+// (COMPOSITION_EXITS in packages/core/src/composition.ts), which its public entry does not export.
+const COMPOSITION_EXITS = [
+  'compositionend',
+  'keydown',
+  'beforeinput',
+  'mousedown',
+  'touchstart',
+  'contextmenu',
+] as const
 let keys = 0
 
 /**
@@ -100,8 +111,11 @@ function factory(
       node.value = pending
       pending = undefined
     }
-    const onCompositionEnd = () => queueMicrotask(flush)
-    view.dom.addEventListener('compositionend', onCompositionEnd)
+    // A composition may end without compositionend (a key, a click): flush after each way out.
+    const onExit = () => {
+      if (pending !== undefined) queueMicrotask(flush)
+    }
+    for (const type of COMPOSITION_EXITS) view.dom.addEventListener(type, onExit)
     const entry: NodeViewEntry = {
       key: keys++,
       target: dom,
@@ -156,7 +170,7 @@ function factory(
           ? field(mutation.target)
           : !contentDOM?.contains(mutation.target),
       destroy: () => {
-        view.dom.removeEventListener('compositionend', onCompositionEnd)
+        for (const type of COMPOSITION_EXITS) view.dom.removeEventListener(type, onExit)
         entries.value = entries.value.filter((other) => other !== entry)
       },
     }
@@ -171,18 +185,32 @@ export const NodeViewHost = defineComponent({
   props: { entry: { type: Object as PropType<NodeViewEntry>, required: true } },
   setup(props) {
     provide(contentKey, props.entry.content)
+    const declared = declaredProps(props.entry.component)
     return () => {
       const { entry } = props
-      return h(entry.component, {
+      const all: Record<string, unknown> = {
         node: entry.node.value,
         selected: entry.selected.value,
         getPos: entry.getPos,
         run: entry.run,
         setAttrs: entry.setAttrs,
-      })
+      }
+      // Only the props the component declares: the others would fall through as attributes.
+      return h(entry.component, declared ? pick(all, declared) : all)
     }
   },
 })
+
+/** The props `component` declares, or `undefined` when it declares none (a functional one). */
+function declaredProps(component: Component): ReadonlySet<string> | undefined {
+  const props = (component as { props?: unknown }).props
+  if (Array.isArray(props)) return new Set(props.map(String))
+  if (props && typeof props === 'object') return new Set(Object.keys(props))
+  return undefined
+}
+
+const pick = (all: Record<string, unknown>, names: ReadonlySet<string>) =>
+  Object.fromEntries(Object.entries(all).filter(([name]) => names.has(name)))
 
 /**
  * Where a node view's component puts the node's content: an element into which the content

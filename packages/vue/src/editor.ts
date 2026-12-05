@@ -67,7 +67,7 @@ export const BelisamaEditor = defineComponent({
     destroy: () => true,
   },
   setup(props, { attrs, emit }) {
-    const id = useId() // L1: the same on the server and in the browser
+    const id = useId() // L1: the same on the server and in the browser, unless the host gives one
     const element = shallowRef<HTMLElement>()
     // The Vue node views ProseMirror keeps, each rendered into its element (section 12).
     const nodeViews = shallowRef<readonly NodeViewEntry[]>([])
@@ -177,7 +177,7 @@ export const BelisamaEditor = defineComponent({
     // L2: no Vue children; ProseMirror owns everything inside the element. The node views'
     // components are the component's children in Vue's tree, rendered into their elements.
     return () => [
-      h('div', { ...attrs, key: 'editor', ref: element, id }),
+      h('div', { id, ...attrs, key: 'editor', ref: element }),
       ...nodeViews.value.map((entry) =>
         h(Teleport, { key: entry.key, to: entry.target }, [h(NodeViewHost, { entry })]),
       ),
