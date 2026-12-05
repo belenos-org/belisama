@@ -47,10 +47,9 @@ export const BelisamaEditor = defineComponent({
     // L1: outside Vue's reactivity, which would wrap ProseMirror's objects in proxies.
     let editor: Editor | undefined
     let emitted: NodeJSON | undefined
-    // L5: host values that core queued during a composition, and the last one, which the
-    // document will hold once they are applied.
-    let waiting = 0
-    let requested: NodeJSON | undefined
+    // L5: the last host value that core queued during a composition, until the document holds
+    // it. Only then do the editor's own changes reach the host again.
+    let waiting: NodeJSON | undefined
     // L1: the host's own objects, not Vue's proxies of them (a host may keep options in a ref).
     const options = (): BelisamaEditorOptions => toRaw(props.options) ?? {}
 
@@ -69,13 +68,17 @@ export const BelisamaEditor = defineComponent({
           options().onChange?.(current)
           // A change made while a host value waits is replaced by it at the composition's end:
           // emitting it would leave the host with a document the writer no longer sees.
-          if (waiting > 0) return
+          if (waiting !== undefined) return
           emitted = current.getJSON()
           emit('update:modelValue', emitted)
         },
         onUpdate: (current) => options().onUpdate?.(current),
         onSettled: (settled) => {
-          if (settled.name === 'setJSON' && waiting > 0) waiting--
+          // A queued setJSON ran: the component's own (once the document holds the waiting value)
+          // or the host's, called on the editor directly (then the component's still waits).
+          if (settled.name === 'setJSON' && waiting !== undefined) {
+            if (editor && sameJSON(editor.getJSON(), waiting)) waiting = undefined
+          }
           options().onSettled?.(settled)
         },
         onMenu: (state) => options().onMenu?.(state),
@@ -94,12 +97,10 @@ export const BelisamaEditor = defineComponent({
       (value) => {
         if (!editor || value === undefined) return
         const raw = toRaw(value)
-        if (raw === emitted) return
-        if (sameJSON(raw, waiting > 0 ? requested : editor.getJSON())) return
-        if (editor.setJSON(raw) === 'queued') {
-          waiting++
-          requested = raw
-        }
+        // Its own value is the current document, unless a host value waits to replace it.
+        if (waiting === undefined && raw === emitted) return
+        if (sameJSON(raw, waiting ?? editor.getJSON())) return
+        if (editor.setJSON(raw) === 'queued') waiting = raw
       },
     )
 

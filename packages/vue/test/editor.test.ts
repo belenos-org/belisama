@@ -185,12 +185,14 @@ describe('Binding the document with v-model', () => {
 
   it('ignores an undefined modelValue after mount (L5)', async () => {
     const page = host(paragraphs('Hello'))
+    typeAtEnd(page.editor, '!') // something was emitted: undefined is not the emitted value
+    await nextTick()
 
     page.model.value = undefined as unknown as NodeJSON
     await nextTick()
 
-    expect(page.editor.getJSON()).toEqual(paragraphs('Hello'))
-    expect(page.emitted).toEqual([])
+    expect(page.editor.getJSON()).toEqual(paragraphs('Hello!'))
+    expect(page.emitted).toEqual([paragraphs('Hello!')])
   })
 
   it('keeps the host model equal to the editor when the writer composes while a host value waits (FR-VU2)', async () => {
@@ -225,6 +227,57 @@ describe('Binding the document with v-model', () => {
     await nextTick()
 
     expect(page.editor.getJSON()).toEqual(paragraphs('Hello'))
+    expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+  })
+
+  it('applies the emitted value set back during a composition after one that waits (FR-VU2, L5)', async () => {
+    // The host keeps the last emitted value, sets another, then cancels with the kept one.
+    const page = host(paragraphs('Hello'))
+    typeAtEnd(page.editor, '!')
+    await nextTick()
+    const kept = page.model.value
+    compose(page.editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+
+    page.model.value = kept
+    await nextTick()
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+
+    expect(page.editor.getJSON()).toEqual(paragraphs('Hello!'))
+    expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+  })
+
+  it('emits changes again once the waiting host value is applied (FR-VU2)', async () => {
+    const page = host(paragraphs('Hello'))
+    compose(page.editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+
+    typeAtEnd(page.editor, '!')
+    await nextTick()
+
+    expect(page.emitted).toEqual([paragraphs('Later!')])
+  })
+
+  it("is not misled by the host's own setJSON queued beside a v-model value (FR-VU2)", async () => {
+    // A host that also calls editor.setJSON and editor.run during a composition.
+    const page = host(paragraphs('Hello'))
+    compose(page.editor, 'compositionstart')
+    expect(page.editor.setJSON(paragraphs('Other'))).toBe('queued')
+    expect(page.editor.run('toggleBlockquote')).toBe('queued')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+
     expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
   })
 
