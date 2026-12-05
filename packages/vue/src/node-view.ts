@@ -5,6 +5,7 @@
 import type { NodeViewContext, NodeViewFactory, Outcome } from '@belisama/core'
 import {
   type Component,
+  camelize,
   defineComponent,
   h,
   type InjectionKey,
@@ -201,12 +202,31 @@ export const NodeViewHost = defineComponent({
   },
 })
 
-/** The props `component` declares, or `undefined` when it declares none (a functional one). */
+/**
+ * The props `component` declares, camel-cased as Vue normalises them, its `extends` and `mixins`
+ * included; `undefined` when it declares none (a functional component takes every prop).
+ */
 function declaredProps(component: Component): ReadonlySet<string> | undefined {
-  const props = (component as { props?: unknown }).props
-  if (Array.isArray(props)) return new Set(props.map(String))
-  if (props && typeof props === 'object') return new Set(Object.keys(props))
-  return undefined
+  const names = new Set<string>()
+  const visit = (options: unknown) => {
+    if (!options || typeof options !== 'object') return
+    const {
+      props,
+      extends: base,
+      mixins,
+    } = options as {
+      props?: unknown
+      extends?: unknown
+      mixins?: unknown
+    }
+    if (Array.isArray(props)) for (const name of props) names.add(camelize(String(name)))
+    else if (props && typeof props === 'object')
+      for (const name of Object.keys(props)) names.add(camelize(name))
+    visit(base)
+    if (Array.isArray(mixins)) for (const mixin of mixins) visit(mixin)
+  }
+  visit(component)
+  return names.size > 0 ? names : undefined
 }
 
 const pick = (all: Record<string, unknown>, names: ReadonlySet<string>) =>

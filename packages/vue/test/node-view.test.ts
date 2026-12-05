@@ -197,6 +197,24 @@ describe('Registering a Vue component as a node view', () => {
     expect(title?.getAttributeNames()).toEqual(['class'])
   })
 
+  it('reads props declared in kebab case or inherited through extends (FR-VU7)', async () => {
+    const Base = defineComponent({ props: { node: nodeViewProps.node } })
+    const Saver = defineComponent({
+      extends: Base,
+      props: ['set-attrs'],
+      setup: (props) => () => {
+        const { setAttrs, node } = props as Record<string, unknown> // Vue camel-cases 'set-attrs'
+        return h('p', { class: 'saver' }, `${typeof setAttrs} ${typeof node}`)
+      },
+    })
+    const page = host(cardDocument, { extensions: [card], nodeViews: { card: vueNodeView(Saver) } })
+    await nextTick()
+
+    expect((page.editor.view.nodeDOM(8) as HTMLElement).querySelector('.saver')?.textContent).toBe(
+      'function object',
+    )
+  })
+
   it("keeps the host's own id on the root element (FR-VU7, L2)", async () => {
     const Page = defineComponent({
       setup: () => () =>
