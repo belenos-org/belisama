@@ -4,10 +4,7 @@ The agent wrote this report on 2026-12-05 (M3-T9) for the maintainer.
 
 **Agent side: done.** Agents wrote `@belisama/vue` test-first since 2026-12-05 at 18:09, by the maintainer's decision. Its unit tests are green under Bun and Node (FR-VU1 to FR-VU8). The Vue demo page has green end-to-end tests in Chromium (FR-VU9, and M4-T7's Vue part). NFR-VU1 to NFR-VU3 hold. An independent judge accepted M3 as a whole with findings, all answered below.
 
-**Before M3 exits:**
-- **MC-6** (M3-T10): the maintainer's manual check.
-
-> **Report accepted by the maintainer on 2026-12-05 at 23:52** ("J'accepte le rapport M3"). M3 exits once MC-6 is recorded.
+> **Report accepted by the maintainer on 2026-12-05 at 23:52** ("J'accepte le rapport M3"). **MC-6 passed**, reported at 23:55 ("check manuel fait tout es ok") and recorded in [manual-checks.md](manual-checks.md#evidence). **M3 exits.**
 
 ## Outcome
 
@@ -205,5 +202,5 @@ On `m3-vue`, with the hashes after the DCO rewrite.
 
 ## What remains for the maintainer
 
-1. **MC-6** (M3-T10): MC-2's slash-menu steps and MC-3's block steps on the Vue demo, by keyboard and with Orca, in Chromium. The procedure is in [manual-checks.md](manual-checks.md#mc-6).
-2. ~~**Acceptance of this report**~~ — accepted on 2026-12-05 at 23:52; his veto on the decisions above stays open. M3 exits once MC-6 is recorded.
+1. ~~**MC-6**~~ — passed on 2026-12-05 at 23:55 (M3-T10): MC-2's slash-menu steps and MC-3's block steps on the Vue demo, by keyboard and with Orca, in Chromium. The procedure is in [manual-checks.md](manual-checks.md#mc-6).
+2. ~~**Acceptance of this report**~~ — accepted on 2026-12-05 at 23:52; his veto on the decisions above stays open. M3 has exited.

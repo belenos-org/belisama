@@ -266,4 +266,5 @@ Workstation: OS and version Fedora 44 (GNOME, Wayland), Chromium version 157, Fi
 | 2026-12-04 | MC-8 A (code block) | Chromium; Firefox for the starred steps | desktop window | French AZERTY; Orca | pass | Reported by the maintainer on 2026-12-04 at 16:33 ("MC4, MC5, MC8 ok"); recorded by the agent |
 | 2026-12-04 | MC-8 B (task list) | Chromium; Firefox for the starred steps | desktop window | French AZERTY; Orca | pass | Reported by the maintainer on 2026-12-04 at 16:33 ("MC4, MC5, MC8 ok"); recorded by the agent |
 | 2026-12-04 | MC-8 C (table) | Chromium; Firefox for the starred steps | desktop window, 360 × 800 for step 10 | French AZERTY; Orca | pass | Reported by the maintainer on 2026-12-04 at 16:33 ("MC4, MC5, MC8 ok"); recorded by the agent. MC-8 complete |
-| | MC-6 A and B (Vue demo, keyboard and Orca) | Chromium | desktop window, 360 × 800 | AZERTY, dead keys; Orca | | |
+| 2026-12-05 | MC-6 A (slash menu on the Vue demo) | Chromium | desktop window, 360 × 800 | AZERTY, dead keys; Orca | pass | Reported by the maintainer on 2026-12-05 at 23:55 ("check manuel fait tout es ok"); recorded by the agent |
+| 2026-12-05 | MC-6 B (blocks on the Vue demo) | Chromium | desktop window, 360 × 800 | AZERTY, dead keys; Orca | pass | Reported by the maintainer on 2026-12-05 at 23:55 ("check manuel fait tout es ok"); recorded by the agent. MC-6 complete |

@@ -380,7 +380,7 @@ Suggestion and dictation controls (M5-T7, after M3); a styled kit or a component
 | M3-T7 | Vue node views (FR-VU7), the demo page's Vue code (FR-VU9) and the README (NFR-VU3) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T4 |
 | M3-T8 | Tests against the adapter under both runners, as the maintainer asks; reviews of each step. Since agents write the adapter (2026-12-05 18:09), the reviews are the independent judges of M3-T4 to M3-T7; M3-T8 adds L10 and L12's tests and NFR-VU2's thresholds (done 2026-12-05) | Agent | each of M3-T4 to M3-T7 |
 | M3-T9 | End-to-end tests of the adapter (M4-T7); gates; independent judge; M3 report — **done** on 2026-12-05 ([M3 report](../reports/m3-report.md)): 12 end-to-end tests, judge accept with findings, all answered; two unsigned commits re-signed by an approved history rewrite | Agent | M3-T7 |
-| M3-T10 | MC-6 | Maintainer | M3-T9 |
+| M3-T10 | MC-6 — **passed** on 2026-12-05 at 23:55 (maintainer); M3 exits | Maintainer | M3-T9 |
 
 M3 exits when FR-VU1 to FR-VU8 have green tests under both runners (FR-VU3's documentation part reviewed), FR-VU9 has green end-to-end tests, NFR-VU1 to NFR-VU3 hold, MC-6 is recorded and the maintainer accepts the M3 report.
 
