@@ -6,7 +6,8 @@ The agent wrote this report on 2026-12-05 (M3-T9) for the maintainer.
 
 **Before M3 exits:**
 - **MC-6** (M3-T10): the maintainer's manual check.
-- **His acceptance of this report.**
+
+> **Report accepted by the maintainer on 2026-12-05 at 23:52** ("J'accepte le rapport M3"). M3 exits once MC-6 is recorded.
 
 ## Outcome
 
@@ -205,4 +206,4 @@ On `m3-vue`, with the hashes after the DCO rewrite.
 ## What remains for the maintainer
 
 1. **MC-6** (M3-T10): MC-2's slash-menu steps and MC-3's block steps on the Vue demo, by keyboard and with Orca, in Chromium. The procedure is in [manual-checks.md](manual-checks.md#mc-6).
-2. **Acceptance of this report**, and his veto on the decisions above. M3 exits once MC-6 is recorded and he accepts this report.
+2. ~~**Acceptance of this report**~~ — accepted on 2026-12-05 at 23:52; his veto on the decisions above stays open. M3 exits once MC-6 is recorded.
