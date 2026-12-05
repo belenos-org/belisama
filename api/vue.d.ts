@@ -17,6 +17,7 @@ export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content'>;
  * - `options`: `createEditor`'s options except `mount` and `content`.
  * - `ready`: the `Editor`, once, when it is mounted (in the browser only).
  * - `update`: the `Editor`, once for each state its view takes (core's `onUpdate`).
+ * - `destroy`: once, just before the editor is destroyed (when the component unmounts).
  */
 export declare const BelisamaEditor: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
     modelValue: {
@@ -33,6 +34,7 @@ export declare const BelisamaEditor: import("vue").DefineComponent<import("vue")
     'update:modelValue': (value: NodeJSON) => boolean;
     ready: (editor: Editor) => boolean;
     update: (editor: Editor) => boolean;
+    destroy: () => true;
 }, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
     modelValue: {
         type: PropType<NodeJSON>;
@@ -43,6 +45,7 @@ export declare const BelisamaEditor: import("vue").DefineComponent<import("vue")
         default: undefined;
     };
 }>> & Readonly<{
+    onDestroy?: () => any;
     onReady?: (editor: Editor) => any;
     onUpdate?: (editor: Editor) => any;
     "onUpdate:modelValue"?: (value: NodeJSON) => any;
@@ -76,6 +79,8 @@ export type ToolbarState<K extends string> = {
     readonly link: string | null;
     /** The nodes around the selection's start, innermost first, the document excluded. */
     readonly blocks: readonly BlockState[];
+    /** The node selected as a whole (a rule, an image), otherwise `null`. */
+    readonly selected: BlockState | null;
     /** The slash menu's state. */
     readonly menu: MenuState;
 };
@@ -83,12 +88,16 @@ export type ToolbarState<K extends string> = {
 export type EditorBinding = {
     readonly onReady: (editor: Editor) => void;
     readonly onUpdate: (editor: Editor) => void;
+    readonly onDestroy: () => void;
 };
 /** What `useEditorState` returns. */
 export type EditorStateHandle<T> = {
-    /** `read(editor)`, replaced only when it changes; `undefined` until the editor is ready. */
+    /**
+     * `read(editor)`, replaced only when it changes; `undefined` until the editor is ready and
+     * again once it is destroyed.
+     */
     readonly state: Readonly<ShallowRef<T | undefined>>;
-    /** The editor, once ready. */
+    /** The editor, from ready until it is destroyed. */
     readonly editor: Readonly<ShallowRef<Editor | undefined>>;
     /** Spread on `BelisamaEditor`. */
     readonly bind: EditorBinding;

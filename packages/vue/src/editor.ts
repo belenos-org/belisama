@@ -32,6 +32,7 @@ export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content'>
  * - `options`: `createEditor`'s options except `mount` and `content`.
  * - `ready`: the `Editor`, once, when it is mounted (in the browser only).
  * - `update`: the `Editor`, once for each state its view takes (core's `onUpdate`).
+ * - `destroy`: once, just before the editor is destroyed (when the component unmounts).
  */
 export const BelisamaEditor = defineComponent({
   name: 'BelisamaEditor',
@@ -43,6 +44,7 @@ export const BelisamaEditor = defineComponent({
     'update:modelValue': (value: NodeJSON) => typeof value === 'object',
     ready: (editor: Editor) => typeof editor === 'object',
     update: (editor: Editor) => typeof editor === 'object',
+    destroy: () => true,
   },
   setup(props, { emit }) {
     const id = useId() // L1: the same on the server and in the browser
@@ -140,6 +142,7 @@ export const BelisamaEditor = defineComponent({
 
     // L8: before Vue removes the element, so that core tears down the DOM it built.
     onBeforeUnmount(() => {
+      if (editor) emit('destroy')
       editor?.destroy()
       editor = undefined
     })

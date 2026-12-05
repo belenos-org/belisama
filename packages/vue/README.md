@@ -47,7 +47,7 @@ In a single-file component the same reads `<BelisamaEditor v-model="doc" :option
 
 ## Toolbar state and commands
 
-`useEditorState(read)` follows the editor for Vue code outside the component: `read` runs when the editor is ready and after each of its states, and `state` holds its result. `toolbarState` is a reader for a toolbar: which of its commands can run, the marks and the link on the selection, the blocks around it and the slash menu's state.
+`useEditorState(read)` follows the editor for Vue code outside the component: `read` runs when the editor is ready and after each of its states, and `state` holds its result. `toolbarState` is a reader for a toolbar: which of its commands can run, the marks and the link on the selection, the blocks around it, the node selected as a whole (a rule, an image) and the slash menu's state.
 
 <!-- example-prelude
 declare const article: NodeJSON
@@ -98,6 +98,8 @@ const Page = defineComponent({
 - `state` is replaced only when the new value differs (JSON equality), so a toolbar re-renders at most once per state of the editor, and not at all when what it shows did not change.
 - `read` must only read. `run` goes through `editor.run`: during an input-method composition it answers `'queued'` and the command runs when the composition ends; a button must not assume `'done'`.
 - `state` holds plain values (copies), never ProseMirror objects.
+- When the component unmounts, `state` and `editor` go back to `undefined` (the `destroy` event, in `bind`).
+- `bind` holds listeners: in a render function, a listener of your own for the same event placed after `...toolbar.bind` replaces the bound one; call both, as in `onUpdate: (editor) => { toolbar.bind.onUpdate(editor); mine(editor) }`. In a template, `v-bind="toolbar.bind"` and `@update="mine"` both run.
 
 ## How the component behaves
 
@@ -107,6 +109,7 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 - **Options read once.** `idPrefix`, `strings`, `extensions`, `features`, `nodeViews`, `keymap`, `headingLevels`, `linkProtocols`, `imageProtocols`, and whether `onAnnounce` is given, are read when the editor is created. To change one, give the component a new `key`: Vue then makes a new instance, which keeps the document through `v-model` but not the undo history nor the selection. `editable` follows its changes (options without it mean editable); the callbacks (`onChange`, `onUpdate`, `onSettled`, `onMenu`, `onAnnounce`) are read each time they are called.
 - **`ready`.** Emitted once, with the `Editor`, when it is mounted in the browser; never on a server.
 - **`update`.** Emitted with the `Editor` once for each state its view takes (`core`'s `onUpdate`), after `options.onUpdate`.
+- **`destroy`.** Emitted once, just before the component destroys its editor, when it unmounts.
 - **Errors.** An invalid `modelValue` makes `createEditor` throw a `DocumentError`, which reaches Vue's error handling (`onErrorCaptured`, `app.config.errorHandler`); `ready` is then not emitted.
 - **`KeepAlive`.** The editor is kept while the component is deactivated, and its slash menu is closed.
 - **Server rendering.** On a server the component renders its element with an id and no editor; the browser's hydration mounts the editor in that element, with that id as its id prefix.
@@ -116,11 +119,10 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 
 | Export | Kind | Description |
 |---|---|---|
-| `BelisamaEditor` | component | Props: `modelValue?: NodeJSON` (the document; an empty one without it), `options?: BelisamaEditorOptions`. Events: `update:modelValue` (the new `NodeJSON`, once per change made in the editor), `ready` (the `Editor`, once mounted), `update` (the `Editor`, once per state). Renders one `div` with an id and no Vue children: the editor owns its content. |
+| `BelisamaEditor` | component | Props: `modelValue?: NodeJSON` (the document; an empty one without it), `options?: BelisamaEditorOptions`. Events: `update:modelValue` (the new `NodeJSON`, once per change made in the editor), `ready` (the `Editor`, once mounted), `update` (the `Editor`, once per state), `destroy` (once, before the editor is destroyed). Renders one `div` with an id and no Vue children: the editor owns its content. |
 | `BelisamaEditorOptions` | type | `createEditor`'s `EditorOptions` without `mount` and `content`. The component gives `core` the objects themselves, also when the host keeps them in a reactive object. |
-
-| `useEditorState(read)` | composable | Returns `{ state, editor, bind, run }`: `state` is a read-only `shallowRef` of `read(editor)` (`undefined` until ready), `editor` a read-only `shallowRef` of the `Editor`, `bind` the `onReady` and `onUpdate` listeners to spread on `BelisamaEditor`, `run(name, ...args)` runs a command (`'refused'` before ready). |
-| `toolbarState(editor, commands)` | function | `{ can, marks, link, blocks, menu }` for the calls named by `commands` (`Record<string, CommandCall>`). |
+| `useEditorState(read)` | composable | Returns `{ state, editor, bind, run }`: `state` is a read-only `shallowRef` of `read(editor)` (`undefined` until ready and after `destroy`), `editor` a read-only `shallowRef` of the `Editor`, `bind` the `onReady`, `onUpdate` and `onDestroy` listeners to spread on `BelisamaEditor`, `run(name, ...args)` runs a command (`'refused'` before ready). |
+| `toolbarState(editor, commands)` | function | `{ can, marks, link, blocks, selected, menu }` for the calls named by `commands` (`Record<string, CommandCall>`). |
 | `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle` | type | The types above. |
 
 The `Editor` given by `ready` is `@belisama/core`'s: run commands with `editor.run`, read the state with `editor.can` and `editor.view.state`. Changes go through `run`, `setJSON` and the menu, never through `view.dispatch`.

@@ -23,6 +23,8 @@ export type ToolbarState<K extends string> = {
   readonly link: string | null
   /** The nodes around the selection's start, innermost first, the document excluded. */
   readonly blocks: readonly BlockState[]
+  /** The node selected as a whole (a rule, an image), otherwise `null`. */
+  readonly selected: BlockState | null
   /** The slash menu's state. */
   readonly menu: MenuState
 }
@@ -31,13 +33,17 @@ export type ToolbarState<K extends string> = {
 export type EditorBinding = {
   readonly onReady: (editor: Editor) => void
   readonly onUpdate: (editor: Editor) => void
+  readonly onDestroy: () => void
 }
 
 /** What `useEditorState` returns. */
 export type EditorStateHandle<T> = {
-  /** `read(editor)`, replaced only when it changes; `undefined` until the editor is ready. */
+  /**
+   * `read(editor)`, replaced only when it changes; `undefined` until the editor is ready and
+   * again once it is destroyed.
+   */
   readonly state: Readonly<ShallowRef<T | undefined>>
-  /** The editor, once ready. */
+  /** The editor, from ready until it is destroyed. */
   readonly editor: Readonly<ShallowRef<Editor | undefined>>
   /** Spread on `BelisamaEditor`. */
   readonly bind: EditorBinding
@@ -66,6 +72,10 @@ export function useEditorState<T>(read: (editor: Editor) => T): EditorStateHandl
         follow(current)
       },
       onUpdate: follow,
+      onDestroy: () => {
+        editor.value = undefined
+        state.value = undefined
+      },
     },
     run: (name, ...args) => editor.value?.run(name, ...args) ?? 'refused',
   }
@@ -85,11 +95,15 @@ export function toolbarState<K extends string>(
     can[key] = editor.can(name, ...args)
   }
   const { marks, link } = selectionInfo(editor)
-  const { $from } = editor.view.state.selection
+  const { selection } = editor.view.state
+  const { $from } = selection
   const blocks: BlockState[] = []
   for (let depth = $from.depth; depth > 0; depth--) {
     const node = $from.node(depth)
     blocks.push({ name: node.type.name, attrs: { ...node.attrs } })
   }
-  return { can, marks: [...marks], link, blocks, menu: editor.menu.state() }
+  // A NodeSelection carries its node; the adapter does not import prosemirror-state to ask.
+  const node = 'node' in selection ? (selection.node as typeof $from.parent) : undefined
+  const selected = node ? { name: node.type.name, attrs: { ...node.attrs } } : null
+  return { can, marks: [...marks], link, blocks, selected, menu: editor.menu.state() }
 }

@@ -4,14 +4,15 @@
 // with its criterion at the end of its name. Any Vue warning or error fails the test.
 import './support/dom.ts' // first: the DOM globals exist before Vue is evaluated (Vitest)
 
-import type { Editor, NodeJSON } from '@belisama/core'
+import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { BelisamaEditor, toolbarState, useEditorState } from '../src/index.ts'
 import {
   compose,
   emptyDocument,
   paragraphs,
+  select,
   track,
   typeAtEnd,
   typeText,
@@ -76,22 +77,6 @@ function useToolbarPage(initial: NodeJSON) {
   }
 }
 
-/**
- * A text selection from `from` to `to`, made with the class of the editor's own selection (a
- * text selection after mount), since the adapter's tests do not import prosemirror-state.
- */
-function textSelection(page: Toolbar, from: number, to: number) {
-  const { state } = page.editor.view
-  const $from = state.doc.resolve(from)
-  const $to = state.doc.resolve(to)
-  return new (
-    state.selection.constructor as new (
-      a: typeof $from,
-      b: typeof $to,
-    ) => typeof state.selection
-  )($from, $to)
-}
-
 describe('Showing a toolbar', () => {
   // const toolbar = useEditorState((editor) => toolbarState(editor, { bold: ['toggleStrong'] }))
   // <BelisamaEditor v-bind="toolbar.bind" v-model="doc" />
@@ -106,13 +91,14 @@ describe('Showing a toolbar', () => {
       marks: [],
       link: null,
       blocks: [{ name: 'paragraph', attrs: {} }],
+      selected: null,
       menu: page.editor.menu.state(),
     })
   })
 
   it('follows every state: a command that changes the document (FR-VU4)', async () => {
     const page = useToolbarPage(paragraphs('Hello'))
-    page.editor.view.dispatch(page.editor.view.state.tr.setSelection(textSelection(page, 1, 6)))
+    select(page.editor, { type: 'text', anchor: 1, head: 6 })
 
     expect(page.toolbar.run('toggleStrong')).toBe('done')
     await nextTick()
@@ -131,7 +117,7 @@ describe('Showing a toolbar', () => {
     })
     expect(page.toolbar.state.value?.blocks).toEqual([{ name: 'heading', attrs: { level: 1 } }])
 
-    page.editor.view.dispatch(page.editor.view.state.tr.setSelection(textSelection(page, 9, 9)))
+    select(page.editor, { type: 'text', anchor: 9, head: 9 })
     await nextTick()
 
     expect(page.toolbar.state.value?.blocks).toEqual([{ name: 'paragraph', attrs: {} }])
@@ -166,6 +152,22 @@ describe('Showing a toolbar', () => {
     ])
   })
 
+  it('names a selected node, such as a rule or an image (FR-VU4)', async () => {
+    const page = useToolbarPage({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Above' }] },
+        { type: 'horizontal_rule' },
+      ],
+    })
+
+    select(page.editor, { type: 'node', anchor: 7 })
+    await nextTick()
+
+    expect(page.toolbar.state.value?.selected).toEqual({ name: 'horizontal_rule', attrs: {} })
+    expect(page.toolbar.state.value?.blocks).toEqual([])
+  })
+
   it("gives the slash menu's state (FR-VU4)", async () => {
     const page = useToolbarPage(emptyDocument)
 
@@ -183,10 +185,36 @@ describe('Showing a toolbar', () => {
   })
 })
 
+describe('When the editor goes away', () => {
+  // <BelisamaEditor v-if="editing" v-bind="toolbar.bind" v-model="doc" />
+
+  it('clears the state and the editor when the editor is unmounted (FR-VU4)', async () => {
+    const editing = ref(true)
+    let toolbar: ReturnType<typeof useEditorState<boolean>> | undefined
+    const Page = defineComponent({
+      setup() {
+        const bar = useEditorState((editor) => editor.can('undo'))
+        toolbar = bar
+        return () =>
+          editing.value ? h(BelisamaEditor, { ...bar.bind, modelValue: paragraphs('Hi') }) : null
+      },
+    })
+    track(mount(Page))
+    expect(toolbar?.state.value).toBe(false)
+
+    editing.value = false
+    await nextTick()
+
+    expect(toolbar?.state.value).toBeUndefined()
+    expect(toolbar?.editor.value).toBeUndefined()
+    expect(toolbar?.run('undo')).toBe('refused')
+  })
+})
+
 describe('Re-rendering the toolbar', () => {
   it('re-renders once for a state that changes what it shows (L15)', async () => {
     const page = useToolbarPage(paragraphs('Hello'))
-    page.editor.view.dispatch(page.editor.view.state.tr.setSelection(textSelection(page, 1, 6)))
+    select(page.editor, { type: 'text', anchor: 1, head: 6 })
     await nextTick()
     const before = page.renders
 
@@ -246,25 +274,58 @@ describe('Running commands', () => {
     expect(page.editor.getJSON().content?.[0]?.type).toBe('heading')
   })
 
-  it('never dispatches or replaces the state itself: mounting, reading and re-rendering (FR-VU4, FR-VU5)', async () => {
-    const page = useToolbarPage(paragraphs('Hello'))
-    const { view } = page.editor
+  it('adds no dispatch of its own: the same inputs dispatch as often without it (FR-VU4, FR-VU5)', async () => {
+    // Every EditorView's dispatch and updateState are counted from before the adapter mounts, for
+    // the same writer's inputs on a bare core editor and on the adapter with a toolbar.
+    const probe = createEditor({ mount: document.createElement('div'), idPrefix: 'probe' })
+    const prototype = Object.getPrototypeOf(probe.view) as {
+      dispatch: (...args: never[]) => void
+      updateState: (...args: never[]) => void
+    }
+    probe.destroy()
     const calls = { dispatch: 0, updateState: 0 }
-    const dispatch = view.dispatch.bind(view)
-    const updateState = view.updateState.bind(view)
-    view.dispatch = (transaction) => {
+    const { dispatch, updateState } = prototype
+    prototype.dispatch = function (this: unknown, ...args: never[]) {
       calls.dispatch++
-      dispatch(transaction)
+      return dispatch.apply(this, args)
     }
-    view.updateState = (state) => {
+    prototype.updateState = function (this: unknown, ...args: never[]) {
       calls.updateState++
-      updateState(state)
+      return updateState.apply(this, args)
     }
+    const inputs = async (editor: Editor) => {
+      select(editor, { type: 'text', anchor: 1, head: 6 })
+      await nextTick()
+      editor.run('toggleStrong')
+      await nextTick()
+      typeAtEnd(editor, '!')
+      await nextTick()
+      compose(editor, 'compositionstart')
+      editor.run('setHeading', 1)
+      compose(editor, 'compositionend')
+      await Promise.resolve()
+      await nextTick()
+    }
+    try {
+      const element = document.createElement('div')
+      element.id = 'bare'
+      document.body.append(element)
+      const bare = createEditor({ mount: element, content: paragraphs('Hello') })
+      await inputs(bare)
+      const withoutAdapter = { ...calls }
+      bare.destroy()
+      element.remove()
+      calls.dispatch = 0
+      calls.updateState = 0
 
-    compose(page.editor, 'compositionstart')
-    page.toolbar.run('toggleStrong') // queued: nothing is dispatched during the composition
-    await nextTick()
-    expect(calls).toEqual({ dispatch: 0, updateState: 0 })
-    expect(page.toolbar.state.value).toBeDefined()
+      const page = useToolbarPage(paragraphs('Hello'))
+      await inputs(page.editor)
+
+      expect(calls).toEqual(withoutAdapter)
+      expect(page.toolbar.state.value?.blocks[0]?.name).toBe('heading')
+    } finally {
+      prototype.dispatch = dispatch
+      prototype.updateState = updateState
+    }
   })
 })

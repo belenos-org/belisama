@@ -111,3 +111,19 @@ export function compose(editor: Editor, phase: 'compositionstart' | 'composition
   const event = new testWindow.CompositionEvent(phase, { bubbles: true })
   editor.view.dom.dispatchEvent(event as unknown as Event)
 }
+
+/**
+ * Sets the selection from its JSON form (`{ type: 'text', anchor, head }` or `{ type: 'node',
+ * anchor }`), through ProseMirror's `Selection.fromJSON`, reached from the current selection's
+ * class since the adapter's tests do not import prosemirror-state.
+ */
+export function select(
+  editor: Editor,
+  json: { type: 'text' | 'node'; anchor: number; head?: number },
+): void {
+  const { view } = editor
+  const Selection = Object.getPrototypeOf(view.state.selection.constructor) as {
+    fromJSON(doc: typeof view.state.doc, json: unknown): typeof view.state.selection
+  }
+  view.dispatch(view.state.tr.setSelection(Selection.fromJSON(view.state.doc, json)))
+}
