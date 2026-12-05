@@ -102,6 +102,15 @@ Decided by the agent on 2026-12-05 at 09:03 under the rule of 2026-11-30, 10:36,
 
 What this section does not decide: server-rendering the document's HTML inside the element before hydration (for display without JavaScript, or a smaller layout shift) would need `core/html` in `vue` and a hydration plan; FR-VU8 asks for no editor on the server and nothing more. It stays out of M3, recorded here as a possible later change.
 
+### 10. Amendment of 2026-12-05: toolbar state and commands (M3-T5)
+
+Decided by the agent on 2026-12-05 under the rule of 2026-11-30, 10:36 and the maintainer's order of 18:09 (agents write the adapter); open to his veto. It fixes FR-VU4, FR-VU5 and L15.
+
+- **`update` event.** `BelisamaEditor` emits `update` with the `Editor` once for each state the view takes (`core`'s `onUpdate`, after the host's own `options.onUpdate`). It is how Vue code outside the component follows the editor, with a listener rather than an option.
+- **`useEditorState(read)`**, a composable. It returns `state` (a read-only `shallowRef` of `read(editor)`, `undefined` until `ready`), `editor` (a read-only `shallowRef` of the `Editor`), `bind` (`{ onReady, onUpdate }`, spread on the component) and `run(name, ...args)` (`editor.run`, `'refused'` before `ready`). `read` runs on `ready` and on each `update`; `state` is replaced only when the new value is not JSON-equal to the old one, so a toolbar re-renders at most once per state, and not at all when the state it shows did not change (L15). `read` must only read: the composable never writes to the editor, during a composition or otherwise (FR-VU4).
+- **`toolbarState(editor, commands)`**, a reader for `useEditorState`. `commands` names the calls a toolbar shows, such as `{ bold: ['toggleStrong'], h1: ['setHeading', 1] }`; it returns `{ can, marks, link, blocks, menu }`: `can[key]` is `editor.can(...call)`, `marks` and `link` come from `core`'s `selectionInfo`, `blocks` lists the nodes around the selection's start, innermost first, as `{ name, attrs }`, and `menu` is `editor.menu.state()`. Plain values only, never ProseMirror objects.
+- **Commands.** Every change goes through `editor.run` or `editor.menu` (FR-VU5): nothing in `packages/vue/src` calls `view.dispatch` or `view.updateState` (a test spies on both while the adapter is used; a source test scans `src`), and `run` during a composition answers `queued`.
+
 ## Options not chosen
 
 - **Re-creating the editor when a creation-only option changes** (section 9, L6): silently loses the undo history and the selection; the host asks for it with `key`.

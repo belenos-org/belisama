@@ -14,6 +14,7 @@ import {
   useId,
   watch,
 } from 'vue'
+import { sameJSON } from './json.ts'
 
 /**
  * What `BelisamaEditor` passes to `createEditor`: every option except `mount` (the component's
@@ -30,6 +31,7 @@ export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content'>
  *   host is never emitted back.
  * - `options`: `createEditor`'s options except `mount` and `content`.
  * - `ready`: the `Editor`, once, when it is mounted (in the browser only).
+ * - `update`: the `Editor`, once for each state its view takes (core's `onUpdate`).
  */
 export const BelisamaEditor = defineComponent({
   name: 'BelisamaEditor',
@@ -40,6 +42,7 @@ export const BelisamaEditor = defineComponent({
   emits: {
     'update:modelValue': (value: NodeJSON) => typeof value === 'object',
     ready: (editor: Editor) => typeof editor === 'object',
+    update: (editor: Editor) => typeof editor === 'object',
   },
   setup(props, { emit }) {
     const id = useId() // L1: the same on the server and in the browser
@@ -86,7 +89,10 @@ export const BelisamaEditor = defineComponent({
           emitted = current.getJSON()
           emit('update:modelValue', emitted)
         },
-        onUpdate: (current) => options().onUpdate?.(current),
+        onUpdate: (current) => {
+          options().onUpdate?.(current)
+          emit('update', current)
+        },
         onSettled: (settled) => {
           // core runs a composition's whole queue at once, settling each change: the wait ends
           // in a microtask, after the last one.
@@ -142,17 +148,3 @@ export const BelisamaEditor = defineComponent({
     return () => h('div', { ref: element, id })
   },
 })
-
-/** Structural equality of two JSON values (L5). */
-function sameJSON(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
-  if (Array.isArray(a) !== Array.isArray(b)) return false
-  const left = a as Record<string, unknown>
-  const right = b as Record<string, unknown>
-  const keys = Object.keys(left)
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every((key) => Object.hasOwn(right, key) && sameJSON(left[key], right[key]))
-  )
-}

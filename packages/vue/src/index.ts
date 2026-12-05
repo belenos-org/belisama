@@ -1,3 +1,12 @@
 // SPDX-License-Identifier: CECILL-C
 // @belisama/vue: the Vue 3 adapter of the belisama editor (ADR 0008).
 export { BelisamaEditor, type BelisamaEditorOptions } from './editor.ts'
+export {
+  type BlockState,
+  type CommandCall,
+  type EditorBinding,
+  type EditorStateHandle,
+  type ToolbarState,
+  toolbarState,
+  useEditorState,
+} from './state.ts'
