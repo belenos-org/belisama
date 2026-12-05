@@ -1,0 +1,272 @@
+Lit @AGENTS.md , puis charge les skills de l'agentic development, ensuite lance `bd prime` et enfin lit le backlog. nous attendons que les livraisons de code fait par goose se termine
+
+---
+
+goose a terminé, voici son rapport:
+
+
+<pasted_content id="1f03">
+MC-2 (à l'oreille aussi) et MC-3 sont enregistrés comme réussis, et leurs tickets `belisama-dol.2` et `.3` sont fermés. L'option A est en place : la démo ne charge plus le module Markdown qu'à l'ouverture du panneau Markdown. Les contrôles complets (`ci-local all`) passent, avec 1 352 tests unitaires et 179 tests de bout en bout. Tout est poussé sur `main` et `m3-vue`, et la CI GitHub de `main` est verte.
+
+## Option A : le Markdown à la demande dans la démo
+
+Mesures sur 10 chargements par version (médiane, profil mobile limité sauf mention contraire) :
+
+|                                               | Avant     | Après                                                         |
+|-----------------------------------------------|-----------|---------------------------------------------------------------|
+| LCP mobile                                    | 1 484 ms  | **1 212 ms** (−272 ms, au-delà de la variation entre mesures) |
+| LCP desktop                                   | 306 ms    | 258 ms                                                        |
+| JavaScript chargé au démarrage (gzip)         | 178,3 KiB | **136,7 KiB** (−23 %)                                         |
+| Temps de script au chargement                 | 169 ms    | 91 ms                                                         |
+| Ouverture du panneau Markdown, clic → contenu | 43 ms     | **438 ms** à la première ouverture                            |
+Le coût du Markdown se reporte sur la première ouverture du panneau. Pendant ce temps, le panneau affiche « Loading the Markdown output… », qui est aussi annoncé aux lecteurs d'écran. Si le chargement échoue, un message d'erreur s'affiche et le focus reste en place. La sortie Markdown est identique, octet pour octet, à celle d'avant.
+
+**Une étape que tu n'avais pas demandée :** un préchargement du morceau de code partagé. Sans lui, le navigateur le découvrait trop tard et le gain sur mobile n'était que de 124 ms.
+
+La bibliothèque elle-même n'a pas changé, seule la démo est concernée.
+
+**À savoir pour tes contrôles :** la démo ne s'ouvre plus en `file://`, il faut passer par `python3 -m http.server`, comme indiqué jusqu'ici. Recharge la page pour avoir la nouvelle version.
+
+## Les lecteurs d'écran avec IA
+
+C'est une piste qui progresse vite. Elle ne retire rien au travail fait dans belisama :
+- **Ce que la vision voit mal :** une capture d'écran ne montre ni la position du curseur, ni l'option active d'un menu, ni l'état « coché ». L'arbre d'accessibilité, que nous exposons et testons, donne ces informations de façon exacte et immédiate.
+- **Synthèse vocale et vision par IA :** elles améliorent la voix et la description des images. Mais pour éditer en direct, un lecteur doit répondre en quelques millisecondes à chaque touche, et une analyse d'image ne le permet pas encore.
+- **Hors ligne :** belisama s'interdit tout appel réseau dans `core`, `blocks` et `vue`. Un lecteur d'écran qui envoie l'écran à un service distant serait un choix de l'utilisateur, en dehors de la bibliothèque.
+
+Une structure propre reste donc utile à ces outils. Le gain obtenu sur MC-2 venait d'ailleurs d'un défaut de notre démo, pas d'une limite d'Orca.
+
+## Suite pour toi
+
+1. **MC-4** : A, B avec Orca et Firefox, puis C. Dans B, l'étape 1 sans lecteur d'écran est déjà validée.
+2. **MC-5** : A, B et C.
+3. **MC-8** : le bloc de code, les listes de tâches et les tableaux, en suivant les étapes du rapport des contrôles manuels.
+
+Envoie-moi les résultats au fur et à mesure : je les enregistre et je corrige ce qui ne passe pas, en commençant chaque fois par un test.
+</pasted_content id="1f03">
+
+---
+
+MC4, MC5, MC8 ok
+
+---
+
+<task-notification>
+<task-id>bnwm1rj3t</task-id>
+<tool-use-id>toolu_01Do2s1P9AyvfEVw2Yt3UUXn</tool-use-id>
+<output-file>/tmp/claude-1000/-home-jmercier-Codes-me-belenos-org-belisama/2ba38def-daa0-4288-8208-21829b865432/tasks/bnwm1rj3t.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the full local gates on main" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Oui, pousse main et m3-vue, et ferme les épics dol et n0q
+
+---
+
+Je commence M3-T4, explique-moi le point de départ
+
+---
+
+Écris les tests d'abord, je te donne le nom et les props
+
+---
+
+Avant de me poser une question de clarification, applique cette règle.
+
+1. Identifie la décision à prendre, les compétences mobilisées et l’information qui te manque.
+2. Demande-toi si un spécialiste expérimenté pourrait prendre une décision fiable avec le contexte disponible, les sources accessibles et les pratiques établies. Vérifie les sources pertinentes si elles peuvent combler le manque.
+3. Si tu peux trancher, décide et poursuis le travail en autonomie. Si plusieurs options sont valables et que le choix est réversible, prends celle qui sert le mieux mon objectif. Signale ton hypothèse si elle a un effet concret sur le résultat.
+4. Pose-moi une question uniquement si une information ou une préférence que je suis seul à pouvoir fournir change sensiblement le résultat, ou si mon autorisation est nécessaire. Dans ce cas, pose la question la plus ciblée possible et avance sur ce qui peut être fait indépendamment de ma réponse.
+
+Applique cette règle à chaque tâche. Je te délègue les décisions courantes qui relèvent de l’expertise nécessaire pour réaliser le travail.
+
+---
+
+Explique sur que partie tu travail ? L'éditeur, le blog, le design system,....
+
+---
+
+Quel est l'objectif du package @belisama/vue ?
+
+---
+
+Avant de me poser une question de clarification, applique cette règle.
+
+1. Identifie la décision à prendre, les compétences mobilisées et l’information qui te manque.
+2. Demande-toi si un spécialiste expérimenté pourrait prendre une décision fiable avec le contexte disponible, les sources accessibles et les pratiques établies. Vérifie les sources pertinentes si elles peuvent combler le manque.
+3. Si tu peux trancher, décide et poursuis le travail en autonomie. Si plusieurs options sont valables et que le choix est réversible, prends celle qui sert le mieux mon objectif. Signale ton hypothèse si elle a un effet concret sur le résultat.
+4. Pose-moi une question uniquement si une information ou une préférence que je suis seul à pouvoir fournir change sensiblement le résultat, ou si mon autorisation est nécessaire. Dans ce cas, pose la question la plus ciblée possible et avance sur ce qui peut être fait indépendamment de ma réponse.
+
+Applique cette règle à chaque tâche. Je te délègue les décisions courantes qui relèvent de l’expertise nécessaire pour réaliser le travail.
+Je veux approfondir cette tâche tout en gardant le même périmètre.
+
+Avant de réécrire ma demande, réponds à ces quatre questions :
+
+1. Que ferait un expert de premier plan dans ce domaine que je n’ai pas demandé ?
+2. Quelles données brutes ou sources primaires examinerait-il ?
+3. Quelles méthodes et quels outils précis utiliserait-il ?
+4. Quel test, quelle mesure ou quelle source indépendante permettrait de vérifier le résultat ?
+
+Puis réécris ma demande pour qu’elle exige explicitement ces éléments.
+
+Ma demande initiale :
+Est d'intégrer l'éditeur belisama en vue3
+
+---
+
+Adopte cette demande réécrite et commence par le contrat de cycle de vie
+
+---
+
+Écris maintenant les tests ajoutés par le contrat
+
+---
+
+Pousse les changements.
+Tu code toi la bibliothèque et non moi.
+Tu es autonome, écrit les tests comme si c'était une documentation pour développeur.
+Tu spécifié, écrit les test puis implémente. Tu suis le workflow induit par les skills de l'agentic développement
+
+---
+
+<task-notification>
+<task-id>a359922b11903b5d1</task-id>
+<tool-use-id>toolu_01SunZRC9haELrR8pPjzZQVf</tool-use-id>
+<output-file>/tmp/claude-1000/-home-jmercier-Codes-me-belenos-org-belisama/2ba38def-daa0-4288-8208-21829b865432/tasks/a359922b11903b5d1.output</output-file>
+<status>completed</status>
+<summary>Agent "Independent judge of M3-T4" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Verdict: reject (`needs-correction`).** Two major desyncs in the v-model contract are confirmed. The rest of M3-T4 holds up well.
+
+I reviewed candidate `0065283` against base `6405b3e` with no part in writing it. I used the judge skill's rubric in small-task mode, so there is no score. I modified nothing: `git status` shows only the existing `.beads` changes.
+
+## Commands run and results
+
+| Command | Result |
+|---|---|
+| `scripts/ci-local.sh check` | exit 0. tsc, lint, licences, SPDX and network check all pass. `@belisama/vue` is **713 bytes** gzip (limit 10 KB). |
+| `scripts/ci-local.sh test-bun` | exit 0, 1385 passed. That count includes my 7 scratch tests, which Bun's discovery picked up from `dist/judge`, so the candidate's own count is **1378**. |
+| `scripts/ci-local.sh test-node` | exit 0, **1378 passed**. `vue/src` coverage: **96.07 % lines / 91.17 % branches**, meets the 90 / 85 targets. The author reported 97.67 % lines; small difference, does not change the outcome. |
+| Scratch tests (`race.test.ts`, `leak.test.ts`, in the scratchpad) | Reproduced F1, F2 and F4 below. |
+| Six mutations of my own, on a copy in `dist/judge/vue` (deleted afterwards) | All six survive the 25 tests (F3, F5). |
+
+## Requirement findings
+
+**F1, major: after a composition, the host's model and the editor disagree.** `packages/vue/src/editor.ts:64-67` and `:81-89`; FR-VU2.
+- Scenario: the user is composing "Helloあ". The host sets X, and core queues it.
+  - On `compositionend`, ProseMirror reads the composed text, so `onChange` emits Y (`Helloあ`) and v-model overwrites X with Y in the host.
+  - core's queue then applies `setJSON(X)`. That does not call `onChange`, so nothing is emitted.
+  - The `toRaw(value) === emitted` check then hides the difference.
+- End state, observed: editor shows `"Later"`, host model holds `"Helloあ"`. A host that saves now saves text the user no longer sees.
+- The existing composition test at `editor.test.ts:195` composes no text, so it cannot see this.
+- Fix direction: track the pending host value, and decide what happens when an editor emission races a queued `setJSON` (for example skip the emit while a host value is pending, or re-sync on `onSettled`).
+- Corrective check: compose text between `compositionstart` and `compositionend` after setting a host value, then assert `toRaw(model) ≡ editor.getJSON()`.
+
+**F2, major: a host revert during a composition is lost.** `editor.ts:86`; FR-VU2 / L5(b).
+- Scenario: during a composition the host sets X (queued), then reverts to the original O.
+  - O equals the current document, which is still the pre-X one, so the watcher skips it.
+  - X is then applied after `compositionend`.
+- Observed: editor `"Later"`, model `"Hello"`.
+- Fix direction: compare against the last value requested from core, not the current document.
+- Same root cause as F1, and the same corrective test shape.
+
+**F3, minor: some behaviour promised in the README and ADR is not pinned by any test (FR-VU3, L6, L5).**
+- `onSettled` and `onMenu` pass-through (`editor.ts:70-71`): replacing both with `undefined` survives.
+- `onAnnounce` read "each time called" (`:73`, a README claim): binding it at creation survives.
+- `editable ?? true` (`:95`): `?? false` survives. So nobody checks what happens when an object without `editable` replaces a read-only one. Observed behaviour: it becomes editable, which is the sensible default but is undocumented and untested.
+- `value === undefined` guard (`:84`): removing it survives. The test at `editor.test.ts:185` is vacuous because `setJSON(undefined)` throws inside the watcher, Vue's error handler swallows it, and the document stays "Hello" either way. Only warnings fail tests, not errors.
+
+## Standards findings
+
+**F4, minor: ProseMirror-bound objects reach core as Vue proxies.** `editor.ts:57,60` (`...initial`); principle behind ADR 0008 L1.
+- Scenario: a host writes `const opts = ref({ features: [...] })` and passes `opts.value`.
+- Spreading the reactive object hands core reactive proxies. A getter-probe test shows the feature was read through a proxy (`isProxy(receiver) === true`).
+- Plugins or `PluginKey`s inside features or extensions would then be compared by identity against proxies.
+- Fix: spread `toRaw(props.options)`, or document "pass plain objects".
+
+**F5, nit:** `sameJSON` drops its `Array.isArray` and `hasOwn` checks without any test failing.
+- Its semantics are otherwise sound: key order is ignored, arrays and objects are kept apart.
+- `{attrs: undefined}` counts as different from a missing key. A clone carrying `undefined` therefore triggers `setJSON` and loses the undo history (observed: `can('undo') === false`). That is acceptable for canonical JSON, but the README's "a copy equal to the current document" could say "a JSON-equal copy".
+
+**F6, nit:** `editor.ts:56` (`if (!mount) return`) is unreachable. It is one of the uncovered lines (56, 95, 119).
+
+## What holds
+
+- **Lifecycle cases (ADR 0008 §9, L1–L9, L11, L14):** each has a meaningful test, including `useId` reused by hydration and the 100 mount/unmount cycles.
+- **Reactivity:** the editor itself is kept in a plain variable, never made reactive.
+- **`onAnnounce` rule:** presence is decided at creation, as documented. The live region is absent when `onAnnounce` is given and present otherwise (both are tested).
+- **Repository rules:** SPDX headers are present. `src` has no `prosemirror-*` import and no `view.dispatch`.
+- **FR-VU8:** passes under both runtimes (no DOM, no globals added, no editor created on the server).
+- **README:** sections are complete and the example is type-checked. It matches the code except the gaps in F3, F4 and F5.
+- **Tests as documentation:** they read well, with one rule per test and the criterion in the test name.
+
+## Next step
+
+Send F1 and F2 to iterate, with the two composition tests as the proof that they are fixed. F3 to F6 can be handled in the same pass. Then test and judge the corrected candidate again.</result>
+<usage><subagent_tokens>83801</subagent_tokens><tool_uses>18</tool_uses><duration_ms>135502</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>a359922b11903b5d1</task-id>
+<tool-use-id>toolu_01BFSdHwWAaAxEgu7utdt15v</tool-use-id>
+<output-file>/tmp/claude-1000/-home-jmercier-Codes-me-belenos-org-belisama/2ba38def-daa0-4288-8208-21829b865432/tasks/a359922b11903b5d1.output</output-file>
+<status>completed</status>
+<summary>Agent "Independent judge of M3-T4" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Verdict: reject (`needs-correction`) again.** The fix at `65e0efe` resolves my original F1, F2 and F4, but one variant of F2 survives and the new `waiting` counter can be thrown off by the host. I changed no files: my scratch work was under `dist/judge` (since deleted) and the scratchpad, and `git status` shows only the existing `.beads` changes.
+
+## Commands run and results
+
+| Command | Result |
+|---|---|
+| `scripts/ci-local.sh check` | exit 0. `@belisama/vue` is **766 bytes** gzip. |
+| `scripts/ci-local.sh test-bun` | exit 0, **1384** tests (my scratch files were not in the tree this time). |
+| `scripts/ci-local.sh test-node` | exit 0, **1384** passed. `vue/src` coverage: **98.24 % lines / 97.61 % branches**. |
+| My F1, F2, F4 reproductions | **Fixed.** F1: editor and model both end at "Later", nothing emitted. F2: both end at "Hello". F4: the feature no longer reaches core as a proxy. |
+| My six earlier mutations | Three are now caught: `editable ?? false`, dropping the `onSettled`/`onMenu` forwarding, and reading `onAnnounce` at creation. Three still survive: no `Array.isArray` check, no `hasOwn` check, no `undefined` guard. |
+| Four new mutations | Caught: turning off the F1 guard, comparing with the current document instead of `requested`, removing the F4 `toRaw`. **Survives:** never decrementing `waiting`. |
+
+## Findings
+
+**N1, major: reverting to the emitted object during a composition is still lost.** `packages/vue/src/editor.ts:97`; FR-VU2 / L5. This is the variant of F2 that the fix misses.
+- Scenario: the user types "!" and the host stores the emitted object as `last`. A composition starts. The host sets "Later" (queued, `waiting=1`), then cancels with `doc.value = last`.
+  - `toRaw(value) === emitted` returns early, before the `requested` comparison runs.
+  - "Later" is then applied at `compositionend`.
+- Observed: editor `"Later"`, model `"Hello!"`.
+- Fix direction: apply the `raw === emitted` short-cut only when `waiting === 0`. When `waiting &gt; 0`, the emitted value has to be compared with `requested` and queued like any other host value.
+
+**N2, minor (bordering on major): the host's own `editor.setJSON` corrupts the `waiting` count.** `editor.ts:78`.
+- Cause: core's `onSettled` reports only `{name, outcome}`, so the adapter decrements for every queued `setJSON`, including ones the host issued itself. The README invites this, since it tells hosts that changes go through `run` and `setJSON`.
+- Scenario: during a composition, the host calls `editor.setJSON(Z)` and `editor.run('toggleBlockquote')`, then v-model sets X.
+  - At flush, Z settles and the adapter's count drops from 1 to 0, although its own X is still waiting.
+  - The blockquote change then emits "Z in a blockquote" and the host stores it.
+  - X is applied silently afterwards.
+- Observed: editor holds paragraph `X`, model holds `blockquote(Z)`.
+- Fix direction: count only the adapter's own requests, for example by checking on settle whether the document now equals `requested`, or by wrapping its own `setJSON` calls.
+
+**N3, minor (evidence gap): nothing tests that emission resumes after a composition.** `editor.ts:72,78`.
+- A mutation that never decrements `waiting` passes all 31 tests. In real use that means the component stops emitting for good after the first host value set during a composition.
+- I checked by hand that emission does resume ("X?" was emitted after typing), but no test pins it.
+- Corrective check: after the composition test, type once and assert one emission with the new document.
+
+**N4, nit: the `undefined` test is still vacuous.** `editor.test.ts:186`.
+- Removing the guard at `editor.ts:95` still passes. Before anything is emitted, `emitted` is `undefined`, so `raw === emitted` returns early anyway.
+- The new `vueErrors` check therefore never gets a chance to fire.
+- Corrective check: type once before setting `undefined`.
+
+**N5, nit:** the `sameJSON` `Array.isArray` and `hasOwn` checks remain unpinned. This is low risk and unchanged from F5.
+
+## Other cases checked, no defect found
+
+- **Invalid host value during a composition:** it is refused synchronously, not queued. `waiting` stays 0, the composed text is emitted, and editor and model agree.
+- **Other commands settling via `onSettled`:** only settled events named `setJSON` decrement the count, and editor-made changes queued after the adapter's value emit correctly once the count reaches 0.
+
+## Next step
+
+Send N1 and N2 to iterate, with N3's test as the proof that emission resumes. N4 can be fixed in the same pass. Then test and judge the corrected candidate again.</result>
+<usage><subagent_tokens>98028</subagent_tokens><tool_uses>8</tool_uses><duration_ms>90958</duration_ms></usage>
+</task-notification>
