@@ -127,3 +127,9 @@ export function select(
   }
   view.dispatch(view.state.tr.setSelection(Selection.fromJSON(view.state.doc, json)))
 }
+
+/** Presses `key` in the editable area, as a keydown event. */
+export function press(editor: Editor, key: string): void {
+  const event = new testWindow.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  editor.view.dom.dispatchEvent(event as unknown as Event)
+}

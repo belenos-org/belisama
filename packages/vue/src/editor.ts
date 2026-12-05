@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: CECILL-C
 // The editor component (M3-T4: FR-VU1 to FR-VU3, FR-VU8). Its behaviour at each moment of its
 // life is ADR 0008, section 9 (L1 to L14); the comments below name the case each part serves.
-import { createEditor, type Editor, type EditorOptions, type NodeJSON } from '@belisama/core'
+import {
+  createEditor,
+  type Editor,
+  type EditorOptions,
+  type MenuState,
+  type NodeJSON,
+} from '@belisama/core'
 import {
   defineComponent,
   h,
@@ -32,6 +38,7 @@ export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content'>
  * - `options`: `createEditor`'s options except `mount` and `content`.
  * - `ready`: the `Editor`, once, when it is mounted (in the browser only).
  * - `update`: the `Editor`, once for each state its view takes (core's `onUpdate`).
+ * - `menu`: the slash menu's `MenuState`, each time it changes (core's `onMenu`).
  * - `destroy`: once, just before the editor is destroyed (when the component unmounts).
  */
 export const BelisamaEditor = defineComponent({
@@ -44,6 +51,7 @@ export const BelisamaEditor = defineComponent({
     'update:modelValue': (value: NodeJSON) => typeof value === 'object',
     ready: (editor: Editor) => typeof editor === 'object',
     update: (editor: Editor) => typeof editor === 'object',
+    menu: (state: MenuState) => typeof state === 'object',
     destroy: () => true,
   },
   setup(props, { emit }) {
@@ -104,7 +112,10 @@ export const BelisamaEditor = defineComponent({
           }
           options().onSettled?.(settled)
         },
-        onMenu: (state) => options().onMenu?.(state),
+        onMenu: (state) => {
+          options().onMenu?.(state)
+          emit('menu', state)
+        },
         // Whether onAnnounce is given decides at creation if core makes its own live region.
         ...(initial.onAnnounce ? { onAnnounce: (text) => options().onAnnounce?.(text) } : {}),
       })

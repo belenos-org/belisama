@@ -1,6 +1,6 @@
 # @belisama/vue
 
-> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4) and the toolbar state (M3-T5) are written; the slash menu and Vue node views follow. Its first release is a later decision of the maintainer.
+> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5) and the slash menu (M3-T6) are written; Vue node views follow. Its first release is a later decision of the maintainer.
 
 ## Purpose
 
@@ -101,6 +101,52 @@ const Page = defineComponent({
 - When the component unmounts, `state` and `editor` go back to `undefined` (the `destroy` event, in `bind`).
 - `bind` holds listeners: in a render function, a listener of your own for the same event placed after `...toolbar.bind` replaces the bound one; call both, as in `onUpdate: (editor) => { toolbar.bind.onUpdate(editor); mine(editor) }`. In a template, `v-bind="toolbar.bind"` and `@update="mine"` both run.
 
+## Slash menu
+
+`core` keeps the slash menu's state, its keys and the editable area's ARIA attributes; the adapter renders it. `useSlashMenu()` is the menu's logic, `BelisamaSlashMenu` its default renderer, without styles: place and style it yourself, at `anchor`, the position of the `/`.
+
+<!-- example-prelude
+declare const article: NodeJSON
+-->
+```ts
+import type { NodeJSON } from '@belisama/core'
+import { BelisamaEditor, BelisamaSlashMenu, useSlashMenu } from '@belisama/vue'
+import { defineComponent, h, ref, Teleport } from 'vue'
+
+const Page = defineComponent({
+  setup() {
+    const doc = ref<NodeJSON>(article)
+    const menu = useSlashMenu()
+    return () => [
+      h(BelisamaEditor, {
+        ...menu.bind,
+        modelValue: doc.value,
+        'onUpdate:modelValue': (value: NodeJSON) => (doc.value = value),
+      }),
+      h(Teleport, { to: 'body' }, [
+        menu.anchor.value
+          ? h(
+              'div',
+              {
+                class: 'my-menu',
+                style: { position: 'fixed', left: `${menu.anchor.value.left}px`, top: `${menu.anchor.value.bottom + 4}px` },
+              },
+              [h(BelisamaSlashMenu, { menu }, { empty: () => h('p', 'No result') })],
+            )
+          : null,
+      ]),
+    ]
+  },
+})
+```
+
+- `BelisamaSlashMenu` renders, while the menu is open, a `ul` with `MenuState.attributes` and one `li` per entry with its `MenuItem.attributes`, unchanged: the editable area's `aria-controls` and `aria-activedescendant` name them, wherever they are in the page. It adds no class and no style; `core`'s stylesheet styles the classes those attributes carry.
+- The arrow keys, `Enter` and `Escape` stay in the editable area, which keeps the focus; the menu follows. A click or a tap on an option chooses it through `editor.menu.select`, and its `mousedown` is prevented so that the focus does not leave the editor. The selected option is scrolled into view.
+- While the menu stays open, the listbox and the options of the entries that stay listed are the same elements, so a screen reader announces the next option, not a new list.
+- Slots: `option` (`{ item }`) replaces an option's content (an icon beside the label, for example), `empty` follows the empty listbox when nothing matches.
+- **Your own markup.** Render `menu.state` yourself, with `v-bind="menu.listProps()"` on the listbox and `v-bind="menu.optionProps(item)"` on each option, keyed by `item.id`: the attributes and the choosing stay `core`'s.
+- **With a toolbar.** Both bindings are needed on one component: `h(BelisamaEditor, mergeProps(toolbar.bind, menu.bind, { … }))`, or `v-bind="mergeProps(toolbar.bind, menu.bind)"` in a template. Vue's `mergeProps` keeps both listeners of an event, where a spread keeps the last one.
+
 ## How the component behaves
 
 Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md#9-amendment-of-2026-12-05-the-editor-components-lifecycle-contract), and each rule has a test in `test/editor.test.ts`.
@@ -109,6 +155,7 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 - **Options read once.** `idPrefix`, `strings`, `extensions`, `features`, `nodeViews`, `keymap`, `headingLevels`, `linkProtocols`, `imageProtocols`, and whether `onAnnounce` is given, are read when the editor is created. To change one, give the component a new `key`: Vue then makes a new instance, which keeps the document through `v-model` but not the undo history nor the selection. `editable` follows its changes (options without it mean editable); the callbacks (`onChange`, `onUpdate`, `onSettled`, `onMenu`, `onAnnounce`) are read each time they are called.
 - **`ready`.** Emitted once, with the `Editor`, when it is mounted in the browser; never on a server.
 - **`update`.** Emitted with the `Editor` once for each state its view takes (`core`'s `onUpdate`), after `options.onUpdate`.
+- **`menu`.** Emitted with the slash menu's `MenuState` each time it changes (`core`'s `onMenu`), after `options.onMenu`.
 - **`destroy`.** Emitted once, just before the component destroys its editor, when it unmounts.
 - **Errors.** An invalid `modelValue` makes `createEditor` throw a `DocumentError`, which reaches Vue's error handling (`onErrorCaptured`, `app.config.errorHandler`); `ready` is then not emitted.
 - **`KeepAlive`.** The editor is kept while the component is deactivated, and its slash menu is closed.
@@ -119,11 +166,13 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 
 | Export | Kind | Description |
 |---|---|---|
-| `BelisamaEditor` | component | Props: `modelValue?: NodeJSON` (the document; an empty one without it), `options?: BelisamaEditorOptions`. Events: `update:modelValue` (the new `NodeJSON`, once per change made in the editor), `ready` (the `Editor`, once mounted), `update` (the `Editor`, once per state), `destroy` (once, before the editor is destroyed). Renders one `div` with an id and no Vue children: the editor owns its content. |
+| `BelisamaEditor` | component | Props: `modelValue?: NodeJSON` (the document; an empty one without it), `options?: BelisamaEditorOptions`. Events: `update:modelValue` (the new `NodeJSON`, once per change made in the editor), `ready` (the `Editor`, once mounted), `update` (the `Editor`, once per state), `menu` (the `MenuState`, at each change), `destroy` (once, before the editor is destroyed). Renders one `div` with an id and no Vue children: the editor owns its content. |
 | `BelisamaEditorOptions` | type | `createEditor`'s `EditorOptions` without `mount` and `content`. The component gives `core` the objects themselves, also when the host keeps them in a reactive object. |
 | `useEditorState(read)` | composable | Returns `{ state, editor, bind, run }`: `state` is a read-only `shallowRef` of `read(editor)` (`undefined` until ready and after `destroy`), `editor` a read-only `shallowRef` of the `Editor`, `bind` the `onReady`, `onUpdate` and `onDestroy` listeners to spread on `BelisamaEditor`, `run(name, ...args)` runs a command (`'refused'` before ready). |
 | `toolbarState(editor, commands)` | function | `{ can, marks, link, blocks, selected, menu }` for the calls named by `commands` (`Record<string, CommandCall>`). |
-| `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle` | type | The types above. |
+| `useSlashMenu()` | composable | Returns `{ state, anchor, editor, bind, select, listProps, optionProps }`: `state` a read-only `shallowRef` of the `MenuState` (`undefined` until ready and after `destroy`), `anchor` one of `{ left, right, top, bottom }` (the `/` in viewport coordinates, `null` while closed), `bind` the `onReady`, `onMenu`, `onUpdate` and `onDestroy` listeners, `select(id)` (`editor.menu.select`, `'refused'` before ready), `listProps()` and `optionProps(item)` for markup of your own. |
+| `BelisamaSlashMenu` | component | Prop: `menu` (a `useSlashMenu` handle). Slots: `option` (`{ item }`), `empty`. Renders nothing while the menu is closed. |
+| `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle`, `SlashMenuHandle`, `SlashMenuBinding`, `MenuAnchor` | type | The types above. |
 
 The `Editor` given by `ready` is `@belisama/core`'s: run commands with `editor.run`, read the state with `editor.can` and `editor.view.state`. Changes go through `run`, `setJSON` and the menu, never through `view.dispatch`.
 

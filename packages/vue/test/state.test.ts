@@ -32,8 +32,6 @@ const commands = {
   h1: ['setHeading', 1],
 } as const
 
-type Toolbar = ReturnType<typeof useToolbarPage>
-
 /**
  * A page with an editor and a toolbar that renders `toolbarState`, as a host writes it:
  *
