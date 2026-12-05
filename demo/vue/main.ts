@@ -31,11 +31,13 @@ import {
 } from 'vue'
 import { fakeEmbedPicker, fakeImagePicker, placeholderPolicy, samples } from '../media.ts'
 import { sampleBlock } from '../sample-block.ts'
+import { CalloutView, callout } from './callout.ts'
 import { TestBlockView, tonesKey } from './test-block-view.ts'
 
 const pictures = samples()
 const extensions = [
   sampleBlock,
+  callout,
   ...blocks({
     pickImages: fakeImagePicker(pictures),
     pickEmbed: fakeEmbedPicker,
@@ -77,6 +79,11 @@ const CONTENT: NodeJSON = {
     },
     { type: 'blockquote', content: [paragraph(text('A quote.'))] },
     { type: 'test_block', attrs: { title: 'A block of the host, shown by Vue', tone: 'plain' } },
+    {
+      type: 'callout',
+      attrs: { tone: 'info' },
+      content: [text('A callout: its text is edited in the editor, its tone by Vue.')],
+    },
     ...(sea
       ? [
           {
@@ -231,7 +238,7 @@ const Page = defineComponent({
     const options = {
       strings: { editorLabel: 'Article body' },
       extensions,
-      nodeViews: { test_block: vueNodeView(TestBlockView) },
+      nodeViews: { test_block: vueNodeView(TestBlockView), callout: vueNodeView(CalloutView) },
     }
     return () => [
       h('header', { class: 'page-header' }, [

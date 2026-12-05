@@ -5,7 +5,7 @@
 // The automated part of MC-6 (docs/context/plan.md); M3-T9 extends it.
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { newPage, type Page } from '../scripts/lib/page.ts'
+import { type AXNode, newPage, type Page } from '../scripts/lib/page.ts'
 
 const ROOT = fileURLToPath(new URL('../dist/demo/', import.meta.url))
 
@@ -213,5 +213,67 @@ describe('The Vue demo (FR-VU9)', () => {
       }
     })()`)
     expect(placed).toEqual({ inBody: true, inside: true, noSideways: true, visible: true })
+  })
+})
+
+describe('The adapter in a real browser (M4-T7, Vue part)', () => {
+  const role = (node: AXNode) => String(node.role?.value ?? '')
+  const name = (node: AXNode) => String(node.name?.value ?? '')
+
+  it('E2E FR-VU6, FR-VU7: names its toolbar, editor, menu and node views for assistive technology', async () => {
+    await caretAtEnd()
+    await page.type('/')
+    await page.waitFor("document.querySelector('[role=listbox]') !== null")
+
+    const named = (await page.axTree())
+      .filter((node) => !node.ignored)
+      .map((node) => `${role(node)}: ${name(node)}`)
+    expect(named).toEqual(
+      expect.arrayContaining([
+        'toolbar: Formatting',
+        'textbox: Article body',
+        'listbox: Insert menu',
+        'group: Test block (Vue)',
+        'group: Callout (Vue)',
+      ]),
+    )
+  })
+
+  it('E2E FR-VU7: composes inside the text of a Vue node view, which stays the same element', async () => {
+    const before = await page.evaluate<string>(`(() => {
+      const text = document.querySelector('.vue-callout .callout-text')
+      text.dataset.mark = 'kept'
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      range.collapse(false)
+      text.closest('.belisama-editor').focus()
+      window.getSelection().removeAllRanges()
+      window.getSelection().addRange(range)
+      return text.textContent
+    })()`)
+    await page.evaluate('new Promise((done) => setTimeout(done, 50))') // ProseMirror's own selection
+    await page.type(' f')
+    await page.compose(['^', 'ê'])
+    await page.compose([], 'ê')
+    await page.type('te')
+
+    const doc = await modelWhere((d) => JSON.stringify(d).includes('fête'))
+    const callout = doc.content?.find((node) => node.type === 'callout')
+    expect(textOf(callout as Json)).toBe(`${before} fête`)
+    expect(
+      await page.evaluate("document.querySelector('.vue-callout .callout-text').dataset.mark"),
+    ).toBe('kept')
+  })
+
+  it('E2E FR-VU7: keeps the caret in a Vue node view made under it, so typing goes into its text', async () => {
+    await caretAtEnd()
+    await page.type('/callout')
+    await page.press('Enter')
+    await page.waitFor("document.querySelectorAll('.vue-callout').length === 2")
+    await page.type('Inside')
+
+    const doc = await modelWhere((d) => JSON.stringify(d).includes('Inside'))
+    const callouts = doc.content?.filter((node) => node.type === 'callout') ?? []
+    expect(callouts.map(textOf)).toContain('Inside')
   })
 })

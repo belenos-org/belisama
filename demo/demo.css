@@ -784,3 +784,25 @@ summary:focus-visible {
     outline-offset: -2px;
   }
 }
+
+/* The Vue demo's callout (demo/vue/callout.ts): a bar of its own above the text. */
+.surface .vue-callout {
+  margin: 0 0 0.9em;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 4px solid var(--belisama-color-accent);
+  border-radius: calc(var(--belisama-radius) * 1.6);
+  background: var(--demo-page);
+}
+
+.surface .vue-callout[data-tone="warning"] {
+  border-inline-start-color: var(--belisama-color-danger, CanvasText);
+}
+
+.surface .vue-callout-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font: 0.875rem var(--demo-font-ui);
+}
