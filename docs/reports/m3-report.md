@@ -7,7 +7,6 @@ The agent wrote this report on 2026-12-05 (M3-T9) for the maintainer.
 **Before M3 exits:**
 - **MC-6** (M3-T10): the maintainer's manual check.
 - **His acceptance of this report.**
-- **His decision on the DCO gate.** Two commits of his own, on the `m3-vue` branch, have no `Signed-off-by` (section *Gates*).
 
 ## Outcome
 
@@ -45,7 +44,7 @@ The API is in the [package README](../../packages/vue/README.md) and the design 
 
 ## Gates
 
-Final values, at `365d826`.
+Final values, at `3da9c4d`.
 
 | Gate | Value | Target |
 |---|---|---|
@@ -55,12 +54,16 @@ Final values, at `365d826`.
 | Size of `@belisama/vue` | 3,105 B minified and gzip -9, with its peers `vue` and `core` left out | ≤ 10 KB (NFR-VU1) |
 | Package README | 5 sections; its minimal example is type-checked | DOC-1 (NFR-VU3) |
 | Other checks in `check` | Licences, SPDX, dependency graph, network, API snapshots, packed tarballs, changesets, workflow: 0 violations | 0 |
-| DCO | **2 violations**: `f340360` "Enable Entire" and `212f573` "bd init: initialize beads issue tracking", both by the maintainer on 2026-12-03 and both on `m3-vue` and `origin/m3-vue` | 0 |
+| DCO | 343 commits, 0 violations, after the rewrite described below | 0 violations |
 
 About the DCO gate:
-- `scripts/ci-local.sh all` stops at its first stage, `dco`, because of these 2 violations.
-- Every other stage was run on its own and is green: `install`, `check`, `test-bun`, `test-node`, `e2e` and `release-pack`.
-- Fixing the history would rewrite published commits, which needs the maintainer's approval (AGENTS.md).
+- Two of the maintainer's commits of 2026-12-03 on `m3-vue` had no `Signed-off-by`: "bd init: initialize beads issue tracking" and "Enable Entire". `scripts/ci-local.sh all` stopped at its first stage, `dco`.
+- On 2026-12-05 the maintainer approved rewriting `m3-vue`'s history and force-pushing it.
+- His sign-off was added to those two commits only, with his author identity, by `git filter-branch --msg-filter` over `m3-vue ^main`.
+  - Every tree is unchanged, and the merges are kept.
+  - The 57 commits from there on have new hashes. The hashes cited in this report, the context and the decisions log are the new ones (the two commits are now `5e61f25` and `860f89b`).
+  - The former branch is kept locally as `m3-vue-before-dco`.
+- After the rewrite, every stage of `scripts/ci-local.sh all` is green.
 
 The coverage threshold is on lines; the vitest table gives 98.82 % in its "% Stmts" column.
 
@@ -134,10 +137,10 @@ The rows marked "See below" in detail:
 - **M3-T4 to M3-T7.** Each task had its own judge. All accepted, after:
   - three correction rounds for M3-T4, on `v-model` during compositions;
   - one round each for M3-T5, M3-T6, and M3-T7's node views and its demo.
-- **M3 as a whole**, at `4cc01bf`: **accept with findings**: 0 blockers, 1 major, 3 minor, 6 nits.
+- **M3 as a whole**, at `2a5b8a3`: **accept with findings**: 0 blockers, 1 major, 3 minor, 6 nits.
   - The judge ran 35 mutations of `packages/vue/src`: 22 were killed, 12 survived and 1 did not apply.
-  - The findings are answered in `9478517` and listed below.
-- **Re-judgement of the answers** (`4cc01bf..9478517`): **accept with one finding**, a minor regression: a node view made with `defineAsyncComponent` received no props. The judge's probes of the composition wait after the major fix passed. The regression is answered in `365d826`: an async component receives the props its loaded component declares. Its test was written first and observed red (`undefined` where "Sunflowers" was expected).
+  - The findings are answered in `24b0507` and listed below.
+- **Re-judgement of the answers** (`2a5b8a3..24b0507`): **accept with one finding**, a minor regression: a node view made with `defineAsyncComponent` received no props. The judge's probes of the composition wait after the major fix passed. The regression is answered in `3da9c4d`: an async component receives the props its loaded component declares. Its test was written first and observed red (`undefined` where "Sunflowers" was expected).
 
 ### Major
 
@@ -186,23 +189,20 @@ The rows marked "See below" in detail:
 
 ## Commits
 
-On `m3-vue`; pushed up to `1bf202b` before this report.
+On `m3-vue`, with the hashes after the DCO rewrite.
 
 | Commits | Task |
 |---|---|
 | `355c3f9`, `557bae5`, `7ace19b`, `96aeb76`, `87c7ecf` | M3-T1 (ADR 0008, the specification, the review), M3-T3 |
 | `7499a3d`, `43cdcbb` | M3-T2 (`onUpdate`) |
-| `d4c01b1`, `0065283`, `cb90164` | M3-T4 |
-| `28d2945`, `a9bb471` | M3-T5 |
-| `9fb711b`, `f8c88b8`, `0e44274` | M3-T6 |
-| `1eb5001`, `2280cf1`, `f8c012e`, `1f50061`, `5b1f13b`, `7726d4e` | M3-T7 |
-| `1bf202b` | M3-T8 |
-| `4cc01bf`, `9478517`, `365d826`, and this report's commit | M3-T9 |
+| `4a41d5b`, `61be779`, `e37c3b1` | M3-T4 |
+| `0ea87ac`, `a19fb77` | M3-T5 |
+| `1b0c2ba`, `9f7c67f`, `9e8f84d` | M3-T6 |
+| `bcfebf4`, `26eb2a9`, `f9bb792`, `8150cc7`, `2a1da0a`, `ed2b7d0` | M3-T7 |
+| `54679e9` | M3-T8 |
+| `2a5b8a3`, `24b0507`, `3da9c4d`, and this report's commit | M3-T9 |
 
 ## What remains for the maintainer
 
 1. **MC-6** (M3-T10): MC-2's slash-menu steps and MC-3's block steps on the Vue demo, by keyboard and with Orca, in Chromium. The procedure is in [manual-checks.md](manual-checks.md#mc-6).
-2. **The DCO violations of `f340360` and `212f573`.** There are two ways to fix them:
-   - re-sign them by rewriting `m3-vue`'s history and force-pushing it (his explicit approval needed);
-   - record a remediation that he signs, without rewriting history.
-3. **Acceptance of this report**, and his veto on the decisions above. M3 exits once MC-6 is recorded and he accepts this report.
+2. **Acceptance of this report**, and his veto on the decisions above. M3 exits once MC-6 is recorded and he accepts this report.
