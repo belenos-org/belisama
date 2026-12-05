@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01VTTfGXMNKhAZRA5iCKSAHV",
+  "agent_id": "aaad18523bf47fb74",
+  "subagent_type": "general-purpose",
+  "task_description": "Judge M3-T6 slash menu",
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 86440,
+    "cache_read_tokens": 1073207,
+    "output_tokens": 16727,
+    "api_call_count": 17
+  },
+  "started_at": "2026-12-05T22:03:51.085049046+01:00",
+  "completed_at": "2026-12-05T22:06:48.379664162+01:00"
+}
