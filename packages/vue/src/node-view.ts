@@ -188,7 +188,18 @@ export const NodeViewHost = defineComponent({
   props: { entry: { type: Object as PropType<NodeViewEntry>, required: true } },
   setup(props) {
     provide(contentKey, props.entry.content)
-    const declared = declaredProps(props.entry.component)
+    const { component } = props.entry
+    // An async component (defineAsyncComponent) declares nothing itself: its loaded component's
+    // props count, known once it resolves; until then it renders nothing of its own.
+    const loader = (component as { __asyncLoader?: () => Promise<Component> }).__asyncLoader
+    const declared = shallowRef(loader ? undefined : declaredProps(component))
+    if (loader)
+      loader().then(
+        (loaded) => {
+          declared.value = declaredProps(loaded)
+        },
+        () => {}, // the wrapper reports the failure through Vue's error handling
+      )
     return () => {
       const { entry } = props
       const all: Record<string, unknown> = {
@@ -199,7 +210,7 @@ export const NodeViewHost = defineComponent({
         setAttrs: entry.setAttrs,
       }
       // Only the props the component declares: the others would fall through as attributes.
-      return h(entry.component, declared ? pick(all, declared) : all)
+      return h(entry.component, declared.value ? pick(all, declared.value) : all)
     }
   },
 })

@@ -6,7 +6,16 @@ import './support/dom.ts' // first: the DOM globals exist before Vue is evaluate
 
 import { defineNode, type NodeJSON } from '@belisama/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, inject, onUnmounted, type PropType, provide, ref } from 'vue'
+import {
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  inject,
+  onUnmounted,
+  type PropType,
+  provide,
+  ref,
+} from 'vue'
 import { BelisamaEditor, NodeViewContent, type NodeViewProps, vueNodeView } from '../src/index.ts'
 import { testWindow } from './support/dom.ts'
 import { compose, host, select, track, unmountAll } from './support/editing.ts'
@@ -217,6 +226,21 @@ describe('Registering a Vue component as a node view', () => {
 
     const line = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('.line')
     expect(line?.textContent).toBe('getPos node run selected setAttrs')
+  })
+
+  it('gives an async component the props its loaded component declares (FR-VU7)', async () => {
+    const Title = defineComponent({
+      props: { node: nodeViewProps.node },
+      setup: (props) => () => h('p', { class: 'title' }, String(props.node.attrs.title)),
+    })
+    const Lazy = defineAsyncComponent(() => Promise.resolve(Title))
+    const page = host(cardDocument, { extensions: [card], nodeViews: { card: vueNodeView(Lazy) } })
+    await nextTick()
+    await new Promise((done) => setTimeout(done, 0)) // the loader resolves
+
+    const title = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('.title')
+    expect(title?.textContent).toBe('Sunflowers')
+    expect(title?.getAttributeNames()).toEqual(['class'])
   })
 
   it('reads props declared in kebab case, as an object, or inherited through extends and mixins (FR-VU7)', async () => {
