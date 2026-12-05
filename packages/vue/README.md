@@ -1,6 +1,6 @@
 # @belisama/vue
 
-> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5) and the slash menu (M3-T6) are written; Vue node views follow. Its first release is a later decision of the maintainer.
+> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5) and the slash menu (M3-T6) and Vue node views (M3-T7) are written; the Vue demo page follows. Its first release is a later decision of the maintainer.
 
 ## Purpose
 
@@ -148,6 +148,62 @@ const Page = defineComponent({
 - **Your own markup.** Render `menu.state` yourself, with `v-bind="menu.listProps()"` on the listbox and `v-bind="menu.optionProps(item)"` on each option, keyed by `item.id`: the attributes and the choosing stay `core`'s.
 - **With a toolbar.** Both bindings are needed on one component: `h(BelisamaEditor, mergeProps(toolbar.bind, menu.bind, { … }))`, or `v-bind="mergeProps(toolbar.bind, menu.bind)"` in a template. Vue's `mergeProps` keeps both listeners of an event, where a spread keeps the last one.
 
+## Node views
+
+A block of your own (defined with `@belisama/core`'s `defineNode`) can be shown by a Vue component: register it with `vueNodeView` in `options.nodeViews`, by node name. The component is rendered inside the editor component, so it sees what you `provide` above it, your application's components and Vue's error handling.
+
+<!-- example-prelude
+declare const article: NodeJSON
+-->
+```ts
+import { defineNode, type NodeJSON } from '@belisama/core'
+import { BelisamaEditor, NodeViewContent, type NodeViewProps, vueNodeView } from '@belisama/vue'
+import { defineComponent, h, type PropType } from 'vue'
+
+const callout = defineNode({
+  name: 'callout',
+  spec: {
+    group: 'block',
+    content: 'inline*',
+    attrs: { tone: { default: 'info' } },
+    toDOM: (node) => ['div', { class: 'callout', 'data-tone': String(node.attrs.tone) }, 0],
+  },
+  markdown: 'fenced',
+})
+
+const Callout = defineComponent({
+  props: {
+    node: { type: Object as PropType<NodeViewProps['node']>, required: true },
+    selected: { type: Boolean, required: true },
+    setAttrs: { type: Function as PropType<NodeViewProps['setAttrs']>, required: true },
+  },
+  setup: (props) => () =>
+    h('div', { class: ['callout', { 'is-selected': props.selected }] }, [
+      h('select', {
+        'aria-label': 'Tone',
+        value: String(props.node.attrs.tone),
+        onChange: (event: Event) => props.setAttrs({ tone: (event.target as HTMLSelectElement).value }),
+      }, [h('option', { value: 'info' }, 'Info'), h('option', { value: 'warning' }, 'Warning')]),
+      h(NodeViewContent, { class: 'callout-text' }), // the editable text goes here
+    ]),
+})
+
+const Page = defineComponent({
+  setup: () => () =>
+    h(BelisamaEditor, {
+      modelValue: article,
+      options: { extensions: [callout], nodeViews: { callout: vueNodeView(Callout) } },
+    }),
+})
+```
+
+- **Props** (`NodeViewProps`): `node` (the ProseMirror node: read it, never change it), `selected` (the node is selected as a whole), `getPos()`, `run(name, command)` (a ProseMirror command, through `core`'s composition guard) and `setAttrs(attrs)` (merges attributes into the node, as one change: `'done'`, `'queued'` during a composition, `'refused'` once the node is gone). Declare the ones you use.
+- **Updates.** When the node changes, the component re-renders with the new `node`. During an input-method composition the new node waits for the composition to end, so nothing around the text being composed changes.
+- **Content.** For a node with content, put `NodeViewContent` where the text goes. It is the same element for the node view's life: a re-render of your component never touches it, nor the selection. Without it, the content comes first in the node view's element.
+- **Your fields.** Events in your component's `input`, `textarea`, `select`, `button` and `contenteditable` elements (outside the content) are theirs, not the editor's: Enter in a field does not split a block. Save a field's value with `setAttrs`.
+- **Lifecycle.** The component mounts on the render after ProseMirror creates the node view, and unmounts on the render after ProseMirror destroys it (the node deleted, or replaced by a node of another type), or with the editor component.
+- `vueNodeView(component, { as, contentAs })`: `as` is the node view's element (`div`, `span` for an inline node), `contentAs` the content's (`div`, or `span`). A node view selected as a whole has ProseMirror's `ProseMirror-selectednode` class. Plain `core` node-view factories can sit beside Vue ones in `nodeViews`.
+
 ## How the component behaves
 
 Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md#9-amendment-of-2026-12-05-the-editor-components-lifecycle-contract), and each rule has a test in `test/editor.test.ts`.
@@ -167,13 +223,15 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 
 | Export | Kind | Description |
 |---|---|---|
-| `BelisamaEditor` | component | Props: `modelValue?: NodeJSON` (the document; an empty one without it), `options?: BelisamaEditorOptions`. Events: `update:modelValue` (the new `NodeJSON`, once per change made in the editor), `ready` (the `Editor`, once mounted), `update` (the `Editor`, once per state), `menu` (the `MenuState`, at each change), `destroy` (once, before the editor is destroyed). Renders one `div` with an id and no Vue children: the editor owns its content. |
-| `BelisamaEditorOptions` | type | `createEditor`'s `EditorOptions` without `mount` and `content`. The component gives `core` the objects themselves, also when the host keeps them in a reactive object. |
+| `BelisamaEditor` | component | Props: `modelValue?: NodeJSON` (the document; an empty one without it), `options?: BelisamaEditorOptions`. Events: `update:modelValue` (the new `NodeJSON`, once per change made in the editor), `ready` (the `Editor`, once mounted), `update` (the `Editor`, once per state), `menu` (the `MenuState`, at each change), `destroy` (once, before the editor is destroyed). Renders one `div` with an id and the host's other attributes, and no Vue children: the editor owns its content (Vue node views are rendered into their own elements). |
+| `BelisamaEditorOptions` | type | `createEditor`'s `EditorOptions` without `mount` and `content`, whose `nodeViews` also take `VueNodeView`s. The component gives `core` the objects themselves, also when the host keeps them in a reactive object. |
 | `useEditorState(read)` | composable | Returns `{ state, editor, bind, run }`: `state` is a read-only `shallowRef` of `read(editor)` (`undefined` until ready and after `destroy`), `editor` a read-only `shallowRef` of the `Editor`, `bind` the `onReady`, `onUpdate` and `onDestroy` listeners to spread on `BelisamaEditor`, `run(name, ...args)` runs a command (`'refused'` before ready). |
 | `toolbarState(editor, commands)` | function | `{ can, marks, link, blocks, selected, menu }` for the calls named by `commands` (`Record<string, CommandCall>`). |
 | `useSlashMenu()` | composable | Returns `{ state, anchor, editor, bind, select, listProps, optionProps }`: `state` a read-only `shallowRef` of the `MenuState` (`undefined` until ready and after `destroy`), `anchor` one of `{ left, right, top, bottom }` (the `/` in viewport coordinates, `null` while closed), `bind` the `onReady`, `onMenu`, `onUpdate` and `onDestroy` listeners, `select(id)` (`editor.menu.select`, `'refused'` before ready), `listProps()` and `optionProps(item)` for markup of your own. |
 | `BelisamaSlashMenu` | component | Prop: `menu` (a `useSlashMenu` handle). Slots: `option` (`{ item }`), `empty`. Renders nothing while the menu is closed. |
-| `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle`, `SlashMenuHandle`, `SlashMenuBinding`, `MenuAnchor` | type | The types above. |
+| `vueNodeView(component, options?)` | function | A `VueNodeView` for `options.nodeViews`: the component receives `NodeViewProps`. |
+| `NodeViewContent` | component | Where a node view's component puts the node's content. |
+| `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle`, `SlashMenuHandle`, `SlashMenuBinding`, `MenuAnchor`, `NodeViewProps`, `VueNodeView`, `VueNodeViewOptions` | type | The types above. |
 
 The `Editor` given by `ready` is `@belisama/core`'s: run commands with `editor.run`, read the state with `editor.can` and `editor.view.state`. Changes go through `run`, `setJSON` and the menu, never through `view.dispatch`.
 

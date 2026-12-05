@@ -9,6 +9,13 @@ export {
   useSlashMenu,
 } from './menu.ts'
 export {
+  NodeViewContent,
+  type NodeViewProps,
+  type VueNodeView,
+  type VueNodeViewOptions,
+  vueNodeView,
+} from './node-view.ts'
+export {
   type BlockState,
   type CommandCall,
   type EditorBinding,

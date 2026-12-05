@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: CECILL-C
 // editor.d.ts
-import { type Editor, type EditorOptions, type MenuState, type NodeJSON } from '@belisama/core';
+import { type Editor, type EditorOptions, type MenuState, type NodeJSON, type NodeViewFactory } from '@belisama/core';
 import { type PropType } from 'vue';
+import { type VueNodeView } from './node-view.ts';
 /**
  * What `BelisamaEditor` passes to `createEditor`: every option except `mount` (the component's
  * own element) and `content` (its `modelValue`). Only `editable` and the callbacks follow later
  * changes; the others are read once, when the editor is created.
  */
-export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content'>;
+export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content' | 'nodeViews'> & {
+    /** Node views by node name: core's factories, or Vue components through `vueNodeView`. */
+    readonly nodeViews?: Readonly<Record<string, NodeViewFactory | VueNodeView>>;
+};
 /**
  * Mounts a belisama editor in its own element, with the document as `v-model`.
  *
@@ -31,7 +35,7 @@ export declare const BelisamaEditor: import("vue").DefineComponent<import("vue")
     };
 }>, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
     [key: string]: any;
-}>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
+}>[], {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
     'update:modelValue': (value: NodeJSON) => boolean;
     ready: (editor: Editor) => boolean;
     update: (editor: Editor) => boolean;
@@ -59,6 +63,7 @@ export declare const BelisamaEditor: import("vue").DefineComponent<import("vue")
 // index.d.ts
 export { BelisamaEditor, type BelisamaEditorOptions } from './editor.ts';
 export { BelisamaSlashMenu, type MenuAnchor, type SlashMenuBinding, type SlashMenuHandle, useSlashMenu, } from './menu.ts';
+export { NodeViewContent, type NodeViewProps, type VueNodeView, type VueNodeViewOptions, vueNodeView, } from './node-view.ts';
 export { type BlockState, type CommandCall, type EditorBinding, type EditorStateHandle, type ToolbarState, toolbarState, useEditorState, } from './state.ts';
 // json.d.ts
 /** Whether two JSON values are equal: same keys and values, key order ignored. */
@@ -123,6 +128,79 @@ export declare const BelisamaSlashMenu: import("vue").DefineComponent<import("vu
     };
     empty: Record<string, never>;
 }>, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+// node-view.d.ts
+import type { NodeViewContext, NodeViewFactory, Outcome } from '@belisama/core';
+import { type Component, type PropType, type ShallowRef } from 'vue';
+type Node = NodeViewContext['node'];
+/** What a node view's component receives as props. */
+export type NodeViewProps = {
+    /** The ProseMirror node; a new one, of the same type, when it changes. Read it, never mutate. */
+    readonly node: Node;
+    /** Whether the node is selected as a whole. */
+    readonly selected: boolean;
+    /** The node's position in the document, or `undefined` once it is gone. */
+    readonly getPos: () => number | undefined;
+    /** Runs a ProseMirror command through core's composition guard. */
+    readonly run: NodeViewContext['run'];
+    /** Merges `attrs` into the node's attributes, as one change; `'refused'` once it is gone. */
+    readonly setAttrs: (attrs: Readonly<Record<string, unknown>>) => Outcome;
+};
+/** The node view's element (`as`) and the element that holds its content (`contentAs`). */
+export type VueNodeViewOptions = {
+    readonly as?: string;
+    readonly contentAs?: string;
+};
+declare const brand: unique symbol;
+/** A Vue component registered as a node view, for `options.nodeViews`. */
+export type VueNodeView = {
+    readonly [brand]: true;
+    readonly component: Component;
+    readonly options: VueNodeViewOptions;
+};
+/** Registers `component` as a node view: give it in `options.nodeViews` by node name. */
+export declare function vueNodeView(component: Component, options?: VueNodeViewOptions): VueNodeView;
+/** What `BelisamaEditor` renders for one node view. */
+export type NodeViewEntry = {
+    readonly key: number;
+    readonly target: HTMLElement;
+    readonly component: Component;
+    readonly content: {
+        readonly element: HTMLElement;
+        readonly as: string;
+    } | undefined;
+    readonly node: ShallowRef<Node>;
+    readonly selected: ShallowRef<boolean>;
+    readonly getPos: () => number | undefined;
+    readonly run: NodeViewContext['run'];
+    readonly setAttrs: NodeViewProps['setAttrs'];
+};
+/**
+ * core's node-view factories for `nodeViews`: a `VueNodeView` becomes a factory that adds its
+ * entry to `entries` while ProseMirror keeps the node view; a plain factory is kept as it is.
+ */
+export declare function nodeViewFactories(nodeViews: Readonly<Record<string, NodeViewFactory | VueNodeView>>, entries: ShallowRef<readonly NodeViewEntry[]>): Record<string, NodeViewFactory>;
+/** Renders one node view's component with its props; it alone re-renders when they change. */
+export declare const NodeViewHost: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    entry: {
+        type: PropType<NodeViewEntry>;
+        required: true;
+    };
+}>, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
+    [key: string]: any;
+}>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    entry: {
+        type: PropType<NodeViewEntry>;
+        required: true;
+    };
+}>> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+/**
+ * Where a node view's component puts the node's content: an element into which the content
+ * element is moved when it mounts, for the node view's life. Vue renders no child in it.
+ */
+export declare const NodeViewContent: import("vue").DefineComponent<{}, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
+    [key: string]: any;
+}>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export {};
 // state.d.ts
 import { type Editor, type MenuState, type Outcome } from '@belisama/core';
 import { type ShallowRef } from 'vue';

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: CECILL-C
 // Test helpers for the editor component: a host page bound with `v-model`, and the editing a
 // writer would do (typing, input-method composition). Agent tooling.
-import type { Editor, EditorOptions, NodeJSON } from '@belisama/core'
+import type { Editor, NodeJSON } from '@belisama/core'
 import { defineComponent, h, type Ref, ref, type ShallowRef, shallowRef } from 'vue'
-import { BelisamaEditor } from '../../src/index.ts'
+import { BelisamaEditor, type BelisamaEditorOptions } from '../../src/index.ts'
 import { testWindow } from './dom.ts'
 import { type Mounted, mount } from './mount.ts'
 
-export type HostOptions = Omit<EditorOptions, 'mount' | 'content'>
+export type HostOptions = BelisamaEditorOptions
 
 /** A document of one paragraph per text. */
 export const paragraphs = (...texts: string[]): NodeJSON => ({

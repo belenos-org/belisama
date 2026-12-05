@@ -7,6 +7,7 @@ import {
   type EditorOptions,
   type MenuState,
   type NodeJSON,
+  type NodeViewFactory,
 } from '@belisama/core'
 import {
   defineComponent,
@@ -16,18 +17,28 @@ import {
   onMounted,
   type PropType,
   shallowRef,
+  Teleport,
   toRaw,
   useId,
   watch,
 } from 'vue'
 import { sameJSON } from './json.ts'
+import {
+  type NodeViewEntry,
+  NodeViewHost,
+  nodeViewFactories,
+  type VueNodeView,
+} from './node-view.ts'
 
 /**
  * What `BelisamaEditor` passes to `createEditor`: every option except `mount` (the component's
  * own element) and `content` (its `modelValue`). Only `editable` and the callbacks follow later
  * changes; the others are read once, when the editor is created.
  */
-export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content'>
+export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content' | 'nodeViews'> & {
+  /** Node views by node name: core's factories, or Vue components through `vueNodeView`. */
+  readonly nodeViews?: Readonly<Record<string, NodeViewFactory | VueNodeView>>
+}
 
 /**
  * Mounts a belisama editor in its own element, with the document as `v-model`.
@@ -43,6 +54,7 @@ export type BelisamaEditorOptions = Omit<EditorOptions, 'mount' | 'content'>
  */
 export const BelisamaEditor = defineComponent({
   name: 'BelisamaEditor',
+  inheritAttrs: false, // the root is a fragment (the element and the node views' teleports)
   props: {
     modelValue: { type: Object as PropType<NodeJSON>, default: undefined },
     options: { type: Object as PropType<BelisamaEditorOptions>, default: undefined },
@@ -54,9 +66,11 @@ export const BelisamaEditor = defineComponent({
     menu: (state: MenuState) => typeof state === 'object',
     destroy: () => true,
   },
-  setup(props, { emit }) {
+  setup(props, { attrs, emit }) {
     const id = useId() // L1: the same on the server and in the browser
     const element = shallowRef<HTMLElement>()
+    // The Vue node views ProseMirror keeps, each rendered into its element (section 12).
+    const nodeViews = shallowRef<readonly NodeViewEntry[]>([])
     // L1: outside Vue's reactivity, which would wrap ProseMirror's objects in proxies.
     let editor: Editor | undefined
     let emitted: NodeJSON | undefined
@@ -86,8 +100,10 @@ export const BelisamaEditor = defineComponent({
       const mount = element.value as HTMLElement // set by the render below before mounting
       const initial = options()
       const content = props.modelValue === undefined ? undefined : toRaw(props.modelValue)
+      const { nodeViews: registered, ...rest } = initial
       editor = createEditor({
-        ...initial,
+        ...rest,
+        ...(registered ? { nodeViews: nodeViewFactories(registered, nodeViews) } : {}),
         mount,
         ...(content === undefined ? {} : { content }),
         // L6: callbacks are read when called, so that the host's latest ones run.
@@ -158,7 +174,13 @@ export const BelisamaEditor = defineComponent({
       editor = undefined
     })
 
-    // L2: no Vue children; ProseMirror owns everything inside the element.
-    return () => h('div', { ref: element, id })
+    // L2: no Vue children; ProseMirror owns everything inside the element. The node views'
+    // components are the component's children in Vue's tree, rendered into their elements.
+    return () => [
+      h('div', { ...attrs, key: 'editor', ref: element, id }),
+      ...nodeViews.value.map((entry) =>
+        h(Teleport, { key: entry.key, to: entry.target }, [h(NodeViewHost, { entry })]),
+      ),
+    ]
   },
 })

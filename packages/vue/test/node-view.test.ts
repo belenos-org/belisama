@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: CECILL-C
+// Vue components as node views, documented by their tests (M3-T7: FR-VU7; ADR 0008, section 12).
+// Each `describe` opens with the code a developer writes; each test states one rule, with its
+// criterion at the end of its name. Any Vue warning or error fails the test.
+import './support/dom.ts' // first: the DOM globals exist before Vue is evaluated (Vitest)
+
+import { defineNode, type NodeJSON } from '@belisama/core'
+import { afterEach, describe, expect, it } from 'vitest'
+import { defineComponent, h, inject, onUnmounted, type PropType, provide, ref } from 'vue'
+import { BelisamaEditor, NodeViewContent, type NodeViewProps, vueNodeView } from '../src/index.ts'
+import { testWindow } from './support/dom.ts'
+import { compose, host, select, track, unmountAll } from './support/editing.ts'
+import { mount, nextTick, vueErrors, vueWarnings } from './support/mount.ts'
+
+afterEach(() => {
+  unmountAll()
+  expect(vueWarnings.splice(0)).toEqual([])
+  expect(vueErrors.splice(0)).toEqual([])
+})
+
+// Two blocks of a host's own, defined with core's public API: an atom card with a title field,
+// and a callout whose text is edited in the editor.
+const card = defineNode({
+  name: 'card',
+  spec: {
+    group: 'block',
+    atom: true,
+    attrs: { title: { default: '' } },
+    toDOM: (node) => ['div', { class: 'card' }, String(node.attrs.title)],
+  },
+  markdown: 'fenced',
+})
+const callout = defineNode({
+  name: 'callout',
+  spec: {
+    group: 'block',
+    content: 'inline*',
+    attrs: { tone: { default: 'info' } },
+    toDOM: () => ['div', { class: 'callout' }, 0],
+  },
+  markdown: 'fenced',
+})
+
+const nodeViewProps = {
+  node: { type: Object as PropType<NodeViewProps['node']>, required: true },
+  selected: { type: Boolean, required: true },
+  getPos: { type: Function as PropType<NodeViewProps['getPos']>, required: true },
+  run: { type: Function as PropType<NodeViewProps['run']>, required: true },
+  setAttrs: { type: Function as PropType<NodeViewProps['setAttrs']>, required: true },
+} as const
+
+/** What the components below saw: their props at each render, and their unmounts. */
+const seen = { cards: [] as NodeViewProps[], callouts: [] as NodeViewProps[], unmounted: 0 }
+
+/** A card: its title in a field the writer edits, saved through setAttrs. */
+const Card = defineComponent({
+  props: nodeViewProps,
+  setup(props) {
+    onUnmounted(() => seen.unmounted++)
+    return () => {
+      seen.cards.push({ ...props })
+      return h('label', [
+        'Title ',
+        h('input', {
+          value: String(props.node.attrs.title),
+          onChange: (event: Event) =>
+            props.setAttrs({ title: (event.target as HTMLInputElement).value }),
+        }),
+      ])
+    }
+  },
+})
+
+/** A callout: a tone switch of its own above the content, which the editor owns. */
+const Callout = defineComponent({
+  props: nodeViewProps,
+  setup(props) {
+    const open = ref(false) // state of the component's own, outside the content
+    return () => {
+      seen.callouts.push({ ...props })
+      return h('div', { 'data-tone': String(props.node.attrs.tone) }, [
+        h(
+          'button',
+          { type: 'button', onClick: () => (open.value = !open.value) },
+          open.value ? 'Less' : 'More',
+        ),
+        h(NodeViewContent, { class: 'callout-text' }),
+      ])
+    }
+  },
+})
+
+const cardDocument: NodeJSON = {
+  type: 'doc',
+  content: [
+    { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
+    { type: 'card', attrs: { title: 'Sunflowers' } },
+  ],
+}
+const calloutDocument: NodeJSON = {
+  type: 'doc',
+  content: [
+    { type: 'callout', attrs: { tone: 'info' }, content: [{ type: 'text', text: 'Note' }] },
+  ],
+}
+
+/** An editor with the two blocks shown by Vue components. */
+async function editorWith(doc: NodeJSON) {
+  seen.cards.length = 0
+  seen.callouts.length = 0
+  seen.unmounted = 0
+  const page = host(doc, {
+    extensions: [card, callout],
+    nodeViews: { card: vueNodeView(Card), callout: vueNodeView(Callout) },
+  })
+  await nextTick() // node views' components mount on the render after ProseMirror makes them
+  return page
+}
+
+describe('Registering a Vue component as a node view', () => {
+  // const ArtworkCard = defineComponent({ props: { node, selected, getPos, run, setAttrs }, … })
+  // <BelisamaEditor v-model="doc" :options="{ extensions: [artwork],
+  //   nodeViews: { artwork: vueNodeView(ArtworkCard) } }" />
+
+  it("renders the component inside the node's element, with the node (FR-VU7)", async () => {
+    const page = await editorWith(cardDocument)
+
+    const element = page.editor.view.nodeDOM(8) as HTMLElement
+    expect(element.querySelector('input')?.value).toBe('Sunflowers')
+    expect(seen.cards.at(-1)?.node.attrs).toEqual({ title: 'Sunflowers' })
+    expect(seen.cards.at(-1)?.getPos()).toBe(8)
+    expect(seen.cards.at(-1)?.selected).toBe(false)
+  })
+
+  it('renders the node view in the element named by `as` (FR-VU7)', async () => {
+    const page = host(cardDocument, {
+      extensions: [card],
+      nodeViews: { card: vueNodeView(Card, { as: 'section' }) },
+    })
+    await nextTick()
+
+    expect((page.editor.view.nodeDOM(8) as HTMLElement).tagName).toBe('SECTION')
+  })
+
+  it('sees what the host provides above the editor component (FR-VU7)', async () => {
+    const Price = defineComponent({
+      props: nodeViewProps,
+      setup: () => {
+        const currency = inject<string>('currency', 'none')
+        return () => h('span', { class: 'currency' }, currency)
+      },
+    })
+    const Page = defineComponent({
+      setup() {
+        provide('currency', 'EUR')
+        return () =>
+          h(BelisamaEditor, {
+            modelValue: cardDocument,
+            options: { extensions: [card], nodeViews: { card: vueNodeView(Price) } },
+          })
+      },
+    })
+    const mounted = track(mount(Page))
+    await nextTick()
+
+    expect(mounted.element.querySelector('.currency')?.textContent).toBe('EUR')
+  })
+
+  it("keeps the editor component's root element, with the host's attributes on it (FR-VU7, L2)", async () => {
+    const Page = defineComponent({
+      setup: () => () =>
+        h(BelisamaEditor, {
+          class: 'article-body',
+          modelValue: cardDocument,
+          options: { extensions: [card], nodeViews: { card: vueNodeView(Card) } },
+        }),
+    })
+    const mounted = track(mount(Page))
+    await nextTick()
+
+    const roots = [...mounted.element.children]
+    expect(roots).toHaveLength(1)
+    expect(roots[0]?.classList.contains('article-body')).toBe(true)
+    expect(roots[0]?.querySelector('.belisama-editor')).not.toBeNull()
+  })
+
+  it('leaves a plain node-view factory as it is (FR-VU7)', async () => {
+    const page = host(cardDocument, {
+      extensions: [card],
+      nodeViews: {
+        card: () => {
+          const dom = document.createElement('figure')
+          return { dom }
+        },
+      },
+    })
+    await nextTick()
+
+    expect((page.editor.view.nodeDOM(8) as HTMLElement).tagName).toBe('FIGURE')
+  })
+})
+
+describe("Following the node's changes", () => {
+  it('re-renders the component with the new node when its attributes change (FR-VU7)', async () => {
+    const page = await editorWith(cardDocument)
+    const element = page.editor.view.nodeDOM(8)
+
+    expect(seen.cards.at(-1)?.setAttrs({ title: 'Irises' })).toBe('done')
+    await nextTick()
+
+    expect(page.editor.getJSON().content?.[1]).toEqual({ type: 'card', attrs: { title: 'Irises' } })
+    expect(page.editor.view.nodeDOM(8)).toBe(element) // the same node view
+    expect((element as HTMLElement).querySelector('input')?.value).toBe('Irises')
+  })
+
+  it('tells the component when its node is selected as a whole (FR-VU7)', async () => {
+    const page = await editorWith(cardDocument)
+
+    select(page.editor, { type: 'node', anchor: 8 })
+    await nextTick()
+    expect(seen.cards.at(-1)?.selected).toBe(true)
+    expect(
+      (page.editor.view.nodeDOM(8) as HTMLElement).classList.contains('ProseMirror-selectednode'),
+    ).toBe(true)
+
+    select(page.editor, { type: 'text', anchor: 1, head: 1 })
+    await nextTick()
+    expect(seen.cards.at(-1)?.selected).toBe(false)
+  })
+
+  it('unmounts the component when its node is deleted (FR-VU7)', async () => {
+    const page = await editorWith(cardDocument)
+    const { view } = page.editor
+
+    view.dispatch(view.state.tr.delete(8, 9))
+    await nextTick()
+
+    expect(seen.unmounted).toBe(1)
+    expect(seen.cards.at(-1)?.setAttrs({ title: 'Gone' })).toBe('refused')
+  })
+
+  it('unmounts the component with the editor component (FR-VU7)', async () => {
+    const page = await editorWith(cardDocument)
+
+    page.mounted.unmount()
+
+    expect(seen.unmounted).toBe(1)
+  })
+})
+
+describe("The node's content", () => {
+  // h('div', [h(MyControls), h(NodeViewContent, { class: 'text' })])
+
+  it('places the content where the component puts NodeViewContent (FR-VU7)', async () => {
+    const page = await editorWith(calloutDocument)
+
+    const element = page.editor.view.nodeDOM(0) as HTMLElement
+    expect(element.querySelector('.callout-text')?.textContent).toBe('Note')
+    expect(element.querySelector('button')?.textContent).toBe('More')
+  })
+
+  it('keeps the same content element, the node view and the selection across re-renders (FR-VU7)', async () => {
+    const page = await editorWith(calloutDocument)
+    const { view } = page.editor
+    const element = view.nodeDOM(0) as HTMLElement
+    const content = element.querySelector('.callout-text')?.firstElementChild
+    select(page.editor, { type: 'text', anchor: 3, head: 3 })
+
+    element.querySelector('button')?.click() // the component re-renders its own part
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 0)) // ProseMirror reads DOM mutations
+
+    expect(element.querySelector('button')?.textContent).toBe('Less')
+    expect(view.nodeDOM(0)).toBe(element)
+    expect(element.querySelector('.callout-text')?.firstElementChild).toBe(content)
+    expect(view.state.selection.toJSON()).toEqual({ type: 'text', anchor: 3, head: 3 })
+    expect(page.editor.getJSON()).toEqual(calloutDocument)
+  })
+
+  it('does not re-render during a composition, and catches up when it ends (FR-VU7)', async () => {
+    const page = await editorWith(calloutDocument)
+    const { view } = page.editor
+    const renders = seen.callouts.length
+
+    compose(page.editor, 'compositionstart')
+    view.dispatch(view.state.tr.insertText('s', 5).setNodeMarkup(0, undefined, { tone: 'warning' }))
+    await nextTick()
+    expect(seen.callouts.length).toBe(renders)
+
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+    expect(seen.callouts.length).toBe(renders + 1)
+    expect(seen.callouts.at(-1)?.node.attrs.tone).toBe('warning')
+    expect(seen.callouts.at(-1)?.node.textContent).toBe('Notes')
+  })
+})
+
+describe("The component's own fields", () => {
+  it("keeps the editor's keys out of its fields: Enter in a field does not split a block (FR-VU7)", async () => {
+    const page = await editorWith(cardDocument)
+    const input = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('input')
+    if (!input) throw new Error('no field')
+    select(page.editor, { type: 'text', anchor: 3, head: 3 })
+
+    const event = new testWindow.KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    input.dispatchEvent(event as unknown as Event)
+
+    expect(page.editor.getJSON()).toEqual(cardDocument)
+  })
+
+  it('saves a field through setAttrs, as one change of the document (FR-VU7)', async () => {
+    const page = await editorWith(cardDocument)
+    const input = (page.editor.view.nodeDOM(8) as HTMLElement).querySelector('input')
+    if (!input) throw new Error('no field')
+
+    input.value = 'Starry night'
+    input.dispatchEvent(new testWindow.Event('change', { bubbles: true }) as unknown as Event)
+    await nextTick()
+
+    expect(page.editor.getJSON().content?.[1]).toEqual({
+      type: 'card',
+      attrs: { title: 'Starry night' },
+    })
+    expect(page.emitted.at(-1)?.content?.[1]).toEqual({
+      type: 'card',
+      attrs: { title: 'Starry night' },
+    })
+  })
+})
