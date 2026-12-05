@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01ByxWDqXRDzHc9AZgJw39jz",
+  "agent_id": "adcce8d7e9fc6395d",
+  "subagent_type": "general-purpose",
+  "task_description": "Judge M3-T5 correction",
+  "files": [
+    ".beads/interactions.jsonl"
+  ],
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 62569,
+    "cache_read_tokens": 470272,
+    "output_tokens": 9012,
+    "api_call_count": 10
+  },
+  "started_at": "2026-12-05T18:35:19.487364622+01:00",
+  "completed_at": "2026-12-05T18:35:19.487460925+01:00"
+}
