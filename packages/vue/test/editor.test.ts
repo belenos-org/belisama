@@ -265,6 +265,61 @@ describe('Binding the document with v-model', () => {
     expect(page.emitted).toEqual([paragraphs('Later!')])
   })
 
+  // JSON that core accepts but writes back in its canonical form.
+  const nonCanonical: Array<[string, NodeJSON]> = [
+    ['an empty content array', { type: 'doc', content: [{ type: 'paragraph', content: [] }] }],
+    [
+      'an empty marks array',
+      {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'X', marks: [] }] }],
+      },
+    ],
+    [
+      'empty attrs',
+      {
+        type: 'doc',
+        content: [{ type: 'paragraph', attrs: {}, content: [{ type: 'text', text: 'X' }] }],
+      },
+    ],
+    [
+      'a heading without its level',
+      { type: 'doc', content: [{ type: 'heading', content: [{ type: 'text', text: 'X' }] }] },
+    ],
+  ]
+  for (const [label, value] of nonCanonical) {
+    it(`keeps emitting after a host value with ${label} waited for a composition (FR-VU2)`, async () => {
+      const page = host(paragraphs('Hello'))
+      compose(page.editor, 'compositionstart')
+      page.model.value = value
+      await nextTick()
+      compose(page.editor, 'compositionend')
+      await Promise.resolve()
+      await nextTick()
+
+      typeAtEnd(page.editor, '?')
+      await nextTick()
+
+      expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+      expect(page.emitted.at(-1)).toEqual(page.editor.getJSON())
+    })
+  }
+
+  it('emits the document when a change queued after the host value ran on top of it (FR-VU2)', async () => {
+    const page = host(paragraphs('Hello'))
+    compose(page.editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+    expect(page.editor.run('toggleBlockquote')).toBe('queued')
+
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+
+    expect(JSON.stringify(page.editor.getJSON())).toContain('blockquote')
+    expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+  })
+
   it("is not misled by the host's own setJSON queued beside a v-model value (FR-VU2)", async () => {
     // A host that also calls editor.setJSON and editor.run during a composition.
     const page = host(paragraphs('Hello'))

@@ -47,9 +47,23 @@ export const BelisamaEditor = defineComponent({
     // L1: outside Vue's reactivity, which would wrap ProseMirror's objects in proxies.
     let editor: Editor | undefined
     let emitted: NodeJSON | undefined
-    // L5: the last host value that core queued during a composition, until the document holds
-    // it. Only then do the editor's own changes reach the host again.
+    // L5: the last host value that core queued during a composition. The wait ends once core has
+    // run the composition's queue; only then do the editor's own changes reach the host again.
     let waiting: NodeJSON | undefined
+    let ending = false
+    const endWait = () => {
+      ending = false
+      if (!editor || waiting === undefined) return
+      const value = waiting
+      waiting = undefined
+      // The document may differ from the host's value: core writes JSON in its canonical form,
+      // and changes queued after the value ran on top of it. The host then receives the document.
+      const current = editor.getJSON()
+      if (!sameJSON(current, value)) {
+        emitted = current
+        emit('update:modelValue', current)
+      }
+    }
     // L1: the host's own objects, not Vue's proxies of them (a host may keep options in a ref).
     const options = (): BelisamaEditorOptions => toRaw(props.options) ?? {}
 
@@ -74,10 +88,11 @@ export const BelisamaEditor = defineComponent({
         },
         onUpdate: (current) => options().onUpdate?.(current),
         onSettled: (settled) => {
-          // A queued setJSON ran: the component's own (once the document holds the waiting value)
-          // or the host's, called on the editor directly (then the component's still waits).
-          if (settled.name === 'setJSON' && waiting !== undefined) {
-            if (editor && sameJSON(editor.getJSON(), waiting)) waiting = undefined
+          // core runs a composition's whole queue at once, settling each change: the wait ends
+          // in a microtask, after the last one.
+          if (waiting !== undefined && !ending) {
+            ending = true
+            queueMicrotask(endWait)
           }
           options().onSettled?.(settled)
         },
