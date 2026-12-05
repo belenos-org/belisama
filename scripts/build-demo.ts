@@ -72,6 +72,38 @@ rmSync(METAFILE)
 const built = preloadChunks(page, preloads)
 check(built)
 writeFileSync(join(OUT, 'index.html'), built)
+
+// The Vue demo (M3-T7, FR-VU9; ADR 0008, section 8): demo/vue/ into dist/demo/vue/, one module,
+// with Vue's compile-time flags set for a production build without the Options API, devtools or
+// hydration-mismatch details.
+const VUE_OUT = join(OUT, 'vue')
+const vuePage = readFileSync(join(DEMO, 'vue', 'index.html'), 'utf8')
+check(vuePage)
+execFileSync(
+  'bun',
+  [
+    'build',
+    join(DEMO, 'vue', 'main.ts'),
+    '--minify',
+    '--target=browser',
+    '--format=esm',
+    `--outdir=${VUE_OUT}`,
+    '--entry-naming=demo.[ext]',
+    '--define',
+    'process.env.NODE_ENV="production"',
+    '--define',
+    '__VUE_OPTIONS_API__=false',
+    '--define',
+    '__VUE_PROD_DEVTOOLS__=false',
+    '--define',
+    '__VUE_PROD_HYDRATION_MISMATCH_DETAILS__=false',
+  ],
+  { stdio: 'ignore' },
+)
+const vueScript = join(VUE_OUT, 'demo.js')
+writeFileSync(vueScript, stripDebugId(readFileSync(vueScript, 'utf8')))
+writeFileSync(join(VUE_OUT, 'index.html'), vuePage)
+
 const styles = (
   [
     ['packages/core/dist/style.css', 'style.css'],
@@ -82,6 +114,7 @@ for (const [from, to] of styles) copyFileSync(from, join(OUT, to))
 for (const file of readdirSync(DEMO).filter((name) => name.endsWith('.css'))) {
   copyFileSync(join(DEMO, file), join(OUT, file))
 }
+console.log(`demo: built the Vue demo in ${VUE_OUT}/ (demo.js)`)
 console.log(
   `demo: built ${OUT}/ with ${scripts.length} script(s) (${scripts.join(', ')}) and ${styles.length} stylesheet(s)`,
 )

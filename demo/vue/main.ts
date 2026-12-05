@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: CECILL-C
+// The Vue demo page (M3-T7, FR-VU9; MC-6): the editor mounted through @belisama/vue, with the
+// generic blocks of @belisama/blocks (fake pickers, placeholder embed policy, media.ts), a toolbar
+// from `toolbarState`, the default slash menu, and the demo's host-defined block shown by a Vue
+// node view (test-block-view.ts). The document is `v-model`, shown as JSON. Render functions, no
+// template compiler (the page's Content-Security-Policy forbids it, ADR 0008). Offline.
+import { blocks } from '@belisama/blocks'
+import type { NodeJSON } from '@belisama/core'
+import {
+  BelisamaEditor,
+  BelisamaSlashMenu,
+  type EditorStateHandle,
+  type ToolbarState,
+  toolbarState,
+  useEditorState,
+  useSlashMenu,
+  vueNodeView,
+} from '@belisama/vue'
+import {
+  createApp,
+  defineComponent,
+  h,
+  mergeProps,
+  type PropType,
+  provide,
+  ref,
+  shallowRef,
+  Teleport,
+} from 'vue'
+import { fakeEmbedPicker, fakeImagePicker, placeholderPolicy, samples } from '../media.ts'
+import { sampleBlock } from '../sample-block.ts'
+import { TestBlockView, tonesKey } from './test-block-view.ts'
+
+const pictures = samples()
+const extensions = [
+  sampleBlock,
+  ...blocks({
+    pickImages: fakeImagePicker(pictures),
+    pickEmbed: fakeEmbedPicker,
+    embedPolicy: placeholderPolicy,
+  }),
+]
+
+const text = (value: string, marks?: NodeJSON['marks']): NodeJSON => ({
+  type: 'text',
+  text: value,
+  ...(marks && { marks }),
+})
+const paragraph = (...content: NodeJSON[]): NodeJSON => ({ type: 'paragraph', content })
+const [sea] = pictures
+
+const CONTENT: NodeJSON = {
+  type: 'doc',
+  content: [
+    { type: 'heading', attrs: { level: 1 }, content: [text('belisama in Vue')] },
+    paragraph(
+      text('Type '),
+      text('/', [{ type: 'code' }]),
+      text(' at the start of a line or after a space to open the insert menu: '),
+      text('/image', [{ type: 'code' }]),
+      text(' and '),
+      text('/gallery', [{ type: 'code' }]),
+      text(' open the fake picker. '),
+      text('Bold', [{ type: 'strong' }]),
+      text(' and '),
+      text('emphasis', [{ type: 'em' }]),
+      text(' have their usual shortcuts.'),
+    ),
+    {
+      type: 'bullet_list',
+      content: [
+        { type: 'list_item', content: [paragraph(text('A list item'))] },
+        { type: 'list_item', content: [paragraph(text('Tab nests, Shift-Tab lifts'))] },
+      ],
+    },
+    { type: 'blockquote', content: [paragraph(text('A quote.'))] },
+    { type: 'test_block', attrs: { title: 'A block of the host, shown by Vue', tone: 'plain' } },
+    ...(sea
+      ? [
+          {
+            type: 'figure',
+            attrs: {
+              src: sea.src,
+              alt: sea.alt,
+              credit: sea.credit,
+              width: sea.width,
+              height: sea.height,
+            },
+            ...(sea.caption && { content: [text(sea.caption)] }),
+          } satisfies NodeJSON,
+        ]
+      : []),
+    paragraph(),
+  ],
+}
+
+const COMMANDS = {
+  undo: ['undo'],
+  redo: ['redo'],
+  bold: ['toggleStrong'],
+  italic: ['toggleEm'],
+  h1: ['setHeading', 1],
+  h2: ['setHeading', 2],
+  quote: ['toggleBlockquote'],
+  bullets: ['toggleBulletList'],
+} as const
+type Key = keyof typeof COMMANDS
+type State = ToolbarState<Key>
+
+const within = (state: State, name: string, level?: number) =>
+  state.blocks.some(
+    (block) => block.name === name && (level === undefined || block.attrs.level === level),
+  )
+/** The toolbar's buttons: a label and, for a toggle, whether it is on. */
+const BUTTONS: ReadonlyArray<readonly [Key, string, ((state: State) => boolean) | null]> = [
+  ['undo', 'Undo', null],
+  ['redo', 'Redo', null],
+  ['bold', 'Bold', (state) => state.marks.includes('strong')],
+  ['italic', 'Italic', (state) => state.marks.includes('em')],
+  ['h1', 'Heading 1', (state) => within(state, 'heading', 1)],
+  ['h2', 'Heading 2', (state) => within(state, 'heading', 2)],
+  ['quote', 'Quote', (state) => within(state, 'blockquote')],
+  ['bullets', 'Bulleted list', (state) => within(state, 'bullet_list')],
+]
+
+/** A toolbar with one tab stop; the arrows, Home and End move between its buttons (APG). */
+const Toolbar = defineComponent({
+  name: 'DemoToolbar',
+  props: { toolbar: { type: Object as PropType<EditorStateHandle<State>>, required: true } },
+  setup(props) {
+    const current = ref(0)
+    const buttons: HTMLButtonElement[] = []
+    const move = (event: KeyboardEvent) => {
+      const keys: Record<string, number> = {
+        ArrowRight: current.value + 1,
+        ArrowLeft: current.value - 1,
+        Home: 0,
+        End: BUTTONS.length - 1,
+      }
+      const next = keys[event.key]
+      if (next === undefined) return
+      event.preventDefault()
+      current.value = (next + BUTTONS.length) % BUTTONS.length
+      buttons[current.value]?.focus()
+    }
+    return () => {
+      const state = props.toolbar.state.value
+      return h(
+        'div',
+        { class: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting', onKeydown: move },
+        BUTTONS.map(([key, label, pressed], index) => {
+          const [name, ...args] = COMMANDS[key]
+          return h(
+            'button',
+            {
+              ref: (element: unknown) => {
+                if (element) buttons[index] = element as HTMLButtonElement
+              },
+              type: 'button',
+              class: 'button',
+              tabindex: index === current.value ? 0 : -1,
+              disabled: !state?.can[key],
+              'aria-pressed': pressed && state ? String(pressed(state)) : undefined,
+              onFocus: () => (current.value = index),
+              onMousedown: (event: MouseEvent) => event.preventDefault(), // the editor keeps the focus
+              onClick: () => props.toolbar.run(name, ...args),
+            },
+            label,
+          )
+        }),
+      )
+    }
+  },
+})
+
+const Page = defineComponent({
+  name: 'DemoPage',
+  setup() {
+    provide(tonesKey, [
+      ['plain', 'Plain'],
+      ['loud', 'Loud'],
+    ])
+    const doc = shallowRef<NodeJSON>(CONTENT)
+    const toolbar = useEditorState((editor) => toolbarState(editor, COMMANDS))
+    const menu = useSlashMenu()
+    const options = {
+      strings: { editorLabel: 'Article body' },
+      extensions,
+      nodeViews: { test_block: vueNodeView(TestBlockView) },
+    }
+    return () => [
+      h('header', { class: 'page-header' }, [
+        h('h1', 'belisama, Vue'),
+        h('p', { class: 'page-intro' }, [
+          'The editor through @belisama/vue: a toolbar from toolbarState, the default slash menu, and a block of the host shown by a Vue component. ',
+          h('a', { href: '../' }, 'The plain DOM demo'),
+          '.',
+        ]),
+      ]),
+      h('div', { class: 'bar' }, [h(Toolbar, { toolbar })]), // sticky, as in the DOM demo
+      h(
+        BelisamaEditor,
+        mergeProps(toolbar.bind, menu.bind, {
+          class: 'surface',
+          modelValue: doc.value,
+          'onUpdate:modelValue': (value: NodeJSON) => (doc.value = value),
+          options,
+        }),
+      ),
+      h(Teleport, { to: 'body' }, [
+        menu.anchor.value
+          ? h(
+              'div',
+              {
+                class: 'menu-layer',
+                style: {
+                  top: `${menu.anchor.value.bottom + 4 + window.scrollY}px`,
+                  left: `${Math.max(8, menu.anchor.value.left) + window.scrollX}px`,
+                },
+              },
+              [
+                h('div', { class: 'menu-panel' }, [
+                  h(
+                    BelisamaSlashMenu,
+                    { menu },
+                    { empty: () => h('p', { class: 'menu-empty' }, 'No result') },
+                  ),
+                ]),
+              ],
+            )
+          : null,
+      ]),
+      h('section', { class: 'outputs' }, [
+        h('details', [
+          h('summary', 'Document (v-model, JSON)'),
+          h('pre', { 'data-output': 'json' }, JSON.stringify(doc.value, null, 2)),
+        ]),
+      ]),
+    ]
+  },
+})
+
+createApp(Page).mount('#app')
