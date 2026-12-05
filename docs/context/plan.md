@@ -378,7 +378,7 @@ Suggestion and dictation controls (M5-T7, after M3); a styled kit or a component
 | M3-T5 | Reactive state and commands (FR-VU4, FR-VU5) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T2, M3-T4 |
 | M3-T6 | Slash-menu component (FR-VU6) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T4 |
 | M3-T7 | Vue node views (FR-VU7), the demo page's Vue code (FR-VU9) and the README (NFR-VU3) | Agent (since 2026-12-05 18:09; maintainer before) | M3-T4 |
-| M3-T8 | Tests against the adapter under both runners, as the maintainer asks; reviews of each step | Agent | each of M3-T4 to M3-T7 |
+| M3-T8 | Tests against the adapter under both runners, as the maintainer asks; reviews of each step. Since agents write the adapter (2026-12-05 18:09), the reviews are the independent judges of M3-T4 to M3-T7; M3-T8 adds L10 and L12's tests and NFR-VU2's thresholds (done 2026-12-05) | Agent | each of M3-T4 to M3-T7 |
 | M3-T9 | End-to-end tests of the adapter (M4-T7); gates; independent judge; M3 report | Agent | M3-T7 |
 | M3-T10 | MC-6 | Maintainer | M3-T9 |
 

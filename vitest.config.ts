@@ -20,8 +20,9 @@ export default defineConfig({
         'packages/core/src/**/*.ts': { lines: 90, branches: 85 },
         'packages/blocks/src/**/*.ts': { lines: 90, branches: 85 },
         'packages/ai/src/**/*.ts': { lines: 90, branches: 85 },
-        // Provisional, as for ai: set from vue's first measured coverage, then held (NFR-VU2).
-        'packages/vue/src/**/*.ts': { lines: 90, branches: 85 },
+        // NFR-VU2: set from vue's measured coverage at the end of M3-T7 (2026-12-05: lines 100 %,
+        // branches 90.74 %), then held.
+        'packages/vue/src/**/*.ts': { lines: 99, branches: 90 },
       },
     },
   },

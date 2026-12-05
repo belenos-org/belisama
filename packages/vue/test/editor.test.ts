@@ -16,7 +16,17 @@ import {
   type NodeJSON,
 } from '@belisama/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, createSSRApp, defineComponent, h, isProxy, KeepAlive, ref, toRaw } from 'vue'
+import {
+  createApp,
+  createSSRApp,
+  defineComponent,
+  h,
+  isProxy,
+  KeepAlive,
+  ref,
+  Suspense,
+  toRaw,
+} from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { BelisamaEditor } from '../src/index.ts'
 import {
@@ -571,6 +581,96 @@ describe('Inside KeepAlive', () => {
     expect(mounted.element.contains(editor.view.dom)).toBe(true)
     expect(JSON.stringify(editor.getJSON())).toContain('/')
     expect(editor.can('undo')).toBe(true)
+  })
+})
+
+describe('Inside Suspense', () => {
+  // <Suspense><AsyncSidebar /><BelisamaEditor v-model="doc" @ready="…" /></Suspense>
+  // Characterization (L10): no code of the adapter's own; Vue holds onMounted until the boundary
+  // resolves, so the editor is created then, once.
+
+  it('waits for the boundary to resolve before creating the editor and emitting ready (L10)', async () => {
+    let resolve: () => void = () => {}
+    const loaded = new Promise<void>((done) => {
+      resolve = done
+    })
+    const AsyncSidebar = defineComponent({
+      async setup() {
+        await loaded
+        return () => h('aside', 'Sidebar')
+      },
+    })
+    const editors: Editor[] = []
+    const Page = defineComponent({
+      setup: () => () =>
+        h(Suspense, null, {
+          default: () =>
+            h('div', [
+              h(AsyncSidebar),
+              h(BelisamaEditor, {
+                modelValue: paragraphs('Hello'),
+                onReady: (editor: Editor) => editors.push(editor),
+              }),
+            ]),
+          fallback: () => h('p', 'Loading'),
+        }),
+    })
+    const mounted = track(mount(Page))
+    await nextTick()
+    expect(editors).toEqual([])
+    expect(mounted.element.textContent).toBe('Loading')
+
+    resolve()
+    await new Promise((done) => setTimeout(done, 0)) // the boundary resolves after its promise
+    await nextTick()
+
+    expect(editors).toHaveLength(1)
+    expect(mounted.element.contains(editors[0]?.view.dom ?? null)).toBe(true)
+    expect(editors[0]?.getJSON()).toEqual(paragraphs('Hello'))
+  })
+})
+
+describe('When the component moves', () => {
+  // <BelisamaEditor v-for="part in parts" :key="part.id" v-model="part.doc" />
+  // Characterization (L12): Vue moves the element; ProseMirror keeps its state.
+
+  it('keeps each editor, its document and its history when a keyed list is reordered (L12)', async () => {
+    const order = ref<Array<'a' | 'b'>>(['a', 'b'])
+    const docs: Record<'a' | 'b', NodeJSON> = { a: paragraphs('a'), b: paragraphs('b') }
+    const editors = new Map<string, Editor>()
+    let ready = 0
+    const Page = defineComponent({
+      setup: () => () =>
+        h(
+          'div',
+          order.value.map((key) =>
+            h(BelisamaEditor, {
+              key,
+              modelValue: docs[key],
+              'onUpdate:modelValue': (value: NodeJSON) => {
+                docs[key] = value
+              },
+              onReady: (editor: Editor) => {
+                ready++
+                editors.set(key, editor)
+              },
+            }),
+          ),
+        ),
+    })
+    const mounted = track(mount(Page))
+    const a = editors.get('a')
+    if (!a) throw new Error('ready was not emitted')
+    typeAtEnd(a, '!')
+
+    order.value = ['b', 'a']
+    await nextTick()
+
+    expect(ready).toBe(2) // no editor was made again
+    const roots = [...(mounted.element.firstElementChild?.children ?? [])]
+    expect(roots.map((root) => root.textContent)).toEqual(['b', 'a!'])
+    expect(roots[1]?.contains(a.view.dom)).toBe(true)
+    expect(a.can('undo')).toBe(true)
   })
 })
 
