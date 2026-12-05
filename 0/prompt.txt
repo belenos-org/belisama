@@ -1,0 +1,119 @@
+Lit @AGENTS.md , puis charge les skills de l'agentic development, ensuite lance `bd prime` et enfin lit le backlog. nous attendons que les livraisons de code fait par goose se termine
+
+---
+
+goose a terminé, voici son rapport:
+
+
+<pasted_content id="1f03">
+MC-2 (à l'oreille aussi) et MC-3 sont enregistrés comme réussis, et leurs tickets `belisama-dol.2` et `.3` sont fermés. L'option A est en place : la démo ne charge plus le module Markdown qu'à l'ouverture du panneau Markdown. Les contrôles complets (`ci-local all`) passent, avec 1 352 tests unitaires et 179 tests de bout en bout. Tout est poussé sur `main` et `m3-vue`, et la CI GitHub de `main` est verte.
+
+## Option A : le Markdown à la demande dans la démo
+
+Mesures sur 10 chargements par version (médiane, profil mobile limité sauf mention contraire) :
+
+|                                               | Avant     | Après                                                         |
+|-----------------------------------------------|-----------|---------------------------------------------------------------|
+| LCP mobile                                    | 1 484 ms  | **1 212 ms** (−272 ms, au-delà de la variation entre mesures) |
+| LCP desktop                                   | 306 ms    | 258 ms                                                        |
+| JavaScript chargé au démarrage (gzip)         | 178,3 KiB | **136,7 KiB** (−23 %)                                         |
+| Temps de script au chargement                 | 169 ms    | 91 ms                                                         |
+| Ouverture du panneau Markdown, clic → contenu | 43 ms     | **438 ms** à la première ouverture                            |
+Le coût du Markdown se reporte sur la première ouverture du panneau. Pendant ce temps, le panneau affiche « Loading the Markdown output… », qui est aussi annoncé aux lecteurs d'écran. Si le chargement échoue, un message d'erreur s'affiche et le focus reste en place. La sortie Markdown est identique, octet pour octet, à celle d'avant.
+
+**Une étape que tu n'avais pas demandée :** un préchargement du morceau de code partagé. Sans lui, le navigateur le découvrait trop tard et le gain sur mobile n'était que de 124 ms.
+
+La bibliothèque elle-même n'a pas changé, seule la démo est concernée.
+
+**À savoir pour tes contrôles :** la démo ne s'ouvre plus en `file://`, il faut passer par `python3 -m http.server`, comme indiqué jusqu'ici. Recharge la page pour avoir la nouvelle version.
+
+## Les lecteurs d'écran avec IA
+
+C'est une piste qui progresse vite. Elle ne retire rien au travail fait dans belisama :
+- **Ce que la vision voit mal :** une capture d'écran ne montre ni la position du curseur, ni l'option active d'un menu, ni l'état « coché ». L'arbre d'accessibilité, que nous exposons et testons, donne ces informations de façon exacte et immédiate.
+- **Synthèse vocale et vision par IA :** elles améliorent la voix et la description des images. Mais pour éditer en direct, un lecteur doit répondre en quelques millisecondes à chaque touche, et une analyse d'image ne le permet pas encore.
+- **Hors ligne :** belisama s'interdit tout appel réseau dans `core`, `blocks` et `vue`. Un lecteur d'écran qui envoie l'écran à un service distant serait un choix de l'utilisateur, en dehors de la bibliothèque.
+
+Une structure propre reste donc utile à ces outils. Le gain obtenu sur MC-2 venait d'ailleurs d'un défaut de notre démo, pas d'une limite d'Orca.
+
+## Suite pour toi
+
+1. **MC-4** : A, B avec Orca et Firefox, puis C. Dans B, l'étape 1 sans lecteur d'écran est déjà validée.
+2. **MC-5** : A, B et C.
+3. **MC-8** : le bloc de code, les listes de tâches et les tableaux, en suivant les étapes du rapport des contrôles manuels.
+
+Envoie-moi les résultats au fur et à mesure : je les enregistre et je corrige ce qui ne passe pas, en commençant chaque fois par un test.
+</pasted_content id="1f03">
+
+---
+
+MC4, MC5, MC8 ok
+
+---
+
+<task-notification>
+<task-id>bnwm1rj3t</task-id>
+<tool-use-id>toolu_01Do2s1P9AyvfEVw2Yt3UUXn</tool-use-id>
+<output-file>/tmp/claude-1000/-home-jmercier-Codes-me-belenos-org-belisama/2ba38def-daa0-4288-8208-21829b865432/tasks/bnwm1rj3t.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the full local gates on main" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Oui, pousse main et m3-vue, et ferme les épics dol et n0q
+
+---
+
+Je commence M3-T4, explique-moi le point de départ
+
+---
+
+Écris les tests d'abord, je te donne le nom et les props
+
+---
+
+Avant de me poser une question de clarification, applique cette règle.
+
+1. Identifie la décision à prendre, les compétences mobilisées et l’information qui te manque.
+2. Demande-toi si un spécialiste expérimenté pourrait prendre une décision fiable avec le contexte disponible, les sources accessibles et les pratiques établies. Vérifie les sources pertinentes si elles peuvent combler le manque.
+3. Si tu peux trancher, décide et poursuis le travail en autonomie. Si plusieurs options sont valables et que le choix est réversible, prends celle qui sert le mieux mon objectif. Signale ton hypothèse si elle a un effet concret sur le résultat.
+4. Pose-moi une question uniquement si une information ou une préférence que je suis seul à pouvoir fournir change sensiblement le résultat, ou si mon autorisation est nécessaire. Dans ce cas, pose la question la plus ciblée possible et avance sur ce qui peut être fait indépendamment de ma réponse.
+
+Applique cette règle à chaque tâche. Je te délègue les décisions courantes qui relèvent de l’expertise nécessaire pour réaliser le travail.
+
+---
+
+Explique sur que partie tu travail ? L'éditeur, le blog, le design system,....
+
+---
+
+Quel est l'objectif du package @belisama/vue ?
+
+---
+
+Avant de me poser une question de clarification, applique cette règle.
+
+1. Identifie la décision à prendre, les compétences mobilisées et l’information qui te manque.
+2. Demande-toi si un spécialiste expérimenté pourrait prendre une décision fiable avec le contexte disponible, les sources accessibles et les pratiques établies. Vérifie les sources pertinentes si elles peuvent combler le manque.
+3. Si tu peux trancher, décide et poursuis le travail en autonomie. Si plusieurs options sont valables et que le choix est réversible, prends celle qui sert le mieux mon objectif. Signale ton hypothèse si elle a un effet concret sur le résultat.
+4. Pose-moi une question uniquement si une information ou une préférence que je suis seul à pouvoir fournir change sensiblement le résultat, ou si mon autorisation est nécessaire. Dans ce cas, pose la question la plus ciblée possible et avance sur ce qui peut être fait indépendamment de ma réponse.
+
+Applique cette règle à chaque tâche. Je te délègue les décisions courantes qui relèvent de l’expertise nécessaire pour réaliser le travail.
+Je veux approfondir cette tâche tout en gardant le même périmètre.
+
+Avant de réécrire ma demande, réponds à ces quatre questions :
+
+1. Que ferait un expert de premier plan dans ce domaine que je n’ai pas demandé ?
+2. Quelles données brutes ou sources primaires examinerait-il ?
+3. Quelles méthodes et quels outils précis utiliserait-il ?
+4. Quel test, quelle mesure ou quelle source indépendante permettrait de vérifier le résultat ?
+
+Puis réécris ma demande pour qu’elle exige explicitement ces éléments.
+
+Ma demande initiale :
+Est d'intégrer l'éditeur belisama en vue3
+
+---
+
+Adopte cette demande réécrite et commence par le contrat de cycle de vie
