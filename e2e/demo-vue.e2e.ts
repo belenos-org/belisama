@@ -350,6 +350,6 @@ describe('Suggestion and dictation controls on the Vue demo (M5-T7)', () => {
       ]),
     )
     const next = nodes.find((node) => role(node) === 'button' && name(node) === 'Next')
-    expect(next && property(next, 'disabled')).toBe(true) // no suggestion held yet
+    expect(next && property(next, 'disabled')).toBe(true) // the page was just loaded: none held
   })
 })

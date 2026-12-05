@@ -240,7 +240,7 @@ export const ReviewPage = defineComponent({
       h('ul', (review.state.value?.suggestions ?? []).map((row) =>
         h('li', { key: row.id }, [
           `${row.deletes} → ${row.inserts}`,
-          h('button', review.buttonProps('apply', row.id), 'Apply'),
+          h('button', review.buttonProps('apply', row.id), `Apply: ${row.label ?? row.deletes}`),
         ]),
       )),
       h(BelisamaEditor, mergeProps(review.bind, voice.bind, { modelValue: article, options })),
@@ -251,25 +251,25 @@ export const ReviewPage = defineComponent({
 
 **Suggestions.** `useSuggestions(options?)` returns `{ state, editor, bind, run, buttonProps }`.
 - **`state`**: a read-only `shallowRef` of the review: `suggestions` (`core`'s `suggestionsOf`, in document order, each with `applicable`, whether it can be applied now), `current` (the id the actions take when given no id, else `null`) and `can` (for each action given no id, whether it would run). It is `undefined` before ready and after `destroy`, and is replaced only when it changes.
-- **Compositions.** While an input method composes, the review is not read: `core` binds the current suggestion to a check made during a composition, and only the person's own calls may bind it. It is read again when the composition ends.
+- **Compositions.** While an input method composes, the review is not read, so nothing re-renders under the input method. It is read again when the composition ends.
 - **`run(action, id?)`**: `'next'`, `'previous'`, `'apply'`, `'ignore'`, `'applyAll'` or `'ignoreAll'`, through `editor.run` with `core`'s command. It returns `core`'s `Outcome`. An apply is one undo step; during a composition it is `'queued'` and runs when the composition ends.
 - **`buttonProps(action, id?)`**: the props of a native `button`.
   - `aria-disabled` while the action cannot run, so that the button stays reachable by Tab and is announced as unavailable; a click then does nothing.
   - A press keeps the editor's selection.
-  - After its action the focus goes back to the editor; `useSuggestions({ focusEditor: false })` keeps it on the button.
+  - After its action the focus goes back to the editor; `useSuggestions({ focusEditor: false })` keeps it on the button. A row's own button goes with its suggestion once applied or ignored: with `focusEditor: false`, put the focus somewhere yourself then.
   - Enter and Space are the button's own.
   - What is applied, ignored or reached is announced by `core`'s polite live region.
 - **No keys are bound**: see `core`'s README for an opt-in keymap.
 - **Who may apply a suggestion is your policy**: show the buttons, or not.
 
 **Dictation.** `useDictation()` returns `{ active, editor, bind, start, interim, commit, cancel, stop }`.
-- **`start()`** begins a dictation at the selection of that moment. A later `start` replaces it.
+- **`start()`** begins a dictation at the selection of that moment. A later `start` replaces it. It is `'refused'` in a read-only editor and `'queued'` during a composition, when the dictation starts once the composition ends. Without `core`'s `dictationFeature()` in the editor's features, it throws `core`'s `ConfigurationError`.
 - **`interim(text)`** shows words that are not final yet, without changing the document.
 - **`commit(text)`** inserts a phrase as one undo step. During a composition it is `'queued'` and inserted when the composition ends.
 - **`cancel()`** hides the interim words; **`stop()`** ends the dictation.
-- **`active`** says whether a dictation is held.
+- **`active`** says whether a dictation started by `start()` is held. It stays `true` when `core` ends the dictation by itself (see below), so keep `start()` available: it works at any time.
 - **Refusals and ending.** Every call returns `core`'s `Outcome`, and is `'refused'` before ready or with no dictation. The dictation stops when the editor is destroyed, and when the component that called `useDictation` unmounts.
-- **A new document.** A new `modelValue` from the host, like `setJSON`, ends `core`'s dictation: later calls are then `'refused'` until the next `start()`.
+- **A new document.** A new `modelValue` from the host, like `setJSON`, ends `core`'s dictation, and so does another dictation started on the same editor: later calls are then `'refused'` until the next `start()`, while `active` stays `true`.
 - **Speech is yours.** Audio capture and speech recognition are the host's: this package captures and sends nothing.
 
 ## How the component behaves

@@ -116,14 +116,12 @@ export const ReviewPanel = defineComponent({
           ),
         ),
         h('div', { role: 'toolbar', 'aria-label': 'Dictation', class: 'toolbar' }, [
-          own(
-            'Start dictation',
-            () => {
-              voice.start()
-              voice.interim(HEARD.words)
-            },
-            !voice.active.value,
-          ),
+          // Always available: core may end a dictation by itself (a new document), and a start
+          // begins a new one at the caret.
+          own('Start dictation', () => {
+            voice.start()
+            voice.interim(HEARD.words)
+          }),
           own('Commit the phrase', () => voice.commit(HEARD.phrase), voice.active.value),
           own('Stop dictation', () => voice.stop(), voice.active.value),
         ]),

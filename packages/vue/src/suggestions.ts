@@ -83,8 +83,8 @@ export function useSuggestions(options: SuggestionsOptions = {}): SuggestionsHan
   const editor = shallowRef<Editor>()
   let detach: (() => void) | undefined
   const follow = (current: Editor) => {
-    // A check made during a composition binds the current suggestion (core's README): only the
-    // person's own calls may, so the review waits for the composition's end.
+    // Nothing is read or re-rendered while an input method composes: the review is read once,
+    // when the composition ends.
     if (current.view.composing) return
     const next = review(current)
     if (state.value === undefined || !sameJSON(state.value, next)) state.value = next

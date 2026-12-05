@@ -116,6 +116,14 @@ describe('Dictating at the caret', () => {
     expect(page.voice.stop()).toBe('refused')
   })
 
+  it('refuses to start in a read-only editor, which takes no dictation (FR-VD1)', () => {
+    const page = useDictationPage()
+    page.editor.setEditable(false)
+
+    expect(page.voice.start()).toBe('refused')
+    expect(page.voice.active.value).toBe(false)
+  })
+
   it('refuses to start before the editor is ready (FR-VD1)', () => {
     let voice: ReturnType<typeof useDictation> | undefined
     const Panel = defineComponent({
@@ -167,6 +175,22 @@ describe('Dictating during an input-method composition', () => {
 
     compose(page.editor, 'compositionend')
     await Promise.resolve() // core runs what waited once the composition has ended
+    expect(text(page.editor)).toBe('Hello!')
+  })
+})
+
+describe('Starting during an input-method composition', () => {
+  it('reports the start as queued, and dictates once the composition ends (FR-VD2)', async () => {
+    const page = useDictationPage()
+    select(page.editor, { type: 'text', anchor: 6, head: 6 })
+
+    compose(page.editor, 'compositionstart')
+    expect(page.voice.start()).toBe('queued')
+    expect(page.voice.active.value).toBe(true)
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+
+    expect(page.voice.commit('!')).toBe('done')
     expect(text(page.editor)).toBe('Hello!')
   })
 })

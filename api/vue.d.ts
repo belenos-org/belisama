@@ -9,13 +9,20 @@ export type DictationBinding = {
 };
 /** What `useDictation` returns. Each call returns core's `Outcome`. */
 export type DictationHandle = {
-    /** Whether a dictation started by `start` is held. */
+    /**
+     * Whether a dictation started by `start` is held. It stays `true` when core ends the dictation
+     * by itself (a new document, another dictation started on the editor): calls are then refused
+     * until the next `start`.
+     */
     readonly active: Readonly<ShallowRef<boolean>>;
     /** The editor, from ready until it is destroyed. */
     readonly editor: Readonly<ShallowRef<Editor | undefined>>;
     /** Spread on `BelisamaEditor`. */
     readonly bind: DictationBinding;
-    /** Starts a dictation at the selection of this moment, replacing the one held. */
+    /**
+     * Starts a dictation at the selection of this moment, replacing the one held: `'refused'` before
+     * ready and in a read-only editor, `'queued'` during a composition (it starts at its end).
+     */
     start(): Outcome;
     /** Shows words not final yet at the insertion point; the document does not change. */
     interim(text: string): Outcome;

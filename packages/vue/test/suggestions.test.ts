@@ -170,10 +170,32 @@ describe('Following the held suggestions', () => {
     expect(page.review.state.value).toBeUndefined()
     expect(page.review.editor.value).toBeUndefined()
   })
+
+  it('stays without a review when a composition ends on the destroyed editor (FR-VS1)', async () => {
+    const page = useReviewPage()
+    const { dom } = page.editor.view
+    page.mounted.unmount()
+
+    dom.dispatchEvent(new testWindow.CompositionEvent('compositionend') as unknown as Event)
+    await Promise.resolve()
+
+    expect(page.review.state.value).toBeUndefined()
+  })
+
+  it('empties the review when the editor is given a new document (FR-VS1)', async () => {
+    const page = useReviewPage()
+    page.editor.run('addSuggestions', [shorter])
+
+    page.editor.setJSON(paragraphs('Another text.')) // as a new v-model value does
+    await nextTick()
+
+    expect(page.review.state.value?.suggestions).toEqual([])
+    expect(page.review.state.value?.can.applyAll).toBe(false)
+  })
 })
 
 describe('During an input-method composition', () => {
-  it('does not read the review, so that nothing binds a suggestion, and reads it at the end (FR-VS2)', async () => {
+  it('does not read the review while the input method composes, and reads it at the end (FR-VS2)', async () => {
     const page = useReviewPage()
     const { editor } = page
     editor.run('addSuggestions', [shorter])
