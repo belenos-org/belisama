@@ -21,7 +21,13 @@ const scripts = ['scripts', 'scripts/lib'].flatMap((folder) =>
   readdirSync(folder)
     .filter((name) => /\.(?:ts|sh)$/.test(name))
     .map((name) => join(folder, name))
-    .filter((path) => path !== join('scripts', 'lib', 'workflow.ts')),
+    // The two checks that hold the forbidden patterns themselves.
+    .filter(
+      (path) =>
+        ![join('scripts', 'lib', 'workflow.ts'), join('scripts', 'lib', 'licences.ts')].includes(
+          path,
+        ),
+    ),
 )
 const manifests = [
   'package.json',

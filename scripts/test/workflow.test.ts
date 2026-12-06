@@ -644,10 +644,41 @@ describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
           '          NPM_TOKEN: $' + '{{ secrets.NPM_TOKEN }}\n        run: |\n',
         ),
       ),
-    ).toEqual([token('NPM_TOKEN')])
+    ).toEqual([token('NPM_TOKEN'), 'release.yml needs no secret: "secrets.NPM_TOKEN"'])
     expect(
       check(release.replace('permissions: {}\n', 'permissions: {}\nenv:\n  npm_token: x\n')),
     ).toEqual([token('npm_token')])
+    expect(
+      check(
+        release.replace('      - run: scripts/ci-local.sh all\n', '      - run: echo $NPM_TOKEN\n'),
+      ),
+    ).toEqual([token('NPM_TOKEN')])
+  })
+
+  // A token under another name, or written for npm by hand, is still a token.
+  it('refuses a token whatever its name, and any npm authentication written by hand', () => {
+    const token = (found: string) => `publish token or Tiptap registry found: "${found}"`
+    for (const [line, found] of [
+      ['          MY_NPM_TOKEN: x', 'NPM_TOKEN'],
+      ['          NPM_TOKEN_2: x', 'NPM_TOKEN'],
+      ["          echo '//registry.npmjs.org/:_authToken=x' > .npmrc", '_authToken'],
+      ['          export NPM_CONFIG_USERCONFIG=/tmp/npmrc', 'NPM_CONFIG_USERCONFIG'],
+      ['          export NPM_CONFIG__AUTH=x', 'NPM_CONFIG__AUTH'],
+    ] as const) {
+      expect(check(`${release}${line}\n`), line).toEqual([token(found)])
+    }
+  })
+
+  // The publish job needs no secret at all: OIDC gives it its identity.
+  it('refuses any secret in release.yml', () => {
+    expect(
+      check(
+        release.replace(
+          '      - run: scripts/ci-local.sh all\n',
+          '      - run: echo $' + '{{ secrets.PUBLISH }}\n',
+        ),
+      ),
+    ).toEqual(['release.yml needs no secret: "secrets.PUBLISH"'])
   })
 
   it('reads quoted and commented job keys as jobs, and refuses what they hide', () => {
@@ -665,6 +696,7 @@ describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
       'job sneaky: an environment is only for the publish job',
       'job sneaky: write-all is refused',
       'publish token or Tiptap registry found: "npm_token"',
+      'release.yml needs no secret: "secrets.npm_token"',
     ])
     expect(check(`${release}  odd: { runs-on: x }\n`)).toEqual([
       'release.yml: cannot read the job line "  odd: { runs-on: x }"',
@@ -753,6 +785,24 @@ describe('checkWorkflow on any other workflow', () => {
 })
 
 describe('publishCommandsIn', () => {
+  it('finds publish tokens in scripts and in package.json scripts', () => {
+    expect(
+      publishCommandsIn('scripts/release.sh', '#!/bin/sh\nexport NPM_CONFIG_USERCONFIG=/tmp/x\n'),
+    ).toEqual([
+      'scripts/release.sh: publish token or Tiptap registry found: "NPM_CONFIG_USERCONFIG"',
+    ])
+    expect(
+      publishCommandsIn(
+        'package.json',
+        JSON.stringify({
+          scripts: { login: 'npm config set //registry.npmjs.org/:_authToken=$T' },
+        }),
+      ),
+    ).toEqual([
+      'package.json: publish token or Tiptap registry found in scripts.login: "_authToken"',
+    ])
+  })
+
   it('finds publish commands in scripts and in package.json scripts', () => {
     expect(
       publishCommandsIn(

@@ -25,9 +25,12 @@ const KEY_AT_2 = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+)):\s*(?:#.*)?$/
 const PINNED_IMAGE = /@sha256:[0-9a-f]{64}$/
 // A publish token or a private Tiptap registry has no use anywhere: the CI never publishes, and the
 // publish job of release.yml authenticates by OIDC alone since trusted publishing is on (ADR 0006,
-// section 6). Secret names are case-insensitive in GitHub Actions.
+// section 6). A token is refused under any name that contains these, and so is npm authentication
+// written by hand. Secret names are case-insensitive in GitHub Actions.
 const FORBIDDEN_SECRETS =
-  /\b(?:NPM_TOKEN|NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/i
+  /NPM_TOKEN|NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN|_authToken|NPM_CONFIG_USERCONFIG|NPM_CONFIG__?AUTH|registry\.tiptap\.dev/i
+/** Any secret: the publish job needs none, since OIDC gives it its identity. */
+const ANY_SECRET = /\bsecrets\.[\w-]+/i
 // Every way an image is referenced here, read on a line's shell words: registry addresses (a host
 // with a dot, then a slash), *_IMAGE variables, `container:` and `image:` keys, and docker://
 // actions. The image of each container command is read apart (commandImage).
@@ -197,6 +200,8 @@ function checkRelease(text: string): string[] {
   for (const line of text.split('\n')) {
     const secret = line.match(FORBIDDEN_SECRETS)
     if (secret) problems.push(`publish token or Tiptap registry found: "${secret[0]}"`)
+    const any = line.match(ANY_SECRET)
+    if (any) problems.push(`${RELEASE} needs no secret: "${any[0]}"`)
   }
   return problems
 }
@@ -586,18 +591,22 @@ export function checkContainerfile(text: string): string[] {
 }
 
 /**
- * Publish commands hidden in a script or in a manifest's `scripts`: only the publish job of
- * release.yml may publish (ADR 0006, section 5).
+ * Publish commands and publish tokens hidden in a script or in a manifest's `scripts`: only the
+ * publish job of release.yml may publish, and it needs no token (ADR 0006, sections 5 and 6).
  */
 export function publishCommandsIn(path: string, content: string): string[] {
+  const problems: string[] = []
+  const read = (command: string, where: string) => {
+    if (PUBLISH.test(command)) problems.push(`${path}: publish command found${where}: "${command}"`)
+    const secret = command.match(FORBIDDEN_SECRETS)
+    if (secret)
+      problems.push(`${path}: publish token or Tiptap registry found${where}: "${secret[0]}"`)
+  }
   if (path.endsWith('package.json')) {
     const scripts = (JSON.parse(content) as { scripts?: Record<string, string> }).scripts ?? {}
-    return Object.entries(scripts)
-      .filter(([, command]) => PUBLISH.test(command))
-      .map(([key, command]) => `${path}: publish command found in scripts.${key}: "${command}"`)
+    for (const [key, command] of Object.entries(scripts)) read(command, ` in scripts.${key}`)
+  } else {
+    for (const line of content.split('\n')) read(line.trim(), '')
   }
-  return content
-    .split('\n')
-    .filter((line) => PUBLISH.test(line))
-    .map((line) => `${path}: publish command found: "${line.trim()}"`)
+  return problems
 }

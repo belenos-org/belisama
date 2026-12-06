@@ -58,8 +58,9 @@ ADR 0001 section 9 forbids any publish command in a workflow. It now allows one 
 
 - The push and pull-request triggers and the DCO job remain required for `ci.yml`, not for `release.yml`.
 - The check reads each workflow's jobs by indentation (a small reader for the subset of YAML the workflows use, with only `node:*` APIs so that it runs under Bun and Node), not line by line.
-- In `release.yml`: the only trigger is `workflow_dispatch`; top-level `permissions` is `{}`; `id-token: write` and `environment: npm` appear only in the job named `publish` (and, until trusted publishing was on, `secrets.NPM_TOKEN`: see the note at the end of section 6); that job has `if:` testing `inputs.publish`; its only publish command is `npm publish ./<file>.tgz`.
-- Everywhere else, including every other workflow, the scripts in `scripts/` and every `package.json` `scripts` field: no publish command, no `id-token: write`, no publish token, no Tiptap registry. Actions stay pinned by commit and images by digest.
+- In `release.yml`: the only trigger is `workflow_dispatch`; top-level `permissions` is `{}`; `id-token: write` and `environment: npm` appear only in the job named `publish`; that job has `if:` testing `inputs.publish`; its only publish command is `npm publish ./<file>.tgz`.
+- Everywhere else, including every other workflow, the scripts in `scripts/` and every `package.json` `scripts` field: no publish command, no `id-token: write`, no Tiptap registry.
+- No publish token anywhere, the `publish` job included, since trusted publishing is on (note of 2026-12-06 in section 6): no name containing `NPM_TOKEN`, `NODE_AUTH_TOKEN` or `TIPTAP_PRO_TOKEN`, no `_authToken`, `NPM_CONFIG_USERCONFIG` or `NPM_CONFIG__AUTH`, and no secret at all in `release.yml`. Actions stay pinned by commit and images by digest.
 
 ### 6. Provenance from the first version
 
@@ -83,7 +84,7 @@ Once he has said "yes" to publishing, in this order:
 1. Log in to npm again (`npm login`; the session token was invalid on 2026-12-01) so that the agent can check his membership of the `belisama` organisation (`npm org ls belisama`, plan P-T2); turn on two-factor authentication on his npm account if it is off.
 2. Turn on two-factor authentication on his GitHub account, which becomes the root of trust of the release (recommended; `belenos-org` does not require it yet, his choice of 2026-12-01).
 3. Create the GitHub environment `npm` in `belenos-org/belisama`: himself as required reviewer, self-review allowed (he is the only maintainer, so this is one-person control), "allow administrators to bypass" **unticked**, `main` as the only deployment branch; **before** any secret is added.
-4. Create the one-day token of section 6 and store it as that environment's `NPM_TOKEN`.
+4. Create the one-day token of section 6 and store it as that environment's `NPM_TOKEN`. (Steps 4 and 6 applied to `0.1.0` only: later releases use trusted publishing, with no token; note of 2026-12-06 in section 6.)
 5. Approve the push of the release commit and of its tag; dispatch the release workflow with `publish: true`; check what `pack` printed (versions `0.1.0`, the file lists, the ranges `^…`) against the local `scripts/check-pack.ts --release` output the agent gives him; approve `publish`.
 6. Right after: require 2FA and refuse tokens on each package, delete the secret, revoke the token. Configure trusted publishing when the next release is ready (section 6).
 
