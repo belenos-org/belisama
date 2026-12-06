@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_017m8FyoxcHowtPKgfQ15SnM",
+  "agent_id": "a1bd745858e743d88",
+  "subagent_type": "general-purpose",
+  "task_description": "Judge tn4.9 candidate",
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 62858,
+    "cache_read_tokens": 519202,
+    "output_tokens": 13581,
+    "api_call_count": 11
+  },
+  "started_at": "2026-12-06T06:03:22.802726104+01:00",
+  "completed_at": "2026-12-06T06:05:44.755905816+01:00"
+}
