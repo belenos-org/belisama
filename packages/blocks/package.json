@@ -1,6 +1,6 @@
 {
   "name": "@belisama/blocks",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Generic blocks of the belisama editor: figure, gallery, quote with attribution, embed and code block.",
   "type": "module",
   "license": "CECILL-C",

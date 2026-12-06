@@ -34,7 +34,7 @@
     },
     "packages/blocks": {
       "name": "@belisama/blocks",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "prosemirror-inputrules": "^1.7.0",
         "prosemirror-model": "^1.25.13",
@@ -47,7 +47,7 @@
     },
     "packages/core": {
       "name": "@belisama/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "prosemirror-changeset": "^2.4.6",
         "prosemirror-commands": "^1.7.2",

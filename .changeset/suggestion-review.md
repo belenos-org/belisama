@@ -1,5 +1,0 @@
----
-"@belisama/core": minor
----
-
-`@belisama/core/suggestions` reviews suggestions (ADR 0005, sections 4 and 5): the commands `applySuggestion(id?)` (one transaction and one undo step, run as `applySuggestion:<id>` through the composition guard; a stale suggestion is refused), `ignoreSuggestion(id?)`, `applyAll`, `ignoreAll`, `nextSuggestion` and `previousSuggestion`, all through `editor.run` and `editor.can`, none bound to a key; the current suggestion follows next and previous; outcomes `queued`, `applied`, `ignored` and `refused` with the reason `stale`; announcements through the polite live region from four new `Strings` entries (`suggestionEntered`, `suggestionsApplied`, `suggestionsIgnored`, `suggestionsStale`; a host that builds a whole `Strings` object adds them) and the type `SuggestionText`; styles for deleted, inserted, stale and current suggestions with the semantic tokens `--belisama-color-deleted`, `--belisama-color-inserted` and `--belisama-color-inserted-surface`. `Feature` gains `onQueued`.

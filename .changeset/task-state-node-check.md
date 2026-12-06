@@ -1,5 +1,0 @@
----
-"@belisama/core": minor
----
-
-Task state and node checks in the main entry (ADR 0010, section 2 points 4 and 6, section 4). A node definition may give `check(node)`, called with the whole node wherever attributes are validated: load and `setJSON` refuse a failing node with a `DocumentError`, `nodeRefusal` and insertion refuse it, suggestion payloads are refused with `schema`, and paste, `parseHTML` and Markdown import keep its text. The built-in `list_item` gains the attribute `checked` (`null` for a plain item, `true` or `false` for a task; any other value is refused in JSON): a task renders a native, disabled checkbox (`li[data-checked]`, `span.belisama-task`, in the editor and in `./html`), is parsed from `li[data-checked]` or from an `li` whose first element is a checkbox (GitHub's task lists), splits into an unchecked task, and keeps its state when nested or lifted. Canonical JSON omits a plain item's `checked: null`, so documents without tasks keep their JSON. `style.css` places the checkbox before the item, sized by `--belisama-task-box`.

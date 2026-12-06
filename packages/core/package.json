@@ -1,6 +1,6 @@
 {
   "name": "@belisama/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Schema, commands, plugins, serialisers and the extension API of the belisama editor.",
   "type": "module",
   "license": "CECILL-C",
