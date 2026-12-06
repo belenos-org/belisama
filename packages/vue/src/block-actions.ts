@@ -17,7 +17,10 @@ import {
   defineComponent,
   h,
   markRaw,
+  onActivated,
   onBeforeUnmount,
+  onDeactivated,
+  onMounted,
   type PropType,
   type ShallowRef,
   type SlotsType,
@@ -143,6 +146,11 @@ export function useBlockActions(options: UseBlockActionsOptions = {}): BlockActi
     }),
     menuProps: () => ({
       ...menu.value?.attributes,
+      // A press between the items or on an unavailable one would take the focus out of the menu.
+      onMousedown: (event: MouseEvent) => {
+        const item = (event.target as Element | null)?.closest?.('[role="menuitem"]')
+        if (!item || item.getAttribute('aria-disabled') === 'true') event.preventDefault()
+      },
       onKeydown: (event: KeyboardEvent) => {
         if (actions.value?.keydown(event)) event.preventDefault()
       },
@@ -193,22 +201,30 @@ export const BelisamaBlockMenu = defineComponent({
       listening = on
       listening?.addEventListener('pointerdown', outside, true)
     }
-    // The active item takes the focus when the menu opens and each time the arrows move it.
-    watch(
-      () => {
-        const state = props.actions.menu.value
-        return state?.open ? state.items[state.active]?.attributes.id : undefined
-      },
-      (id) => {
-        listen(id === undefined ? undefined : element.value?.ownerDocument)
-        if (id === undefined) return
-        for (const item of element.value?.children ?? []) {
-          if (item.id === id) (item as HTMLElement).focus()
-        }
-      },
-      { flush: 'post' },
-    )
-    onBeforeUnmount(() => listen(undefined))
+    const activeId = () => {
+      const state = props.actions.menu.value
+      return state?.open ? state.items[state.active]?.attributes.id : undefined
+    }
+    // The active item takes the focus when the menu opens and each time the arrows move it, also
+    // when the host renders this component once the menu is already open.
+    const follow = () => {
+      const id = activeId()
+      listen(id === undefined ? undefined : element.value?.ownerDocument)
+      if (id === undefined) return
+      for (const item of element.value?.children ?? []) {
+        if (item.id === id) (item as HTMLElement).focus()
+      }
+    }
+    watch(activeId, follow, { flush: 'post' })
+    onMounted(follow)
+    onActivated(follow)
+    // Removed or kept aside while open, the menu closes: core gives the focus back to the editor.
+    const leave = () => {
+      listen(undefined)
+      if (props.actions.menu.value?.open) props.actions.actions.value?.close()
+    }
+    onDeactivated(leave)
+    onBeforeUnmount(leave)
     return (): VNodeChild => {
       const { actions } = props
       const state = actions.menu.value

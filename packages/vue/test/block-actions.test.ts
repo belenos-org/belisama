@@ -245,7 +245,9 @@ describe('The block handle', () => {
     caretIn(editor, 'Bravo')
     await nextTick()
     expect(keydown(handle() as HTMLElement, 'Tab')).toBe(false)
-    expect(keydown(handle() as HTMLElement, 'Enter', { ctrlKey: true })).toBe(false)
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+      expect(keydown(handle() as HTMLElement, 'Enter', { [modifier]: true })).toBe(false)
+    }
     expect(actions.menu.value?.open).toBe(false)
   })
 
@@ -401,12 +403,26 @@ describe('The block actions menu', () => {
     fire(document.body, 'pointerdown')
     expect(actions.menu.value?.open).toBe(false)
     expect(focused()).toBe(editor.view.dom)
-    // closed, the menu listens no more: a press does nothing
     mounted.unmount()
-    expect(() => fire(document.body, 'pointerdown')).not.toThrow()
   })
 
-  it('stops listening for presses once it is removed from the page (FR-VB4)', async () => {
+  it('keeps the focus in it at a press on it that is not on an available item (FR-VB4)', async () => {
+    const { actions, editor, menu } = useActionsPage()
+    caretIn(editor, 'Alpha')
+    actions.actions.value?.open()
+    await nextTick()
+    const press = (target: Element) => {
+      const event = new testWindow.MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      target.dispatchEvent(event as unknown as Event)
+      return event.defaultPrevented
+    }
+    expect(press(menu() as HTMLElement)).toBe(true) // its padding, between its items
+    expect(press(menu()?.querySelector('[id$="-moveUp"]') as HTMLElement)).toBe(true) // unavailable
+    expect(press(menu()?.querySelector('[id$="-duplicate"]') as HTMLElement)).toBe(false)
+  })
+
+  /** A page whose menu the host shows or removes, with `v-if`. */
+  function useShownMenuPage() {
     const actions = useBlockActions({ schedule: (run) => run() })
     const showMenu = ref(true)
     let editor: Editor | undefined
@@ -418,20 +434,38 @@ describe('The block actions menu', () => {
             editor = ready
             actions.bind.onReady(ready)
           },
-          modelValue: paragraphs('Alpha'),
+          modelValue: paragraphs('Alpha', 'Bravo'),
           options: { features: [actions.feature] },
         }),
         showMenu.value ? h(BelisamaBlockMenu, { actions }) : null,
       ],
     })
     track(mount(Page))
-    if (editor) caretIn(editor, 'Alpha')
+    if (!editor) throw new Error('setup did not run')
+    caretIn(editor, 'Alpha')
+    return { actions, showMenu, editor }
+  }
+
+  it('closes the menu and gives the focus back to the editor when it is removed while open (FR-VB4)', async () => {
+    const { actions, showMenu, editor } = useShownMenuPage()
     actions.actions.value?.open()
     await nextTick()
     showMenu.value = false
     await nextTick()
+    expect(actions.menu.value?.open).toBe(false)
+    expect(focused()).toBe(editor.view.dom)
+  })
+
+  it('focuses the active item and listens for presses when it is added to the page while open (FR-VB4)', async () => {
+    const { actions, showMenu } = useShownMenuPage()
+    showMenu.value = false
+    await nextTick()
+    actions.actions.value?.open()
+    showMenu.value = true
+    await nextTick()
+    expect(focused()?.id).toMatch(/-block-menu-moveUp$/)
     fire(document.body, 'pointerdown')
-    expect(actions.menu.value?.open).toBe(true)
+    expect(actions.menu.value?.open).toBe(false)
   })
 
   it("shows an item's content from its slot (FR-VB3)", async () => {

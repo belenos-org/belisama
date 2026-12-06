@@ -175,6 +175,7 @@ describe('The selection toolbar', () => {
     const button = bar()?.querySelector('button') as HTMLButtonElement
     expect(button.getAttribute('type')).toBe('button')
     expect(button.getAttribute('tabindex')).toBe('-1')
+    expect(button.hasAttribute('aria-disabled')).toBe(false) // bold can run here
     const press = new testWindow.MouseEvent('mousedown', { bubbles: true, cancelable: true })
     button.dispatchEvent(press as unknown as Event)
     expect(press.defaultPrevented).toBe(true)
