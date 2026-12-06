@@ -171,6 +171,9 @@ describe('The Vue demo (FR-VU9)', () => {
     const doc = await modelWhere((d) => JSON.stringify(d).includes('Spaced title'))
     const block = doc.content?.find((node) => node.type === 'test_block')
     expect(block?.attrs?.title).toBe('Spaced title') // the leading spaces are not saved
+
+    await page.press('z', ['Control']) // one undo: the field was saved once, not again on blur
+    await modelWhere((d) => JSON.stringify(d).includes('A block of the host, shown by Vue'))
   })
 
   it("shows the node's title again when an undo changes it, dropping a refused draft", async () => {
@@ -194,9 +197,14 @@ describe('The Vue demo (FR-VU9)', () => {
     await page.waitFor(
       `document.querySelector('${field}').value === 'A block of the host, shown by Vue'`,
     )
-    expect(
-      await page.evaluate(`document.querySelector('${field}').hasAttribute('aria-invalid')`),
-    ).toBe(false)
+    const invalid = `document.querySelector('${field}').hasAttribute('aria-invalid')`
+    expect(await page.evaluate(invalid)).toBe(false)
+
+    await page.click(await page.centre(field))
+    await page.press('End')
+    await page.type('!') // a new, valid draft: the old refusal does not come back
+    await page.waitFor(`document.querySelector('${field}').value.endsWith('!')`)
+    expect(await page.evaluate(invalid)).toBe(false)
   })
 
   it('keeps the toolbar one Tab stop away, and the focus on a button that becomes unavailable', async () => {

@@ -36,7 +36,7 @@ console.log(
     id: /\sid="[^"]+"/.test(html),
     editor: html.includes('contenteditable'),
     // the menu has no state before an editor is ready: beside the editor, it renders nothing
-    menu: withMenu.includes('<div id=') && !withMenu.includes('listbox'),
+    menu: withMenu === `<!--[-->${html}<!---->${'<!--]-->'}`,
   }),
 )
 

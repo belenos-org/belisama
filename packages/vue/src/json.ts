@@ -2,7 +2,11 @@
 // Structural equality of JSON values: the document (ADR 0008, section 9, L5) and toolbar states
 // (section 10, L15).
 
-/** Whether a value is an array or a plain object, the only objects JSON holds. */
+/**
+ * Whether a value is an array or a plain object, the only objects JSON holds. An object made in
+ * another realm (a frame) has another `Object.prototype`: it equals only itself, which costs at
+ * most a needless update, never a missed one.
+ */
 const plain = (value: object) => {
   const prototype = Object.getPrototypeOf(value)
   return prototype === Object.prototype || prototype === null || Array.isArray(value)

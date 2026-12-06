@@ -66,9 +66,13 @@ export const TestBlockView = defineComponent({
             'aria-describedby': failing() ? `${id}-error` : undefined,
             onInput: (event: Event) => {
               const text = (event.target as HTMLInputElement).value
+              if (!live()) error.value = '' // a new draft: an old refusal says nothing of it
               draft.value = { text, from: props.node.attrs.title }
             },
-            onChange: (event: Event) => saveTitle((event.target as HTMLInputElement).value),
+            // Only a draft is saved: Escape has saved it already when the blur's change comes.
+            onChange: (event: Event) => {
+              if (draft.value) saveTitle((event.target as HTMLInputElement).value)
+            },
             onKeydown,
           }),
           h('label', { class: 'label', for: `${id}-tone` }, 'Tone'),

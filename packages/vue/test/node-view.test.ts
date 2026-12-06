@@ -45,7 +45,7 @@ const callout = defineNode({
   spec: {
     group: 'block',
     content: 'inline*',
-    attrs: { tone: { default: 'info' } },
+    attrs: { tone: { default: 'info', validate: 'string' } }, // ProseMirror's own check
     toDOM: () => ['div', { class: 'callout' }, 0],
   },
   markdown: 'fenced',
@@ -314,6 +314,15 @@ describe("Following the node's changes", () => {
     const before = page.editor.getJSON()
 
     expect(seen.cards.at(-1)?.setAttrs({ title: 42 })).toBe('refused')
+
+    expect(page.editor.getJSON()).toEqual(before)
+  })
+
+  it("refuses attributes that the schema's own attribute check refuses, without throwing (FR-VU7)", async () => {
+    const page = await editorWith(calloutDocument)
+    const before = page.editor.getJSON()
+
+    expect(seen.callouts.at(-1)?.setAttrs({ tone: 7 })).toBe('refused')
 
     expect(page.editor.getJSON()).toEqual(before)
   })

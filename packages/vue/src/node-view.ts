@@ -139,9 +139,14 @@ function factory(
           const pos = getPos()
           const current = pos === undefined ? null : state.doc.nodeAt(pos)
           if (pos === undefined || current?.type !== first.type) return false
-          // Refused when the node's definition refuses the result, as core's insertNode is.
+          // Refused when the schema's attribute checks or the node's definition refuse the
+          // result, as core's insertNode is.
           const next = { ...current.attrs, ...attrs }
-          if (nodeRefusal(current.type.create(next, current.content, current.marks))) return false
+          try {
+            if (nodeRefusal(current.type.create(next, current.content, current.marks))) return false
+          } catch {
+            return false // ProseMirror's own attribute check threw
+          }
           dispatch?.(state.tr.setNodeMarkup(pos, undefined, next))
           return true
         }),
