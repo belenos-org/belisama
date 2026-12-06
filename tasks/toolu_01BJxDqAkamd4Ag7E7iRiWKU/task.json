@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01BJxDqAkamd4Ag7E7iRiWKU",
+  "agent_id": "a39f3d9fb7ebea461",
+  "subagent_type": "general-purpose",
+  "task_description": "Judge belisama-a45 commit",
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 55896,
+    "cache_read_tokens": 441249,
+    "output_tokens": 5351,
+    "api_call_count": 10
+  },
+  "started_at": "2026-12-06T22:16:04.346026556+01:00",
+  "completed_at": "2026-12-06T22:16:59.37241234+01:00"
+}
