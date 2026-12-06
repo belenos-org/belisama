@@ -1,0 +1,57 @@
+{
+  "cli_version": "0.13.4",
+  "checkpoint_id": "01M96GCHB3XE8YPVQ7PXGH3SV5",
+  "strategy": "manual-commit",
+  "branch": "m3-vue",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "api/vue.d.ts",
+    "demo/demo.css",
+    "demo/vue/main.ts",
+    "docs/context/decisions.md",
+    "docs/context/plan.md",
+    "docs/decisions/0008-vue-adapter.md",
+    "e2e/demo-vue.e2e.ts",
+    "packages/vue/README.md",
+    "packages/vue/package.json",
+    "packages/vue/src/block-actions.ts",
+    "packages/vue/src/index.ts",
+    "packages/vue/src/selection-toolbar.ts",
+    "packages/vue/test/block-actions.test.ts",
+    "packages/vue/test/selection-toolbar.test.ts",
+    "scripts/check-size.ts",
+    "scripts/lib/size.ts",
+    "scripts/test/support/vue-probe.ts",
+    "scripts/test/vue-entry.test.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 178,
+    "cache_creation_tokens": 222194,
+    "cache_read_tokens": 14695413,
+    "output_tokens": 78476,
+    "api_call_count": 88
+  },
+  "redaction": {
+    "replacements": 246,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 236,
+      "key_context": 10,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
