@@ -106,7 +106,10 @@ export { BelisamaSlashMenu, type MenuAnchor, type SlashMenuBinding, type SlashMe
 export { NodeViewContent, type NodeViewProps, type VueNodeView, type VueNodeViewOptions, vueNodeView, } from './node-view.ts';
 export { type BlockState, type CommandCall, type EditorBinding, type EditorStateHandle, type ToolbarState, toolbarState, useEditorState, } from './state.ts';
 // json.d.ts
-/** Whether two JSON values are equal: same keys and values, key order ignored. */
+/**
+ * Whether two JSON values are equal: same keys and values, key order ignored. Any other object,
+ * such as a Date, equals only itself.
+ */
 export declare function sameJSON(a: unknown, b: unknown): boolean;
 // menu.d.ts
 import type { Editor, MenuItem, MenuState, Outcome } from '@belisama/core';

@@ -26,4 +26,16 @@ describe('Comparing two JSON values', () => {
     expect(sameJSON('1', 1)).toBe(false)
     expect(sameJSON([1], [1, 2])).toBe(false)
   })
+
+  it('finds values JSON cannot hold, such as dates, equal only when they are the same object', () => {
+    // A Date has no keys of its own: compared key by key, any two would be equal, and a toolbar
+    // that shows one would never re-render for a new one.
+    expect(sameJSON({ at: new Date(0) }, { at: new Date(1) })).toBe(false)
+    const at = new Date(0)
+    expect(sameJSON({ at }, { at })).toBe(true)
+  })
+
+  it('compares objects without a prototype as plain objects', () => {
+    expect(sameJSON(Object.assign(Object.create(null), { a: 1 }), { a: 1 })).toBe(true)
+  })
 })

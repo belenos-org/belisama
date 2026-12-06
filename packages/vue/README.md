@@ -99,6 +99,9 @@ const Page = defineComponent({
 - `read` must only read. `run` goes through `editor.run`: during an input-method composition it answers `'queued'` and the command runs when the composition ends; a button must not assume `'done'`.
 - `state` holds plain values (copies), never ProseMirror objects.
 - When the component unmounts, `state` and `editor` go back to `undefined` (the `destroy` event, in `bind`).
+- Destroy the editor by unmounting the component, not with `editor.destroy()`: the handle learns of the end through the component's `destroy` event, so after a direct call `state` and `editor` keep the destroyed editor's values until the component unmounts (its commands then answer `'refused'`).
+- One handle follows one editor: bind it to a single `BelisamaEditor`. Two editors bound to one handle would overwrite each other's state; call `useEditorState` once per editor. The same holds for `useSlashMenu`, `useSuggestions` and `useDictation`.
+- `state` is compared as JSON: `read` should return JSON values. Any other object, such as a `Date`, counts as changed unless it is the same object, so a new one on each read re-renders on each state.
 - `bind` holds listeners: in a render function, a listener of your own for the same event placed after `...toolbar.bind` replaces the bound one; call both, as in `onUpdate: (editor) => { toolbar.bind.onUpdate(editor); mine(editor) }`. In a template, `v-bind="toolbar.bind"` and `@update="mine"` both run.
 
 ## Slash menu

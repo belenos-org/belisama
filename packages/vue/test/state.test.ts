@@ -4,9 +4,9 @@
 // with its criterion at the end of its name. Any Vue warning or error fails the test.
 import './support/dom.ts' // first: the DOM globals exist before Vue is evaluated (Vitest)
 
-import { createEditor, type Editor, type NodeJSON } from '@belisama/core'
+import { createEditor, defineNode, type Editor, type NodeJSON } from '@belisama/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, isProxy, reactive, ref } from 'vue'
 import { BelisamaEditor, toolbarState, useEditorState } from '../src/index.ts'
 import {
   compose,
@@ -183,6 +183,53 @@ describe('Showing a toolbar', () => {
   })
 })
 
+describe('What the state holds', () => {
+  it('copies the attributes of the blocks and of a selected node: changing one changes no node (FR-VU4, L1)', () => {
+    const note = defineNode({
+      name: 'note',
+      spec: {
+        group: 'block',
+        atom: true,
+        attrs: { text: { default: '' } },
+        toDOM: () => ['aside'],
+      },
+      markdown: 'fenced',
+    })
+    const editor = createEditor({
+      mount: document.createElement('div'),
+      idPrefix: 'copies',
+      extensions: [note],
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Title' }] },
+          { type: 'note', attrs: { text: 'Remember' } },
+        ],
+      },
+    })
+    try {
+      const heading = toolbarState(editor, {}).blocks[0]
+      expect(heading).toEqual({ name: 'heading', attrs: { level: 2 } })
+      expect(heading?.attrs).not.toBe(editor.view.state.doc.child(0).attrs)
+
+      select(editor, { type: 'node', anchor: 7 })
+      const selected = toolbarState(editor, {}).selected
+      expect(selected).toEqual({ name: 'note', attrs: { text: 'Remember' } })
+      expect(selected?.attrs).not.toBe(editor.view.state.doc.child(1).attrs)
+    } finally {
+      editor.destroy()
+    }
+  })
+
+  it('keeps the editor out of Vue reactivity, even put in a reactive object (L1)', () => {
+    const page = useToolbarPage(paragraphs('Hello'))
+
+    const holder = reactive({ editor: page.toolbar.editor.value })
+
+    expect(isProxy(holder.editor)).toBe(false)
+  })
+})
+
 describe('When the editor goes away', () => {
   // <BelisamaEditor v-if="editing" v-bind="toolbar.bind" v-model="doc" />
 
@@ -206,6 +253,19 @@ describe('When the editor goes away', () => {
     expect(toolbar?.state.value).toBeUndefined()
     expect(toolbar?.editor.value).toBeUndefined()
     expect(toolbar?.run('undo')).toBe('refused')
+  })
+})
+
+describe('When the host destroys the editor itself (a known limit)', () => {
+  it('keeps the last state until the component unmounts, and refuses commands (FR-VU4, FR-VU5)', () => {
+    // Unmount the component instead: the handle learns of the end through its destroy event.
+    const page = useToolbarPage(paragraphs('Hello'))
+    const before = page.toolbar.state.value
+
+    page.editor.destroy()
+
+    expect(page.toolbar.state.value).toBe(before)
+    expect(page.toolbar.run('toggleStrong')).toBe('refused')
   })
 })
 
