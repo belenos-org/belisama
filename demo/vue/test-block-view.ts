@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CECILL-C
 // The demo's host-defined block (sample-block.ts) shown by a Vue node view (FR-VU9): its title in
-// a field and its tone in a list, saved through `setAttrs`; the tones come from the page through
-// `inject`, to show that a node view sees what the host provides above the editor component.
+// a field and its tone in a list, saved through `setAttrs` (Escape saves and goes back to the
+// editor); the tones come from the page through `inject`, to show that a node view sees what the
+// host provides above the editor component.
 import type { NodeViewProps } from '@belisama/vue'
 import { defineComponent, h, type InjectionKey, inject, type PropType, ref, useId } from 'vue'
 
@@ -20,17 +21,30 @@ export const TestBlockView = defineComponent({
     const tones = inject(tonesKey, [])
     const id = useId()
     const error = ref('')
-    // The title being typed, kept while it differs from the node's: a re-render (the node
-    // selected, a change elsewhere) must not overwrite what the writer is typing.
-    const draft = ref<string | null>(null)
+    // The title being typed, with the node's title it started from: kept while the node keeps
+    // that title, so that a re-render (the node selected, a change elsewhere) does not overwrite
+    // it, and dropped when the node's title changes (an undo), which the field then shows.
+    const draft = ref<{ readonly text: string; readonly from: unknown } | null>(null)
+    const live = () => draft.value !== null && draft.value.from === props.node.attrs.title
+    const shown = () => (live() ? (draft.value?.text ?? '') : String(props.node.attrs.title))
+    // The error belongs to the draft: it goes when the field shows the node's title again.
+    const failing = () => (live() ? error.value : '')
     const saveTitle = (title: string) => {
-      if (title.trim() === '') {
-        error.value = 'A title is required.' // sample-block's validator would refuse it too
+      // The block's validator refuses an empty title: setAttrs then answers 'refused'.
+      if (props.setAttrs({ title: title.trim() }) === 'refused') {
+        error.value = 'A title is required.'
         return
       }
       error.value = ''
       draft.value = null
-      props.setAttrs({ title })
+    }
+    /** Escape saves the field and gives the focus back to the editor, as the figure's fields do. */
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.key !== 'Escape') return
+      event.preventDefault()
+      const input = event.target as HTMLInputElement
+      if (draft.value) saveTitle(input.value)
+      input.closest<HTMLElement>('.belisama-editor')?.focus()
     }
     return () =>
       h(
@@ -47,11 +61,15 @@ export const TestBlockView = defineComponent({
           h('input', {
             id: `${id}-title`,
             class: 'input',
-            value: draft.value ?? String(props.node.attrs.title),
-            'aria-invalid': error.value ? 'true' : undefined,
-            'aria-describedby': error.value ? `${id}-error` : undefined,
-            onInput: (event: Event) => (draft.value = (event.target as HTMLInputElement).value),
+            value: shown(),
+            'aria-invalid': failing() ? 'true' : undefined,
+            'aria-describedby': failing() ? `${id}-error` : undefined,
+            onInput: (event: Event) => {
+              const text = (event.target as HTMLInputElement).value
+              draft.value = { text, from: props.node.attrs.title }
+            },
             onChange: (event: Event) => saveTitle((event.target as HTMLInputElement).value),
+            onKeydown,
           }),
           h('label', { class: 'label', for: `${id}-tone` }, 'Tone'),
           h(
@@ -65,7 +83,7 @@ export const TestBlockView = defineComponent({
             },
             tones.map(([value, label]) => h('option', { value }, label)),
           ),
-          error.value ? h('p', { id: `${id}-error`, class: 'field-error' }, error.value) : null,
+          failing() ? h('p', { id: `${id}-error`, class: 'field-error' }, failing()) : null,
         ],
       )
   },

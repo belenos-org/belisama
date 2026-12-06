@@ -54,7 +54,8 @@ async function caretAtEnd(where: 'center' | 'end' = 'center'): Promise<void> {
   )
   await page.click(await page.centre('.belisama-editor > p:last-child'))
   await page.waitFor("document.activeElement?.classList.contains('belisama-editor')")
-  // ProseMirror puts its own selection back 20 ms after the editor gains the focus: wait it out.
+  // ProseMirror puts its own selection back 20 ms after the editor gains the focus: a timer set
+  // after that one for longer runs after it (an order between timers, not a guess at a duration).
   await page.evaluate('new Promise((done) => setTimeout(done, 50))')
 }
 
@@ -125,8 +126,9 @@ describe('The Vue demo (FR-VU9)', () => {
     await modelWhere((d) => JSON.stringify(d.content?.at(-1)).includes('loud'))
     await page.press('Home', ['Shift'])
     await page.waitFor("window.getSelection().toString() === 'loud'")
-    // ProseMirror reads a selection made by keys on `selectionchange`, which comes after the key.
-    await page.evaluate('new Promise((done) => setTimeout(done, 50))')
+    // ProseMirror reads a selection made by keys on `selectionchange`, a task the key queued:
+    // a frame, then a task, run after it.
+    await page.evaluate('new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))')
     await page.click(await page.centre('[role=toolbar] button:nth-child(3)')) // Bold
 
     const doc = await modelWhere((d) => JSON.stringify(d.content?.at(-1)).includes('strong'))
@@ -156,6 +158,45 @@ describe('The Vue demo (FR-VU9)', () => {
       tone: 'plain',
     })
     expect(doc.content?.length).toBe(blocks) // Enter in the field split nothing
+  })
+
+  it("comes back to the editor with Escape from the node view's field, saving it trimmed", async () => {
+    await page.click(await page.centre('.vue-test-block input'))
+    await page.waitFor("document.activeElement === document.querySelector('.vue-test-block input')")
+    await page.press('a', ['Control'])
+    await page.type('  Spaced title')
+    await page.press('Escape')
+
+    await page.waitFor("document.activeElement?.classList.contains('belisama-editor')")
+    const doc = await modelWhere((d) => JSON.stringify(d).includes('Spaced title'))
+    const block = doc.content?.find((node) => node.type === 'test_block')
+    expect(block?.attrs?.title).toBe('Spaced title') // the leading spaces are not saved
+  })
+
+  it("shows the node's title again when an undo changes it, dropping a refused draft", async () => {
+    const field = '.vue-test-block input'
+    await page.click(await page.centre(field))
+    await page.waitFor(`document.activeElement === document.querySelector('${field}')`)
+    await page.press('End')
+    await page.type(' saved')
+    await page.press('Tab') // saved: one change of the document
+    await modelWhere((d) => JSON.stringify(d).includes('shown by Vue saved'))
+    await page.click(await page.centre(field))
+    await page.press('a', ['Control'])
+    await page.press('Backspace')
+    await page.press('Tab') // refused: the field keeps the empty draft and says why
+
+    await page.waitFor(`document.querySelector('${field}').getAttribute('aria-invalid') === 'true'`)
+    await caretAtEnd()
+    await page.press('z', ['Control']) // undoes the saved title
+
+    await modelWhere((d) => !JSON.stringify(d).includes('shown by Vue saved'))
+    await page.waitFor(
+      `document.querySelector('${field}').value === 'A block of the host, shown by Vue'`,
+    )
+    expect(
+      await page.evaluate(`document.querySelector('${field}').hasAttribute('aria-invalid')`),
+    ).toBe(false)
   })
 
   it('keeps the toolbar one Tab stop away, and the focus on a button that becomes unavailable', async () => {
@@ -315,7 +356,7 @@ describe('The adapter in a real browser (M4-T7, Vue part)', () => {
       window.getSelection().addRange(range)
       return text.textContent
     })()`)
-    await page.evaluate('new Promise((done) => setTimeout(done, 50))') // ProseMirror's own selection
+    await page.evaluate('new Promise((done) => setTimeout(done, 50))') // after ProseMirror's 20 ms timer
     await page.type(' f')
     await page.compose(['^', 'ê'])
     await page.compose([], 'ê')

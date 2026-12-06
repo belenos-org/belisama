@@ -172,7 +172,7 @@ export declare const BelisamaSlashMenu: import("vue").DefineComponent<import("vu
     empty: Record<string, never>;
 }>, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 // node-view.d.ts
-import type { NodeViewContext, NodeViewFactory, Outcome } from '@belisama/core';
+import { type NodeViewContext, type NodeViewFactory, type Outcome } from '@belisama/core';
 import { type Component, type PropType, type ShallowRef } from 'vue';
 type Node = NodeViewContext['node'];
 /** What a node view's component receives as props. */

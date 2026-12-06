@@ -2,7 +2,12 @@
 // Vue node views (M3-T7: FR-VU7; ADR 0008, section 12). A Vue node view is a ProseMirror node
 // view whose element the adapter creates; the editor component renders the Vue component into it
 // through a Teleport, so that it is a child of the editor component in Vue's tree.
-import type { NodeViewContext, NodeViewFactory, Outcome } from '@belisama/core'
+import {
+  type NodeViewContext,
+  type NodeViewFactory,
+  nodeRefusal,
+  type Outcome,
+} from '@belisama/core'
 import {
   type Component,
   camelize,
@@ -134,7 +139,10 @@ function factory(
           const pos = getPos()
           const current = pos === undefined ? null : state.doc.nodeAt(pos)
           if (pos === undefined || current?.type !== first.type) return false
-          dispatch?.(state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, ...attrs }))
+          // Refused when the node's definition refuses the result, as core's insertNode is.
+          const next = { ...current.attrs, ...attrs }
+          if (nodeRefusal(current.type.create(next, current.content, current.marks))) return false
+          dispatch?.(state.tr.setNodeMarkup(pos, undefined, next))
           return true
         }),
     }

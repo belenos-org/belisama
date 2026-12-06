@@ -38,6 +38,7 @@ const card = defineNode({
     toDOM: (node) => ['div', { class: 'card' }, String(node.attrs.title)],
   },
   markdown: 'fenced',
+  validate: ({ title }) => (typeof title === 'string' ? null : 'title must be a string'),
 })
 const callout = defineNode({
   name: 'callout',
@@ -305,6 +306,16 @@ describe("Following the node's changes", () => {
     expect(page.editor.getJSON().content?.[1]).toEqual({ type: 'card', attrs: { title: 'Irises' } })
     expect(page.editor.view.nodeDOM(8)).toBe(element) // the same node view
     expect((element as HTMLElement).querySelector('input')?.value).toBe('Irises')
+  })
+
+  it("refuses attributes that the node's validator refuses, and changes nothing (FR-VU7)", async () => {
+    // As core's insertNode does: a node the definition refuses never enters the document.
+    const page = await editorWith(cardDocument)
+    const before = page.editor.getJSON()
+
+    expect(seen.cards.at(-1)?.setAttrs({ title: 42 })).toBe('refused')
+
+    expect(page.editor.getJSON()).toEqual(before)
   })
 
   it('tells the component when its node is selected as a whole (FR-VU7)', async () => {
