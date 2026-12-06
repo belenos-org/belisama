@@ -67,7 +67,8 @@ export type NodeViewEntry = {
 // ProseMirror sets contenteditable="false" on an atom's element: that is not a field.
 const FIELDS = 'input, textarea, select, button, [contenteditable]:not([contenteditable="false"])'
 // The events after which ProseMirror may have ended a composition: core's own list
-// (COMPOSITION_EXITS in packages/core/src/composition.ts), which its public entry does not export.
+// (COMPOSITION_EXITS in packages/core/src/composition.ts), which its public entry does not export;
+// scripts/test/vue-source.test.ts keeps the two lists equal.
 const COMPOSITION_EXITS = [
   'compositionend',
   'keydown',

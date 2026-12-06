@@ -49,4 +49,17 @@ describe('@belisama/vue sources', () => {
       reached.filter((target) => /^@belisama\/core\/(suggestions|dictation)$/.test(target)),
     ).toEqual([])
   })
+
+  it("FR-VU7: waits for the end of a composition on core's own list of events", () => {
+    // core does not export its list; the node views keep a copy, which must not drift from it.
+    const list = (path: string) => {
+      const text = readFileSync(resolve(import.meta.dirname, path), 'utf8')
+      const body = /const COMPOSITION_EXITS = \[([^\]]*)\]/.exec(text)?.[1] ?? ''
+      return [...body.matchAll(/'([a-z]+)'/g)].map((match) => match[1])
+    }
+    const core = list('../../packages/core/src/composition.ts')
+
+    expect(core.length).toBeGreaterThan(0)
+    expect(list('../../packages/vue/src/node-view.ts')).toEqual(core)
+  })
 })
