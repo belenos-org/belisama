@@ -346,6 +346,69 @@ describe('Binding the document with v-model', () => {
     expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
   })
 
+  it('keeps a host value set while core replays the composition queue, and emits it not back (FR-VU2, L5)', async () => {
+    // A host that sets the document when a change settles: here the last of the queue, the
+    // command queued after the value it set earlier, both run at the end of a composition.
+    let replaying = false
+    const page = host(paragraphs('Hello'), {
+      onSettled: ({ name }) => {
+        if (!replaying || name !== 'toggleBlockquote') return
+        replaying = false
+        page.model.value = paragraphs('Mine')
+      },
+    })
+    compose(page.editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+    expect(page.editor.run('toggleBlockquote')).toBe('queued')
+
+    replaying = true
+    compose(page.editor, 'compositionend')
+    await Promise.resolve()
+    await nextTick()
+
+    expect(page.editor.getJSON()).toEqual(paragraphs('Mine'))
+    expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+    expect(page.emitted).toEqual([])
+  })
+
+  it('ends the wait even when the host onSettled throws, the error being thrown apart once (FR-VU2, L5)', async () => {
+    // core catches the host's error, settles the rest of the queue, and throws it apart in a
+    // microtask: caught here, as an uncaught error would be by the page.
+    const thrown: unknown[] = []
+    const queue = globalThis.queueMicrotask
+    globalThis.queueMicrotask = (callback) =>
+      queue(() => {
+        try {
+          callback()
+        } catch (error) {
+          thrown.push(error)
+        }
+      })
+    try {
+      const page = host(paragraphs('Hello'), {
+        onSettled: () => {
+          throw new Error('host')
+        },
+      })
+      compose(page.editor, 'compositionstart')
+      page.model.value = paragraphs('Later')
+      await nextTick()
+      page.editor.run('toggleBlockquote')
+      compose(page.editor, 'compositionend')
+      await Promise.resolve()
+      await nextTick()
+
+      expect(toRaw(page.model.value)).toEqual(page.editor.getJSON())
+      typeAtEnd(page.editor, '!')
+      await nextTick()
+      expect(page.emitted.at(-1)).toEqual(page.editor.getJSON())
+    } finally {
+      globalThis.queueMicrotask = queue
+    }
+    expect(thrown).toEqual([new Error('host')])
+  })
+
   it("is not misled by the host's own setJSON queued beside a v-model value (FR-VU2)", async () => {
     // A host that also calls editor.setJSON and editor.run during a composition.
     const page = host(paragraphs('Hello'))
@@ -717,6 +780,21 @@ describe('Unmounting', () => {
     await Promise.resolve()
     expect(page.emitted).toEqual([])
     expect(editor.setJSON(paragraphs('After'))).toBe('refused')
+  })
+
+  it('emits nothing when unmounted after the composition ends, before the wait does (L8)', async () => {
+    const page = host(paragraphs('Hello'))
+    compose(page.editor, 'compositionstart')
+    page.model.value = paragraphs('Later')
+    await nextTick()
+    page.editor.run('toggleBlockquote') // queued: the document will differ from the host's value
+    compose(page.editor, 'compositionend')
+    await Promise.resolve() // core has run the queue; the wait ends after Vue's next update
+
+    page.mounted.unmount()
+    await nextTick()
+
+    expect(page.emitted).toEqual([])
   })
 
   it('leaves nothing behind after 100 mounts and unmounts, as hot reloads do (L8, L9)', () => {

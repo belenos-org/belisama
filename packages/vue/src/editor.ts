@@ -12,6 +12,7 @@ import {
 import {
   defineComponent,
   h,
+  nextTick,
   onBeforeUnmount,
   onDeactivated,
   onMounted,
@@ -77,9 +78,8 @@ export const BelisamaEditor = defineComponent({
     // L5: the last host value that core queued during a composition. The wait ends once core has
     // run the composition's queue; only then do the editor's own changes reach the host again.
     let waiting: NodeJSON | undefined
-    let ending = false
+    let settles = 0 // only the wait's last settle ends it
     const endWait = () => {
-      ending = false
       if (!editor || waiting === undefined) return
       const value = waiting
       waiting = undefined
@@ -120,13 +120,20 @@ export const BelisamaEditor = defineComponent({
           emit('update', current)
         },
         onSettled: (settled) => {
-          // core runs a composition's whole queue at once, settling each change: the wait ends
-          // in a microtask, after the last one.
-          if (waiting !== undefined && !ending) {
-            ending = true
-            queueMicrotask(endWait)
+          try {
+            options().onSettled?.(settled)
+          } finally {
+            // core runs a composition's whole queue at once, settling each change. The wait
+            // ends after the last one, once Vue has applied what the host set meanwhile (from
+            // onChange or onSettled, which may throw): nextTick runs after that update. A value
+            // applied then ends the wait.
+            if (waiting !== undefined) {
+              const settle = ++settles
+              void nextTick().then(() => {
+                if (settle === settles) endWait()
+              })
+            }
           }
-          options().onSettled?.(settled)
         },
         onMenu: (state) => {
           options().onMenu?.(state)
@@ -152,7 +159,8 @@ export const BelisamaEditor = defineComponent({
         if (sameJSON(raw, waiting ?? editor.getJSON())) return
         // The document becomes the host's: a value emitted before it is no longer the current one.
         emitted = undefined
-        if (editor.setJSON(raw) === 'queued') waiting = raw
+        // A value applied at once ends any wait: it replaces the document the wait was for.
+        waiting = editor.setJSON(raw) === 'queued' ? raw : undefined
       },
     )
 
