@@ -13,6 +13,7 @@ import {
   BelisamaEditor,
   BelisamaSlashMenu,
   type EditorStateHandle,
+  type MenuAnchor,
   type SlashMenuHandle,
   type ToolbarState,
   toolbarState,
@@ -27,6 +28,8 @@ import {
   defineComponent,
   h,
   mergeProps,
+  onBeforeUnmount,
+  onMounted,
   type PropType,
   provide,
   ref,
@@ -201,21 +204,30 @@ const MenuLayer = defineComponent({
   props: { menu: { type: Object as PropType<SlashMenuHandle>, required: true } },
   setup(props) {
     const layer = shallowRef<HTMLElement>()
+    const place = (caret: MenuAnchor | null) => {
+      const element = layer.value
+      if (!element || !caret) return
+      const { offsetWidth: width, offsetHeight: height } = element
+      const below = caret.bottom + 4 + height <= window.innerHeight || caret.top - 4 - height < 0
+      const top = below ? caret.bottom + 4 : caret.top - 4 - height
+      const left = Math.max(8, Math.min(caret.left, window.innerWidth - width - 8))
+      element.style.top = `${top + window.scrollY}px`
+      element.style.left = `${left + window.scrollX}px`
+    }
     watch(
       () => [props.menu.anchor.value, props.menu.state.value],
-      () => {
-        const element = layer.value
-        const caret = props.menu.anchor.value
-        if (!element || !caret) return
-        const { offsetWidth: width, offsetHeight: height } = element
-        const below = caret.bottom + 4 + height <= window.innerHeight || caret.top - 4 - height < 0
-        const top = below ? caret.bottom + 4 : caret.top - 4 - height
-        const left = Math.max(8, Math.min(caret.left, window.innerWidth - width - 8))
-        element.style.top = `${top + window.scrollY}px`
-        element.style.left = `${left + window.scrollX}px`
-      },
+      () => place(props.menu.anchor.value),
       { flush: 'post' },
     )
+    // `anchor` is measured after each state of the editor; a resize moves the text without one,
+    // so the slash is measured again here.
+    const resized = () => {
+      const from = props.menu.state.value?.from
+      const view = props.menu.editor.value?.view
+      if (view && from !== undefined && from !== null) place(view.coordsAtPos(from))
+    }
+    onMounted(() => window.addEventListener('resize', resized))
+    onBeforeUnmount(() => window.removeEventListener('resize', resized))
     return () =>
       props.menu.anchor.value
         ? h('div', { class: 'menu-layer', ref: layer }, [

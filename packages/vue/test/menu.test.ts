@@ -6,7 +6,7 @@ import './support/dom.ts' // first: the DOM globals exist before Vue is evaluate
 
 import type { Editor, MenuItem } from '@belisama/core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, mergeProps, ref, Teleport, type VNode } from 'vue'
+import { defineComponent, h, isProxy, mergeProps, reactive, ref, Teleport, type VNode } from 'vue'
 import {
   BelisamaEditor,
   BelisamaSlashMenu,
@@ -335,6 +335,27 @@ describe('Placing the menu', () => {
     await nextTick()
     expect(page.menu.anchor.value).toEqual(at(3))
   })
+
+  it('follows the slash when text is added before it while the menu stays open (FR-VU6)', async () => {
+    const page = useMenuPage()
+    page.editor.view.coordsAtPos = (pos: number) => ({
+      left: 10 * pos,
+      right: 10 * pos,
+      top: 0,
+      bottom: 20,
+    })
+    typeText(page.editor, '/')
+    await nextTick()
+    expect(page.menu.anchor.value?.left).toBe(10)
+
+    // Another source of changes (a collaborator, the host) adds text before the slash.
+    const { view } = page.editor
+    view.dispatch(view.state.tr.insertText('ab', 1))
+    await nextTick()
+
+    expect(page.menu.state.value).toMatchObject({ open: true, from: 3 })
+    expect(page.menu.anchor.value?.left).toBe(30)
+  })
 })
 
 describe("Using the menu's logic with markup of your own", () => {
@@ -458,6 +479,16 @@ describe('The menu event', () => {
     await nextTick()
 
     expect(calls).toEqual(['options true', 'event true', 'options false', 'event false'])
+  })
+})
+
+describe("The menu's editor", () => {
+  it('stays out of Vue reactivity, even put in a reactive object (L1)', () => {
+    const page = useMenuPage()
+
+    const holder = reactive({ editor: page.menu.editor.value })
+
+    expect(isProxy(holder.editor)).toBe(false)
   })
 })
 

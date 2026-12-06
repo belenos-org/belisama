@@ -213,6 +213,70 @@ describe('The Vue demo (FR-VU9)', () => {
       }
     })()`)
     expect(placed).toEqual({ inBody: true, inside: true, noSideways: true, visible: true })
+    const at = await menuAgainstSlash()
+    expect(at.above).toBeLessThan(2) // above the slash's line, not merely on screen
+    expect(at.left).toBeLessThan(2)
+  })
+})
+
+/**
+ * Where the open menu is, against where the `/` that opened it is on screen: the layer must sit
+ * 4 px under the slash's line, or 4 px above it, and start at its left edge (kept 8 px inside).
+ */
+const menuAgainstSlash = () =>
+  page.evaluate<{ scrolled: boolean; below: number; above: number; left: number }>(`(() => {
+    const walker = document.createTreeWalker(document.querySelector('.belisama-editor'), NodeFilter.SHOW_TEXT)
+    let slash
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.data.lastIndexOf('/')
+      if (at >= 0) slash = { node, at }
+    }
+    const range = document.createRange()
+    range.setStart(slash.node, slash.at)
+    range.setEnd(slash.node, slash.at + 1)
+    const glyph = range.getBoundingClientRect()
+    const layer = document.querySelector('.menu-layer').getBoundingClientRect()
+    const left = Math.max(8, Math.min(glyph.left, window.innerWidth - layer.width - 8))
+    return {
+      scrolled: window.scrollY > 0,
+      below: Math.abs(layer.top - (glyph.bottom + 4)),
+      above: Math.abs(layer.bottom - (glyph.top - 4)),
+      left: Math.abs(layer.left - left),
+    }
+  })()`)
+
+/** Waits for two frames: Vue has rendered the menu and the layer has been placed. */
+const twoFrames = () =>
+  page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))')
+
+describe('Placing the slash menu at the slash (M3 follow-ups)', () => {
+  it('places the menu at the slash once the page has scrolled to the caret', async () => {
+    await page.viewport(1280, 400)
+    await page.open('vue/index.html')
+    await page.waitFor("document.querySelector('.belisama-editor .vue-test-block input') !== null")
+    await caretAtEnd('end')
+    await page.type(' and then /')
+    await page.waitFor("document.querySelector('[role=listbox]') !== null")
+    await twoFrames()
+
+    const placed = await menuAgainstSlash()
+    expect(placed.scrolled).toBe(true)
+    expect(Math.min(placed.below, placed.above)).toBeLessThan(2)
+    expect(placed.left).toBeLessThan(2)
+  })
+
+  it('places the menu again at the slash when the window is resized while it is open', async () => {
+    await caretAtEnd()
+    await page.type('A sentence long enough to wrap once the window narrows, then /')
+    await page.waitFor("document.querySelector('[role=listbox]') !== null")
+    await twoFrames()
+
+    await page.viewport(420, 800)
+    await twoFrames()
+
+    const placed = await menuAgainstSlash()
+    expect(Math.min(placed.below, placed.above)).toBeLessThan(2)
+    expect(placed.left).toBeLessThan(2)
   })
 })
 
