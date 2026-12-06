@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01G14s5MJkiwbwrsZsk6ZMeP",
+  "agent_id": "af4e95d10659df933",
+  "subagent_type": "general-purpose",
+  "task_description": "Judge M6-T18 commit",
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 118498,
+    "cache_read_tokens": 1243853,
+    "output_tokens": 17589,
+    "api_call_count": 17
+  },
+  "started_at": "2026-12-06T21:23:17.866140385+01:00",
+  "completed_at": "2026-12-06T21:26:20.499849715+01:00"
+}
