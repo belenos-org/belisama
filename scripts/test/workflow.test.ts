@@ -558,7 +558,7 @@ jobs:
       image: docker.io/library/node:24@${DIGEST}
     steps:
       - env:
-          NPM_TOKEN: \${{ secrets.NPM_TOKEN }}
+          RUNNER_ENVIRONMENT: \${{ runner.environment }}
         run: |
           npm publish ./tarballs/belisama-core-$VERSION.tgz --access public --provenance
 `
@@ -621,18 +621,33 @@ describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
     ).toEqual(['job publish may only have the permission id-token: write'])
   })
 
-  it('keeps the token, the OIDC permission, the environment and publishing out of other jobs', () => {
+  it('keeps the OIDC permission, the environment and publishing out of other jobs', () => {
     const leaky = release.replace(
       '      - run: scripts/ci-local.sh all\n',
-      '    environment: npm\n      - run: npm publish ./x.tgz\n        env:\n          T: $' +
-        '{{ secrets.NPM_TOKEN }}\n      id-token: write\n',
+      '    environment: npm\n      - run: npm publish ./x.tgz\n      id-token: write\n',
     )
     expect(check(leaky)).toEqual([
       'job pack: an environment is only for the publish job',
       'job pack: publish command found: "npm publish ./x.tgz"',
-      'job pack: NPM_TOKEN is only for the publish job',
       'job pack: id-token: write is only for the publish job',
     ])
+  })
+
+  // Trusted publishing is on since 0.2.0 (2026-12-06): the publish job authenticates by OIDC
+  // alone, so an npm token has no use anywhere, the publish job included (ADR 0006, section 6).
+  it('refuses an npm token everywhere, the publish job included, in any case', () => {
+    const token = (line: string) => `publish token or Tiptap registry found: "${line}"`
+    expect(
+      check(
+        release.replace(
+          '        run: |\n',
+          '          NPM_TOKEN: $' + '{{ secrets.NPM_TOKEN }}\n        run: |\n',
+        ),
+      ),
+    ).toEqual([token('NPM_TOKEN')])
+    expect(
+      check(release.replace('permissions: {}\n', 'permissions: {}\nenv:\n  npm_token: x\n')),
+    ).toEqual([token('npm_token')])
   })
 
   it('reads quoted and commented job keys as jobs, and refuses what they hide', () => {
@@ -649,17 +664,14 @@ describe('checkWorkflow on release.yml (ADR 0006, section 5)', () => {
       "job sneaky must run only if github.ref == 'refs/heads/main'",
       'job sneaky: an environment is only for the publish job',
       'job sneaky: write-all is refused',
-      'job sneaky: NPM_TOKEN is only for the publish job',
+      'publish token or Tiptap registry found: "npm_token"',
     ])
     expect(check(`${release}  odd: { runs-on: x }\n`)).toEqual([
       'release.yml: cannot read the job line "  odd: { runs-on: x }"',
     ])
   })
 
-  it('refuses the token at the top level and a quoted extra trigger', () => {
-    expect(
-      check(release.replace('permissions: {}\n', 'permissions: {}\nenv:\n  NPM_TOKEN: x\n')),
-    ).toEqual(['top level: NPM_TOKEN is only for the publish job'])
+  it('refuses a quoted extra trigger', () => {
     expect(
       check(release.replace('  workflow_dispatch:\n', '  "push":\n  workflow_dispatch:\n')),
     ).toEqual(['release.yml must run on workflow_dispatch only'])

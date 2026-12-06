@@ -20,14 +20,12 @@ const ID_TOKEN = /\bid-token:\s*write\b/
 const NPM_ENVIRONMENT = /^ {4}environment: npm\s*$/
 const ANY_ENVIRONMENT = /^\s*environment\s*:/
 const WRITE_ALL = /\bwrite-all\b/
-// Secret names are case-insensitive in GitHub Actions.
-const NPM_TOKEN = /\bNPM_TOKEN\b/i
 /** A key at indentation 2: plain, or quoted, optionally followed by a comment. */
 const KEY_AT_2 = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+)):\s*(?:#.*)?$/
-// Outside the publish job of release.yml, the npm token is refused too.
-const RELEASE_SECRETS = /\b(?:NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/i
 const PINNED_IMAGE = /@sha256:[0-9a-f]{64}$/
-// A publish token or a private Tiptap registry has no use in a CI that never publishes.
+// A publish token or a private Tiptap registry has no use anywhere: the CI never publishes, and the
+// publish job of release.yml authenticates by OIDC alone since trusted publishing is on (ADR 0006,
+// section 6). Secret names are case-insensitive in GitHub Actions.
 const FORBIDDEN_SECRETS =
   /\b(?:NPM_TOKEN|NODE_AUTH_TOKEN|TIPTAP_PRO_TOKEN)\b|registry\.tiptap\.dev/i
 // Every way an image is referenced here, read on a line's shell words: registry addresses (a host
@@ -170,9 +168,6 @@ function checkRelease(text: string): string[] {
           )
         }
       }
-      if (!isPublishJob && NPM_TOKEN.test(line)) {
-        problems.push(`job ${name}: NPM_TOKEN is only for the ${PUBLISH_JOB} job`)
-      }
       if (!isPublishJob && ID_TOKEN.test(line)) {
         problems.push(`job ${name}: id-token: write is only for the ${PUBLISH_JOB} job`)
       }
@@ -181,8 +176,6 @@ function checkRelease(text: string): string[] {
   for (const [key, lines] of sections) {
     if (key === 'jobs') continue
     for (const line of lines) {
-      if (NPM_TOKEN.test(line))
-        problems.push(`top level: NPM_TOKEN is only for the ${PUBLISH_JOB} job`)
       if (WRITE_ALL.test(line)) problems.push('top level: write-all is refused')
       if (ANY_ENVIRONMENT.test(line) || ID_TOKEN.test(line)) {
         problems.push(`top level: ${line.trim()} is only for the ${PUBLISH_JOB} job`)
@@ -202,7 +195,7 @@ function checkRelease(text: string): string[] {
     problems.push(`${RELEASE} must not use a cache`)
   }
   for (const line of text.split('\n')) {
-    const secret = line.match(RELEASE_SECRETS)
+    const secret = line.match(FORBIDDEN_SECRETS)
     if (secret) problems.push(`publish token or Tiptap registry found: "${secret[0]}"`)
   }
   return problems

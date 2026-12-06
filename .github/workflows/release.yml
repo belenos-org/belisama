@@ -89,17 +89,12 @@ jobs:
             test "$actual" = "$expected" || { echo "belisama-$name-$VERSION.tgz: $actual, expected $expected"; exit 1; }
           done
       - name: Publish core, then blocks, with provenance
+        # Trusted publishing (OIDC) only, without a token (ADR 0006, section 6).
         env:
-          # Only for the first publication (ADR 0006, section 6); empty once trusted publishing is on.
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           # npm names the builder of the provenance statement from it; pass it into the container.
           # The runner context exists only inside steps.
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
-          if [ -n "$NPM_TOKEN" ]; then
-            printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$RUNNER_TEMP/.npmrc"
-            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc"
-          fi
           if npm view "@belisama/core@$VERSION" version > /dev/null 2>&1; then
             echo "@belisama/core@$VERSION is already published"
           else
