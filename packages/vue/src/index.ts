@@ -16,6 +16,12 @@ export {
   vueNodeView,
 } from './node-view.ts'
 export {
+  BelisamaSelectionToolbar,
+  type SelectionToolbarHandle,
+  type SelectionToolbarState,
+  useSelectionToolbar,
+} from './selection-toolbar.ts'
+export {
   type BlockState,
   type CommandCall,
   type EditorBinding,

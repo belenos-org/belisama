@@ -1,4 +1,79 @@
 // SPDX-License-Identifier: CECILL-C
+// block-actions.d.ts
+import { type Editor, type Feature } from '@belisama/core';
+import { type BlockActionsController, type BlockActionsOptions, type BlockMenuItemState, type BlockMenuState, type HandleState } from '@belisama/core/block-actions';
+import { type PropType, type ShallowRef, type SlotsType, type VNodeChild } from 'vue';
+/** What `useBlockActions` takes: core's options, except the two callbacks it handles itself. */
+export type UseBlockActionsOptions = Omit<BlockActionsOptions, 'onHandle' | 'onMenu'>;
+/** The listeners `useBlockActions` needs on `BelisamaEditor`: spread them on the component. */
+export type BlockActionsBinding = {
+    readonly onReady: (editor: Editor) => void;
+    readonly onDestroy: () => void;
+};
+/** What `useBlockActions` returns. */
+export type BlockActionsHandle = {
+    /** core's `blockActionsFeature`, for the editor's `options.features`; one editor only. */
+    readonly feature: Feature;
+    /** The handle's state (core's `onHandle`): `null` when there is no handle to show. */
+    readonly handle: Readonly<ShallowRef<HandleState | null>>;
+    /** The menu's state; `undefined` until the editor is ready and again once it is destroyed. */
+    readonly menu: Readonly<ShallowRef<BlockMenuState | undefined>>;
+    /** core's controller (`open`, `move`, `select`, `close`…), from ready until destroyed. */
+    readonly actions: Readonly<ShallowRef<BlockActionsController | undefined>>;
+    /** The editor, from ready until it is destroyed. */
+    readonly editor: Readonly<ShallowRef<Editor | undefined>>;
+    /** Spread on `BelisamaEditor`. */
+    readonly bind: BlockActionsBinding;
+    /** The handle's props: core's attributes, a button's role and focus, and its listeners. */
+    handleProps(): Record<string, unknown>;
+    /** The menu's props: core's attributes and the listener that forwards its keys. */
+    menuProps(): Record<string, unknown>;
+    /** An item's props: its attributes, unchanged, and the click that chooses it. */
+    itemProps(item: BlockMenuItemState): Record<string, unknown>;
+};
+/**
+ * The block handle's and the actions menu's logic without their look. Put `feature` in the
+ * options of one `BelisamaEditor` and spread `bind` on it.
+ */
+export declare function useBlockActions(options?: UseBlockActionsOptions): BlockActionsHandle;
+/**
+ * The default block handle: unstyled, it renders the handle's props on a `div` while there is a
+ * handle state, and its default slot (an icon) as its content. The host places it beside its
+ * block, from `actions.handle.value.rect`, in the editor's inline-start gutter.
+ */
+export declare const BelisamaBlockHandle: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    actions: {
+        type: PropType<BlockActionsHandle>;
+        required: true;
+    };
+}>, () => VNodeChild, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    actions: {
+        type: PropType<BlockActionsHandle>;
+        required: true;
+    };
+}>> & Readonly<{}>, {}, SlotsType<{
+    default: Record<string, never>;
+}>, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+/**
+ * The default block actions menu: unstyled, it renders the open menu as a `div` of `div` items
+ * keyed by id, focuses the active item after each state, and closes at a pointer press outside it
+ * and its handle. Slot: `item` (`{ item }`) for an item's content, its label by default.
+ */
+export declare const BelisamaBlockMenu: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    actions: {
+        type: PropType<BlockActionsHandle>;
+        required: true;
+    };
+}>, () => VNodeChild, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    actions: {
+        type: PropType<BlockActionsHandle>;
+        required: true;
+    };
+}>> & Readonly<{}>, {}, SlotsType<{
+    item: {
+        item: BlockMenuItemState;
+    };
+}>, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 // dictation.d.ts
 import type { Editor, Outcome } from '@belisama/core';
 import { type ShallowRef } from 'vue';
@@ -104,6 +179,7 @@ export declare const BelisamaEditor: import("vue").DefineComponent<import("vue")
 export { BelisamaEditor, type BelisamaEditorOptions } from './editor.ts';
 export { BelisamaSlashMenu, type MenuAnchor, type SlashMenuBinding, type SlashMenuHandle, useSlashMenu, } from './menu.ts';
 export { NodeViewContent, type NodeViewProps, type VueNodeView, type VueNodeViewOptions, vueNodeView, } from './node-view.ts';
+export { BelisamaSelectionToolbar, type SelectionToolbarHandle, type SelectionToolbarState, useSelectionToolbar, } from './selection-toolbar.ts';
 export { type BlockState, type CommandCall, type EditorBinding, type EditorStateHandle, type ToolbarState, toolbarState, useEditorState, } from './state.ts';
 // json.d.ts
 /**
@@ -244,6 +320,67 @@ export declare const NodeViewContent: import("vue").DefineComponent<{}, () => im
     [key: string]: any;
 }>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 export {};
+// selection-toolbar.d.ts
+import { type Editor, type Outcome, type SelectionInfo } from '@belisama/core';
+import { type PropType, type ShallowRef, type SlotsType, type VNodeChild } from 'vue';
+import type { CommandCall, EditorBinding } from './state.ts';
+/** What a selection toolbar shows: core's `selectionInfo`, and what each of its commands can do. */
+export type SelectionToolbarState<K extends string> = SelectionInfo & {
+    /** For each key of `commands`, whether its call would apply now. */
+    readonly can: Readonly<Record<K, boolean>>;
+};
+/** What `useSelectionToolbar` returns. */
+export type SelectionToolbarHandle<K extends string> = {
+    /**
+     * The selection while the editor has the focus and the selection is not empty, replaced only
+     * when it changes; otherwise `null`.
+     */
+    readonly state: Readonly<ShallowRef<SelectionToolbarState<K> | null>>;
+    /** The editor, from ready until it is destroyed. */
+    readonly editor: Readonly<ShallowRef<Editor | undefined>>;
+    /** Spread on `BelisamaEditor`. */
+    readonly bind: EditorBinding;
+    /** Runs a command through `editor.run`; `'refused'` before the editor is ready. */
+    run(name: string, ...args: unknown[]): Outcome;
+    /**
+     * A native `button`'s props for the command `key`: no tab stop, the editor's focus and
+     * selection kept at a press, `aria-disabled` when it cannot run, and a click that runs it.
+     */
+    buttonProps(key: K): Record<string, unknown>;
+};
+/**
+ * Follows the selection for a floating toolbar. `commands` names the calls its buttons offer, such
+ * as `{ bold: ['toggleStrong'], link: ['setLink', href] }`. The host places it from `state.rect`.
+ */
+export declare function useSelectionToolbar<K extends string>(commands: Readonly<Record<K, CommandCall>>): SelectionToolbarHandle<K>;
+/**
+ * The default selection toolbar: an unstyled `div` with the role `toolbar` and the name `label`,
+ * rendered while there is a selection to act on, with its buttons from the default slot
+ * (`{ state }`). The host places it over the selection, from `state.rect`.
+ */
+export declare const BelisamaSelectionToolbar: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
+    toolbar: {
+        type: PropType<SelectionToolbarHandle<string>>;
+        required: true;
+    };
+    label: {
+        type: StringConstructor;
+        required: true;
+    };
+}>, () => VNodeChild, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
+    toolbar: {
+        type: PropType<SelectionToolbarHandle<string>>;
+        required: true;
+    };
+    label: {
+        type: StringConstructor;
+        required: true;
+    };
+}>> & Readonly<{}>, {}, SlotsType<{
+    default: {
+        state: SelectionToolbarState<string>;
+    };
+}>, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 // state.d.ts
 import { type Editor, type MenuState, type Outcome } from '@belisama/core';
 import { type ShallowRef } from 'vue';

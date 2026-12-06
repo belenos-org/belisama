@@ -134,6 +134,7 @@ bundles.push(
   measure('@belisama/vue .', join(VUE, 'dist/index.js'), vuePeers),
   measure('@belisama/vue ./suggestions', join(VUE, 'dist/suggestions.js'), vuePeers),
   measure('@belisama/vue ./dictation', join(VUE, 'dist/dictation.js'), vuePeers),
+  measure('@belisama/vue ./block-actions', join(VUE, 'dist/block-actions.js'), vuePeers),
 )
 
 const sources = (directory: string): string[] =>

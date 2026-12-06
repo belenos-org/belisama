@@ -3,7 +3,8 @@
 // generic blocks of @belisama/blocks (fake pickers, placeholder embed policy, media.ts), a toolbar
 // from `toolbarState`, the default slash menu, and the demo's host-defined block shown by a Vue
 // node view (test-block-view.ts), and a review panel for suggestions and dictation (review.ts,
-// M5-T7). The document is `v-model`, shown as JSON. Render functions, no
+// M5-T7), and the block handle, its actions menu and a selection toolbar (M6-T18). The document is
+// `v-model`, shown as JSON. Render functions, no
 // template compiler (the page's Content-Security-Policy forbids it, ADR 0008). Offline.
 import { blocks } from '@belisama/blocks'
 import type { NodeJSON } from '@belisama/core'
@@ -11,16 +12,25 @@ import { dictationFeature } from '@belisama/core/dictation'
 import { suggestions } from '@belisama/core/suggestions'
 import {
   BelisamaEditor,
+  BelisamaSelectionToolbar,
   BelisamaSlashMenu,
   type EditorStateHandle,
   type MenuAnchor,
+  type SelectionToolbarHandle,
   type SlashMenuHandle,
   type ToolbarState,
   toolbarState,
   useEditorState,
+  useSelectionToolbar,
   useSlashMenu,
   vueNodeView,
 } from '@belisama/vue'
+import {
+  BelisamaBlockHandle,
+  BelisamaBlockMenu,
+  type BlockActionsHandle,
+  useBlockActions,
+} from '@belisama/vue/block-actions'
 import { useDictation } from '@belisama/vue/dictation'
 import { useSuggestions } from '@belisama/vue/suggestions'
 import {
@@ -243,6 +253,122 @@ const MenuLayer = defineComponent({
   },
 })
 
+/** The selection toolbar's buttons: a command, its label and the mark it shows as pressed. */
+const SELECTION = {
+  strong: ['toggleStrong'],
+  em: ['toggleEm'],
+  code: ['toggleCode'],
+} as const
+const SELECTION_LABELS: Readonly<Record<keyof typeof SELECTION, string>> = {
+  strong: 'Bold',
+  em: 'Italic',
+  code: 'Inline code',
+}
+/** The grip's path, as the DOM demo draws it (atoms.ts). */
+const GRIP = 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'
+
+/** Places a floating element at a point of the viewport, in page coordinates. */
+function placeAt(element: HTMLElement, left: number, top: number): void {
+  element.style.left = `${left + window.scrollX}px`
+  element.style.top = `${top + window.scrollY}px`
+}
+
+/**
+ * The block handle in the editor's inline-start gutter beside its block's first line, its actions
+ * menu under the handle (or above it when there is no room below), and the selection toolbar
+ * above the selection (or under it when the sticky bar is in the way), as in the DOM demo
+ * (organisms.ts). Each is placed once Vue has rendered it, from its measured size; placing runs
+ * before the menu focuses its item, since this component's watchers run before its children's.
+ */
+const FloatLayer = defineComponent({
+  name: 'DemoFloatLayer',
+  props: {
+    actions: { type: Object as PropType<BlockActionsHandle>, required: true },
+    floating: {
+      type: Object as PropType<SelectionToolbarHandle<keyof typeof SELECTION>>,
+      required: true,
+    },
+  },
+  setup(props) {
+    const layer = shallowRef<HTMLElement>()
+    const find = (selector: string) => layer.value?.querySelector<HTMLElement>(selector) ?? null
+    const placeHandle = () => {
+      const state = props.actions.handle.value
+      const handle = find('.block-handle')
+      if (!state || !handle) return
+      const size = handle.offsetHeight
+      const line = Math.min(state.rect.height, size)
+      placeAt(handle, state.rect.left - size - 4, state.rect.top + line / 2 - size / 2)
+    }
+    watch(() => props.actions.handle.value, placeHandle, { flush: 'post' })
+    // The menu is placed when its own state changes only: the handle follows the pointer, and a
+    // menu that moved with it between a press and its release would take no click.
+    watch(
+      () => props.actions.menu.value,
+      () => {
+        placeHandle()
+        const menu = find('.block-menu')
+        const anchor =
+          find('.block-handle')?.getBoundingClientRect() ?? props.actions.handle.value?.rect
+        if (!menu || !anchor) return
+        const { offsetWidth: width, offsetHeight: height } = menu
+        const below =
+          anchor.bottom + 4 + height <= window.innerHeight || anchor.top - 4 - height < 0
+        const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8))
+        placeAt(menu, left, below ? anchor.bottom + 4 : anchor.top - 4 - height)
+      },
+      { flush: 'post' },
+    )
+    watch(
+      () => props.floating.state.value,
+      (state) => {
+        const bar = find('.selection-toolbar')
+        if (!state?.rect || !bar) return
+        const { rect } = state
+        const { offsetWidth: width, offsetHeight: height } = bar
+        const sticky = document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0
+        const above = rect.top - 8 - height >= sticky
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+        placeAt(bar, left, above ? rect.top - 8 - height : rect.bottom + 8)
+      },
+      { flush: 'post' },
+    )
+    return () => {
+      const { actions, floating } = props
+      return h('div', { class: 'float-layer', ref: layer }, [
+        h(BelisamaBlockHandle, { actions, class: 'button button-quiet block-handle' }, () =>
+          h(
+            'svg',
+            { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' },
+            [h('path', { d: GRIP })],
+          ),
+        ),
+        h(BelisamaBlockMenu, { actions, class: 'block-menu' }),
+        h(
+          BelisamaSelectionToolbar,
+          { toolbar: floating, label: 'Selection', class: 'selection-toolbar' },
+          {
+            // Pointer and touch only: no tab stop; the bar's toolbar and the shortcuts are the
+            // keyboard's path (ADR 0009, section 6).
+            default: ({ state }: { state: { marks: readonly string[] } }) =>
+              (Object.keys(SELECTION) as (keyof typeof SELECTION)[]).map((mark) =>
+                h(
+                  'button',
+                  {
+                    ...floating.buttonProps(mark),
+                    class: 'button toggle',
+                    'aria-pressed': String(state.marks.includes(mark)),
+                  },
+                  SELECTION_LABELS[mark],
+                ),
+              ),
+          },
+        ),
+      ])
+    }
+  },
+})
+
 const Page = defineComponent({
   name: 'DemoPage',
   setup() {
@@ -255,10 +381,12 @@ const Page = defineComponent({
     const menu = useSlashMenu()
     const review = useSuggestions()
     const voice = useDictation()
+    const actions = useBlockActions()
+    const floating = useSelectionToolbar(SELECTION)
     const options = {
       strings: { editorLabel: 'Article body' },
       extensions,
-      features: [suggestions(), dictationFeature()],
+      features: [suggestions(), dictationFeature(), actions.feature],
       nodeViews: { test_block: vueNodeView(TestBlockView), callout: vueNodeView(CalloutView) },
     }
     return () => [
@@ -273,14 +401,14 @@ const Page = defineComponent({
       h('div', { class: 'bar' }, [h(Toolbar, { toolbar })]), // sticky, as in the DOM demo
       h(
         BelisamaEditor,
-        mergeProps(toolbar.bind, menu.bind, review.bind, voice.bind, {
+        mergeProps(toolbar.bind, menu.bind, review.bind, voice.bind, actions.bind, floating.bind, {
           class: 'surface',
           modelValue: doc.value,
           'onUpdate:modelValue': (value: NodeJSON) => (doc.value = value),
           options,
         }),
       ),
-      h(Teleport, { to: 'body' }, [h(MenuLayer, { menu })]),
+      h(Teleport, { to: 'body' }, [h(MenuLayer, { menu }), h(FloatLayer, { actions, floating })]),
       h(ReviewPanel, { review, voice }),
       h('section', { class: 'outputs' }, [
         h('details', [

@@ -466,3 +466,136 @@ describe('Suggestion and dictation controls on the Vue demo (M5-T7)', () => {
     expect(next && property(next, 'disabled')).toBe(true) // the page was just loaded: none held
   })
 })
+
+describe('Block handle, actions menu and selection toolbar on the Vue demo (M6-T18)', () => {
+  const tops = (doc: Json) => (doc.content ?? []).map((node) => node.type)
+  const attribute = (selector: string, name: string) =>
+    page.evaluate<string | null>(
+      `document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(name)}) ?? null`,
+    )
+  /** The focused element: `editor`, or its role and text. */
+  const focused = () =>
+    page.evaluate<string>(`(() => {
+      const element = document.activeElement
+      if (element?.classList.contains('belisama-editor')) return 'editor'
+      return (element?.getAttribute('role') ?? element?.tagName) + ': ' + element?.textContent
+    })()`)
+  /** The centre of the top-level block at `index`, scrolled into view. */
+  const blockCentre = (index: number) =>
+    page.evaluate<{ x: number; y: number }>(`(() => {
+      const block = document.querySelector('.belisama-editor').children[${index}]
+      block.scrollIntoView({ block: 'center' })
+      const box = block.getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    })()`)
+  /** Hovers the first block and waits for the handle to stand for it. */
+  async function handleOnFirst(): Promise<void> {
+    await page.hover(await blockCentre(0))
+    await page.waitFor(
+      "/^Block 1 of \\d+: actions$/.test(document.querySelector('.block-handle')?.getAttribute('aria-label') ?? '')",
+    )
+  }
+
+  it('E2E FR-VB2 to FR-VB4: Shift+F10 opens the menu named by the handle, its item focused; Enter on Move up moves the block, the focus back in the editor', async () => {
+    await caretAtEnd()
+    const before = tops(await model())
+    await page.press('F10', ['Shift'])
+    await page.waitFor("document.activeElement?.getAttribute('role') === 'menuitem'")
+    expect(await focused()).toBe('menuitem: Move up')
+    expect(await attribute('.block-menu', 'aria-labelledby')).toBe(
+      await attribute('.block-handle', 'id'),
+    )
+    // the handle state follows at the next frame (core's scheduler)
+    await page.waitFor(
+      "document.querySelector('.block-handle')?.getAttribute('aria-expanded') === 'true'",
+    )
+    await page.press('Enter')
+    const moved = await modelWhere(
+      (doc) => doc.content?.[doc.content.length - 2]?.type === 'paragraph',
+    )
+    expect(tops(moved)).toEqual([...before.slice(0, -2), 'paragraph', before.at(-2)])
+    expect(await focused()).toBe('editor')
+    expect(await page.evaluate("document.querySelector('.block-menu') === null")).toBe(true)
+    await page.press('z', ['Control'])
+    expect(tops(await modelWhere((doc) => doc.content?.at(-1)?.type === 'paragraph'))).toEqual(
+      before,
+    )
+  })
+
+  it('E2E FR-VB2, FR-VB4: a click on the handle beside a block opens its menu; a click on Duplicate copies the block; Escape closes the menu', async () => {
+    await handleOnFirst()
+    const box = await page.evaluate<{ width: number; height: number }>(
+      "(({ width, height }) => ({ width, height }))(document.querySelector('.block-handle').getBoundingClientRect())",
+    )
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    await page.click(await page.centre('.block-handle'))
+    await page.waitFor("document.activeElement?.getAttribute('role') === 'menuitem'")
+    expect(await focused()).toBe('menuitem: Move up')
+    await page.click(await page.centre('.block-menu [id$="-duplicate"]'))
+    const doubled = await modelWhere((doc) => doc.content?.[1]?.type === 'heading')
+    expect(tops(doubled).slice(0, 2)).toEqual(['heading', 'heading'])
+    expect(await focused()).toBe('editor')
+    await handleOnFirst()
+    await page.click(await page.centre('.block-handle'))
+    await page.waitFor("document.activeElement?.getAttribute('role') === 'menuitem'")
+    await page.press('Escape')
+    await page.waitFor("document.querySelector('.block-menu') === null")
+    expect(await focused()).toBe('editor')
+  })
+
+  it('E2E FR-VB2: a drag from the handle moves the block where it is dropped, as one undo step', async () => {
+    await handleOnFirst()
+    const data = await page.startDrag(await page.centre('.block-handle'))
+    const below = await page.evaluate<{ x: number; y: number }>(`(() => {
+      const box = document.querySelector('.belisama-editor').children[2].getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.bottom - 2 }
+    })()`)
+    await page.dragOver(below, data)
+    await page.drop(below, data)
+    const moved = await modelWhere((doc) => doc.content?.[0]?.type !== 'heading')
+    expect(tops(moved).slice(0, 3)).toEqual(['paragraph', 'bullet_list', 'heading'])
+    await page.waitFor("document.activeElement?.classList.contains('belisama-editor')")
+    await page.press('z', ['Control'])
+    await modelWhere((doc) => doc.content?.[0]?.type === 'heading')
+  })
+
+  it('E2E FR-VB5: the selection toolbar shows over a selection with its marks pressed, applies a mark keeping the focus, and hides when the focus leaves', async () => {
+    await caretAtEnd()
+    // Select the bold word of the first paragraph, as a writer's drag would.
+    await page.evaluate(`(() => {
+      const strong = document.querySelector('.belisama-editor p strong')
+      strong.scrollIntoView({ block: 'center' })
+      const range = document.createRange()
+      range.selectNodeContents(strong)
+      getSelection().removeAllRanges()
+      getSelection().addRange(range)
+    })()`)
+    await page.waitFor("document.querySelector('.selection-toolbar') !== null")
+    const pressed = (label: string) =>
+      page.evaluate<string | null>(
+        `[...document.querySelectorAll('.selection-toolbar button')].find((one) => one.textContent === ${JSON.stringify(label)})?.getAttribute('aria-pressed') ?? null`,
+      )
+    expect(await attribute('.selection-toolbar', 'role')).toBe('toolbar')
+    expect(await attribute('.selection-toolbar', 'aria-label')).toBe('Selection')
+    expect(await pressed('Bold')).toBe('true')
+    expect(await pressed('Italic')).toBe('false')
+    const italic = await page.evaluate<{ x: number; y: number }>(`(() => {
+      const box = [...document.querySelectorAll('.selection-toolbar button')].find((one) => one.textContent === 'Italic').getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    })()`)
+    await page.click(italic)
+    await modelWhere(
+      (doc) =>
+        doc.content?.[1]?.content
+          ?.find((node) => node.text === 'Bold')
+          ?.marks?.map((mark) => mark.type)
+          .join() === 'em,strong',
+    )
+    expect(await focused()).toBe('editor')
+    await page.waitFor(
+      "[...document.querySelectorAll('.selection-toolbar button')].find((one) => one.textContent === 'Italic')?.getAttribute('aria-pressed') === 'true'",
+    )
+    await page.press('Tab')
+    await page.waitFor("document.querySelector('.selection-toolbar') === null")
+  })
+})

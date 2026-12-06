@@ -28,6 +28,8 @@ export const SIZE_TARGETS: Readonly<Record<string, number>> = {
   '@belisama/vue ./suggestions': 1_100,
   /** vue's dictation controls, measured the same way: 374 B on 2026-12-06, plus 20 %. */
   '@belisama/vue ./dictation': 500,
+  /** vue's block handle and actions menu (ADR 0008, section 14; NFR-VB1): 1,194 B on 2026-12-06, plus 20 %. */
+  '@belisama/vue ./block-actions': 1_500,
   /** ai's lugos adapters, `@lugos/core` excluded (ADR 0005, amendment 11): 559 B measured on 2026-12-03. */
   '@belisama/ai ./lugos': 2_000,
   /** With prosemirror-changeset, the modules of `.` and the other ProseMirror modules excluded. */

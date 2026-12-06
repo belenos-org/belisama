@@ -738,7 +738,7 @@ summary:focus-visible {
   box-shadow: var(--belisama-shadow);
 }
 
-.block-menu-item {
+.block-menu [role="menuitem"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -748,17 +748,17 @@ summary:focus-visible {
   cursor: pointer;
 }
 
-.block-menu-item:focus {
+.block-menu [role="menuitem"]:focus {
   outline: none;
   background: color-mix(in srgb, var(--belisama-color-accent) 14%, var(--belisama-color-surface));
   color: var(--belisama-color-accent);
 }
 
-.block-menu-item:focus-visible {
+.block-menu [role="menuitem"]:focus-visible {
   box-shadow: inset 0 0 0 2px var(--belisama-color-focus);
 }
 
-.block-menu-item[aria-disabled="true"] {
+.block-menu [role="menuitem"][aria-disabled="true"] {
   color: var(--belisama-color-muted);
   cursor: not-allowed;
 }
@@ -779,7 +779,7 @@ summary:focus-visible {
 }
 
 @media (forced-colors: active) {
-  .block-menu-item:focus {
+  .block-menu [role="menuitem"]:focus {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

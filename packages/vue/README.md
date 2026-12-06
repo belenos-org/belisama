@@ -1,6 +1,6 @@
 # @belisama/vue
 
-> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5), the slash menu (M3-T6), Vue node views and the Vue demo page (M3-T7) are written and tested end to end in Chromium (M3-T9); the suggestion and dictation controls (M5-T7) follow ADR 0008, section 13. Its first release is a later decision of the maintainer.
+> **Status: pre-alpha, private.** Not published yet. Milestone M3 ([plan](https://github.com/belenos-org/belisama/blob/main/docs/context/plan.md#m3--specification), [ADR 0008](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md)): the editor component (M3-T4), the toolbar state (M3-T5), the slash menu (M3-T6), Vue node views and the Vue demo page (M3-T7) are written and tested end to end in Chromium (M3-T9); the suggestion and dictation controls (M5-T7) follow ADR 0008, section 13, and the block handle, actions menu and selection toolbar (M6-T18) section 14. Its first release is a later decision of the maintainer.
 
 ## Purpose
 
@@ -275,6 +275,62 @@ export const ReviewPage = defineComponent({
 - **A new document.** A new `modelValue` from the host, like `setJSON`, ends `core`'s dictation, and so does another dictation started on the same editor: later calls are then `'refused'` until the next `start()`, while `active` stays `true`.
 - **Speech is yours.** Audio capture and speech recognition are the host's: this package captures and sends nothing.
 
+## Block handle, actions menu and selection toolbar
+
+The block handle and its actions menu come from their own entry, `@belisama/vue/block-actions`, over `core`'s `./block-actions`; the selection toolbar is in the main entry, over `core`'s `selectionInfo` ([ADR 0008, section 14](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md); [ADR 0009](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0009-block-manipulation.md), sections 4 to 6). `core` keeps their state, their ARIA attributes and the block commands; the adapter renders them unchanged, forwards the menu's keys and moves the focus. The look and the placement are yours: place each from the rectangle its state gives.
+
+<!-- example-prelude
+import type { NodeJSON } from '@belisama/core'
+declare const article: NodeJSON
+-->
+```ts
+import {
+  BelisamaEditor,
+  BelisamaSelectionToolbar,
+  type SelectionToolbarState,
+  useSelectionToolbar,
+} from '@belisama/vue'
+import { BelisamaBlockHandle, BelisamaBlockMenu, useBlockActions } from '@belisama/vue/block-actions'
+import { defineComponent, h, mergeProps } from 'vue'
+
+export const ArticlePage = defineComponent({
+  setup() {
+    const actions = useBlockActions()
+    const floating = useSelectionToolbar({ bold: ['toggleStrong'], italic: ['toggleEm'] })
+    const options = { features: [actions.feature] }
+    return () => [
+      h(BelisamaEditor, mergeProps(actions.bind, floating.bind, { modelValue: article, options })),
+      // Place the handle in the editor's inline-start gutter, from actions.handle.value.rect.
+      h(BelisamaBlockHandle, { actions, class: 'handle' }, () => '⠿'),
+      h(BelisamaBlockMenu, { actions, class: 'block-menu' }),
+      // Place the toolbar over the selection, from its state's rect.
+      h(BelisamaSelectionToolbar, { toolbar: floating, label: 'Selection' }, {
+        default: ({ state }: { state: SelectionToolbarState<string> }) => [
+          h('button', { ...floating.buttonProps('bold'),
+            'aria-pressed': String(state.marks.includes('strong')) }, 'Bold'),
+          h('button', { ...floating.buttonProps('italic'),
+            'aria-pressed': String(state.marks.includes('em')) }, 'Italic'),
+        ],
+      }),
+    ]
+  },
+})
+```
+
+**Block actions.** `useBlockActions(options?)` takes `core`'s `BlockActionsOptions` without `onHandle` and `onMenu`, and returns `{ feature, handle, menu, actions, editor, bind, handleProps, menuProps, itemProps }`.
+- **`feature`** is `core`'s `blockActionsFeature`: put it in the `features` of one editor. Without it, `ready` throws `core`'s `ConfigurationError`, which says so.
+- **`handle`**: a read-only `shallowRef` of `core`'s `HandleState` (the block a handle stands for: the one under the pointer, else the selection's), or `null` when there is none (read-only, no editor). It follows at the next frame.
+- **`menu`**: a read-only `shallowRef` of the `BlockMenuState`, `undefined` before ready and after `destroy`. **`actions`** is `core`'s controller (`open`, `move`, `select`, `close`…), for a toolbar button that opens the menu, say.
+- **`handleProps()`**: `core`'s attributes (id, name, `draggable`, `aria-haspopup`, `aria-expanded`, `aria-controls`), `role="button"` and `tabindex="0"`, for an element that is **not** a `<button>`, since Firefox starts no drag from one. A click or a tap opens the menu on its block, or closes it; Enter, Space and ArrowDown open it on its first item, ArrowUp on its last. A drag moves the block (Ctrl, or Alt on macOS, copies it), and after a drop the focus goes back to the editor. Hovering or focusing it outlines its block.
+- **`menuProps()`** and **`itemProps(item)`**: `core`'s attributes unchanged; the menu's keys go to `core` (arrows, Home, End, Enter, Space, Escape, Tab), and a click runs an item. An unavailable item stays focusable and does nothing.
+- **`BelisamaBlockHandle`** renders `handleProps()` on a `div` while there is a handle, with its default slot (an icon) as content. **`BelisamaBlockMenu`** renders the open menu as a `div` of `div` items keyed by id (slot `item`, `{ item }`, for an item's content), focuses the active item after each state, and closes at a pointer press outside it and its handle. Closing gives the focus back to the editor, with block mode kept on the block.
+- Give each component a `class` (it goes to its root); style the items with `[role="menuitem"]`, and the targets with `core`'s `--belisama-target-size`.
+
+**Selection toolbar.** `useSelectionToolbar(commands)` returns `{ state, editor, bind, run, buttonProps }`.
+- **`state`**: a read-only `shallowRef` of `core`'s `selectionInfo` (`empty`, `from`, `to`, `rect`, `marks`, `link`) with `can`, for each key of `commands`, whether its call would run. It is `null` while the editor does not have the focus or the selection is empty, and is replaced only when it changes.
+- **`buttonProps(key)`**: a native `button`'s props that run the command: `tabindex="-1"` and a press that keeps the editor's focus and selection, since the toolbar is for the pointer and touch, and the formatting toolbar and the shortcuts are the keyboard's path; `aria-disabled` while the command cannot run. `aria-pressed` is yours, from `state.marks`.
+- **`BelisamaSelectionToolbar`** renders a `div` with the role `toolbar` and the name `label` while `state` is not `null`, with its buttons from the default slot (`{ state }`).
+
 ## How the component behaves
 
 Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https://github.com/belenos-org/belisama/blob/main/docs/decisions/0008-vue-adapter.md#9-amendment-of-2026-12-05-the-editor-components-lifecycle-contract), and each rule has a test in `test/editor.test.ts`.
@@ -302,10 +358,14 @@ Its behaviour at each moment of its life is fixed by [ADR 0008, section 9](https
 | `BelisamaSlashMenu` | component | Prop: `menu` (a `useSlashMenu` handle). Slots: `option` (`{ item }`), `empty`. Renders nothing while the menu is closed. |
 | `vueNodeView(component, options?)` | function | A `VueNodeView` for `options.nodeViews`: the component receives `NodeViewProps`. |
 | `NodeViewContent` | component | Where a node view's component puts the node's content. |
+| `useSelectionToolbar(commands)` | composable | Returns `{ state, editor, bind, run, buttonProps }` (section above). |
+| `BelisamaSelectionToolbar` | component | Props: `toolbar` (a `useSelectionToolbar` handle), `label`. Default slot: `{ state }`. Renders nothing without a selection to act on. |
+| `useBlockActions(options?)` | composable, `@belisama/vue/block-actions` | Returns `{ feature, handle, menu, actions, editor, bind, handleProps, menuProps, itemProps }` (section above). |
+| `BelisamaBlockHandle`, `BelisamaBlockMenu` | components, `@belisama/vue/block-actions` | Prop: `actions` (a `useBlockActions` handle). Slots: `default` for the handle, `item` (`{ item }`) for the menu. Render nothing without a handle or while the menu is closed. |
 | `useSuggestions(options?)` | composable, `@belisama/vue/suggestions` | Returns `{ state, editor, bind, run, buttonProps }` (section above). |
 | `useDictation()` | composable, `@belisama/vue/dictation` | Returns `{ active, editor, bind, start, interim, commit, cancel, stop }` (section above). |
-| `SuggestionAction`, `SuggestionReview`, `SuggestionRow`, `SuggestionsOptions`, `SuggestionButtonProps`, `SuggestionsHandle`; `DictationHandle`, `DictationBinding` | type | The types of the two entries. |
-| `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle`, `SlashMenuHandle`, `SlashMenuBinding`, `MenuAnchor`, `NodeViewProps`, `VueNodeView`, `VueNodeViewOptions` | type | The types above. |
+| `SuggestionAction`, `SuggestionReview`, `SuggestionRow`, `SuggestionsOptions`, `SuggestionButtonProps`, `SuggestionsHandle`; `DictationHandle`, `DictationBinding`; `BlockActionsHandle`, `BlockActionsBinding`, `UseBlockActionsOptions` | type | The types of the three entries. |
+| `CommandCall`, `ToolbarState`, `BlockState`, `EditorBinding`, `EditorStateHandle`, `SelectionToolbarHandle`, `SelectionToolbarState`, `SlashMenuHandle`, `SlashMenuBinding`, `MenuAnchor`, `NodeViewProps`, `VueNodeView`, `VueNodeViewOptions` | type | The types above. |
 
 The `Editor` given by `ready` is `@belisama/core`'s: run commands with `editor.run`, read the state with `editor.can` and `editor.view.state`. Changes go through `run`, `setJSON` and the menu, never through `view.dispatch`.
 
